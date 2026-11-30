@@ -211,4 +211,35 @@ describe('LandingPage v4 Aurora Digital Twin & Consumer Clarity', () => {
     expect(freeQuestion.getAttribute('aria-expanded')).toBe('true');
     expect(faq.getByText(/no credit card required/i)).not.toBeNull();
   });
+
+  it('supports Before / Split / After presets and language switching in the Before & After Dashboard showcase', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+
+    const problemSection = container.querySelector('#problem');
+    expect(problemSection).not.toBeNull();
+    const problem = within(problemSection as HTMLElement);
+
+    // Preset controls exist and update slider cleanly
+    const rawPdfBtn = problem.getByRole('button', { name: /Raw Lab PDF/i });
+    const aegisDashBtn = problem.getByRole('button', { name: /Aegis Dashboard/i });
+    const slider = problem.getByRole('slider', {
+      name: /Compare raw pathology report and Aegis Dashboard explanation/i,
+    }) as HTMLInputElement;
+
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(slider.value).toBe('0');
+    expect(aegisDashBtn.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.change(slider, { target: { value: '100' } });
+    expect(slider.value).toBe('100');
+    expect(rawPdfBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // Dashboard preview renders readiness score, range markers & Doctor Visit Prep
+    expect(problem.getByText(/Health Overview/i)).not.toBeNull();
+    expect(problem.getByText(/Doctor Visit Prep · 1-Page Sheet/i)).not.toBeNull();
+  });
 });

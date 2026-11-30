@@ -407,7 +407,7 @@ export default function LandingPage() {
           <ProgramsShowcase />
 
           {/* ─── BEFORE / AFTER REVEAL ─── */}
-          <ProblemReveal />
+          <ProblemReveal language={language} onSelectLanguage={setLanguage} />
 
           {/* ─── HOW IT WORKS (SCROLL-DRIVEN AURORA STORY) ─── */}
           <HowItWorksStory />
