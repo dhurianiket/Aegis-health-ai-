@@ -415,26 +415,27 @@ const HealthReadinessRing: React.FC<{ score: number; label: string; sub: string 
 
 const RawLabPdfPanel: React.FC<{ isAriaHidden?: boolean }> = ({ isAriaHidden = false }) => (
   <div
+    data-light-surface="true"
     aria-hidden={isAriaHidden || undefined}
-    className="h-full bg-[#F4F6FA] text-slate-900 border-t-4 border-slate-800 p-4 sm:p-5 flex flex-col justify-between gap-3"
+    className="h-full bg-[#F4F6FA] text-[#0F172A] border-t-4 border-[#0F172A] p-4 sm:p-5 flex flex-col justify-between gap-3"
   >
     {/* Lab Letterhead & Accession Barcode */}
     <div className="space-y-2">
       <div className="flex flex-wrap items-start justify-between gap-2.5 pb-2.5 border-b border-slate-300">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded bg-slate-900 text-white px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1 rounded bg-[#0F172A] text-white px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider">
               <FileText className="w-3 h-3" />
               Raw Lab PDF
             </span>
-            <span className="font-mono text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-300 px-2 py-0.5 rounded">
+            <span className="font-mono text-[10px] font-bold text-[#9F1239] bg-rose-100 border border-rose-300 px-2 py-0.5 rounded">
               3 ABNORMAL FLAGS
             </span>
           </div>
-          <p className="mt-1.5 font-mono text-xs sm:text-sm font-bold tracking-tight text-slate-900">
+          <p className="mt-1.5 font-mono text-xs sm:text-sm font-bold tracking-tight text-[#0F172A]">
             METROPOLITAN DIAGNOSTIC &amp; PATHOLOGY LABS (SAMPLE)
           </p>
-          <p className="font-mono text-[10px] text-slate-600">
+          <p className="font-mono text-[10.5px] font-semibold text-[#334155]">
             BIOCHEMISTRY · LIPID · HAEMATOLOGY · ACCESSION #LAB-2026-0849 · PAGE 1 OF 4
           </p>
         </div>
@@ -444,34 +445,34 @@ const RawLabPdfPanel: React.FC<{ isAriaHidden?: boolean }> = ({ isAriaHidden = f
             {BARCODE_BARS.map((w, idx) => (
               <span
                 key={idx}
-                className="bg-slate-900 inline-block"
+                className="bg-[#0F172A] inline-block"
                 style={{ width: `${w}px` }}
               />
             ))}
           </div>
-          <span className="font-mono text-[9.5px] text-slate-500">
+          <span className="font-mono text-[9.5px] font-medium text-[#475569]">
             SAMPLE PATIENT · NOT A REAL PERSON
           </span>
         </div>
       </div>
 
       {/* Dense Specimen Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-2 rounded bg-slate-200/80 border border-slate-300 px-3 py-1.5 font-mono text-[10px] text-slate-700">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-2 rounded bg-[#E2E8F0]/90 border border-slate-300 px-3 py-1.5 font-mono text-[10px] text-[#1E293B]">
         <span className="truncate">
-          <strong className="text-slate-900">SPECIMEN:</strong> EDTA / SERUM
+          <strong className="text-[#0F172A]">SPECIMEN:</strong> EDTA / SERUM
         </span>
         <span className="truncate sm:text-center">
-          <strong className="text-slate-900">ASSAYS:</strong> HPLC · IFCC · CLIA
+          <strong className="text-[#0F172A]">ASSAYS:</strong> HPLC · IFCC · CLIA
         </span>
         <span className="truncate sm:text-right">
-          <strong className="text-slate-900">STATUS:</strong> FINAL VERIFIED
+          <strong className="text-[#0F172A]">STATUS:</strong> FINAL VERIFIED
         </span>
       </div>
     </div>
 
     {/* Dense 10-Row Pathology Table */}
     <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xs">
-      <div className="grid grid-cols-12 gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 bg-slate-800 text-[9.5px] sm:text-[10px] font-mono font-bold text-slate-100 uppercase tracking-wider">
+      <div className="grid grid-cols-12 gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 bg-[#0F172A] text-[9.5px] sm:text-[10px] font-mono font-bold text-[#F8FAFC] uppercase tracking-wider">
         <span className="col-span-5">INVESTIGATION / METHOD</span>
         <span className="col-span-3 sm:col-span-2 text-right">OBSERVED</span>
         <span className="hidden sm:block sm:col-span-2 text-right">UNIT</span>
@@ -486,36 +487,36 @@ const RawLabPdfPanel: React.FC<{ isAriaHidden?: boolean }> = ({ isAriaHidden = f
             <div
               key={row.code}
               className={`grid grid-cols-12 gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 items-center ${
-                isAbnormal ? 'bg-rose-50/80' : 'bg-white'
+                isAbnormal ? 'bg-rose-50/85' : 'bg-white'
               }`}
             >
               <div className="col-span-5 min-w-0">
-                <div className="font-bold text-slate-900 truncate leading-tight">{row.code}</div>
-                <div className="text-[9.5px] text-slate-500 truncate">{row.method}</div>
+                <div className="font-bold text-[#0F172A] truncate leading-tight">{row.code}</div>
+                <div className="text-[9.5px] font-medium text-[#475569] truncate">{row.method}</div>
               </div>
               <div
                 className={`col-span-3 sm:col-span-2 text-right font-bold tabular-nums ${
-                  isAbnormal ? 'text-rose-700' : 'text-slate-900'
+                  isAbnormal ? 'text-[#BE123C]' : 'text-[#0F172A]'
                 }`}
               >
                 {row.value}
-                <span className="sm:hidden text-[9px] font-normal text-slate-500 ml-0.5">
+                <span className="sm:hidden text-[9px] font-medium text-[#475569] ml-0.5">
                   {row.unit}
                 </span>
               </div>
-              <div className="hidden sm:block sm:col-span-2 text-right text-slate-600 tabular-nums">
+              <div className="hidden sm:block sm:col-span-2 text-right font-medium text-[#334155] tabular-nums">
                 {row.unit}
               </div>
-              <div className="col-span-2 text-right text-slate-600 tabular-nums text-[10px] sm:text-[11px]">
+              <div className="col-span-2 text-right font-medium text-[#334155] tabular-nums text-[10px] sm:text-[11px]">
                 {row.ref}
               </div>
               <div className="col-span-2 sm:col-span-1 text-right">
                 {row.flag ? (
-                  <span className="inline-block rounded bg-rose-600 px-1.5 py-0.5 text-[8.5px] sm:text-[9px] font-extrabold text-white">
+                  <span className="inline-block rounded bg-[#DC2626] px-1.5 py-0.5 text-[8.5px] sm:text-[9px] font-extrabold text-white">
                     {row.flag}
                   </span>
                 ) : (
-                  <span className="text-slate-400">—</span>
+                  <span className="text-[#64748B]">—</span>
                 )}
               </div>
             </div>
@@ -525,7 +526,7 @@ const RawLabPdfPanel: React.FC<{ isAriaHidden?: boolean }> = ({ isAriaHidden = f
     </div>
 
     {/* Clinical Printout Footnote */}
-    <div className="rounded bg-slate-200/70 border border-slate-300/90 px-3 py-1.5 font-mono text-[9.5px] leading-relaxed text-slate-600">
+    <div className="rounded bg-[#E2E8F0]/80 border border-slate-300 px-3 py-2 font-mono text-[10px] leading-relaxed text-[#334155]">
       * Values outside biological reference interval are flagged HIGH / LOW. Reference intervals are method-dependent (NGSP / IFCC). Kindly correlate clinically with patient history and prior reports. Continued on Pages 2–4 (Thyroid Profile, Lipid Ratios, Electrolytes, Urine Routine)...
     </div>
   </div>

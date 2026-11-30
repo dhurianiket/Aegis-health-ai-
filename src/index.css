@@ -786,12 +786,12 @@
   color: #ffffff !important;
 }
 
-/* Dark Mode Text Contrast Safety Rules (WCAG AA > 4.5:1) */
-.dark .text-slate-700,
-.dark .text-slate-800,
-.dark .text-slate-600,
-.dark .text-slate-500,
-.dark .text-slate-400 {
+/* Dark Mode Text Contrast Safety Rules (WCAG AA > 4.5:1) — opt out explicit light paper/document previews via [data-light-surface] */
+.dark :not([data-light-surface]):not([data-light-surface] *) > .text-slate-700,
+.dark :not([data-light-surface]):not([data-light-surface] *) > .text-slate-800,
+.dark :not([data-light-surface]):not([data-light-surface] *) > .text-slate-600,
+.dark :not([data-light-surface]):not([data-light-surface] *) > .text-slate-500,
+.dark :not([data-light-surface]):not([data-light-surface] *) > .text-slate-400 {
   color: #cbd5e1 !important;
 }
 
