@@ -4,6 +4,7 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LandingPage from '../LandingPage';
 import { FOUNDER_MILESTONES } from '../FounderJourney';
+import { STARTUP_PROGRAMS } from '../ProgramsShowcase';
 
 vi.mock('../../../context/AuthContext', () => ({
   useAuth: () => ({
@@ -82,9 +83,15 @@ describe('LandingPage v4 Aurora Digital Twin & Consumer Clarity', () => {
 
     // Guard against prohibited endorsement claims
     expect(fullText).not.toMatch(/backed by google|in partnership with/i);
+
+    // Verified startup program acceptance dates (Microsoft kept year-only until email verified)
+    expect(STARTUP_PROGRAMS.find((p) => p.id === 'nvidia')?.verifiedDate).toBe('Nov 2026');
+    expect(STARTUP_PROGRAMS.find((p) => p.id === 'google')?.verifiedDate).toBe('Nov 2026');
+    expect(STARTUP_PROGRAMS.find((p) => p.id === 'aws')?.verifiedDate).toBe('Jun 2026');
+    expect(STARTUP_PROGRAMS.find((p) => p.id === 'microsoft')?.verifiedDate).toBe('2026');
   });
 
-  it('shows Mumbai across Founder Journey & Footer and removes Dombivli from public landing copy', () => {
+  it('shows Mumbai across Founder Journey & Footer, uses exact verified milestone dates, and strips private PII', () => {
     const { container } = render(
       <MemoryRouter>
         <LandingPage />
@@ -94,14 +101,20 @@ describe('LandingPage v4 Aurora Digital Twin & Consumer Clarity', () => {
     const fullText = container.textContent ?? '';
     expect(fullText).toMatch(/Mumbai, Maharashtra, India/i);
     expect(fullText).not.toMatch(/Dombivli/i);
+    // Never expose private phone number, flat/building street address, or billing receipt IDs
+    expect(fullText).not.toMatch(/9969330257|padu niwas|ganesh nagar|4087070693|720327008/i);
 
-    // Guard against unverified placeholder milestone dates
+    // Guard against unverified placeholder milestone dates and verify exact primary-record dates
     for (const m of FOUNDER_MILESTONES) {
       expect(m.date).not.toContain('????');
       expect(m.tag).not.toContain('????');
       expect(m.title).not.toContain('????');
       expect(m.detail).not.toContain('????');
     }
+    expect(FOUNDER_MILESTONES.find((m) => m.id === 'founded')?.date).toBe('May 2026');
+    expect(FOUNDER_MILESTONES.find((m) => m.id === 'msme')?.date).toBe('June 2026');
+    expect(FOUNDER_MILESTONES.find((m) => m.id === 'programs')?.date).toBe('Nov 2026');
+    expect(FOUNDER_MILESTONES.find((m) => m.id === 'platform')?.date).toBe('Nov 2026');
     const abdmMilestone = FOUNDER_MILESTONES.find((m) => /ABDM/i.test(m.title));
     expect(abdmMilestone?.date).toBe('In Progress');
   });

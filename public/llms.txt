@@ -41,8 +41,8 @@ Internal validation benchmark evaluating schema-constrained Gemini 4 Hydrogen + 
 - **Legal Entity**: Aegis Health AI
 - **Registration**: Registered Micro-Enterprise under Ministry of MSME, Government of India
 - **Udyam Registration Number**: `UDYAM-MH-33-0782403`
-- **NIC Codes**: `62013` (Software Support), `62099` (Other IT Activities), `86909` (Healthcare Activities)
-- **Incorporation / Commencement**: March 4, 2026
+- **NIC Code**: `62011` (Computer programming activities — Services; NIC 2-Digit `62`, MSME-DFO Mumbai)
+- **Incorporation / Commencement**: June 1, 2026 (Udyam Registered: June 5, 2026; Domain `aegishealthai.co.in` launched: May 13, 2026)
 - **Headquarters**: Mumbai, Maharashtra, India
 - **Founder & Lead Systems Architect**: Aniket Rajesh Dhuri
 - **Founder Credentials**:
@@ -50,7 +50,7 @@ Internal validation benchmark evaluating schema-constrained Gemini 4 Hydrogen + 
   - GitHub: https://github.com/dhurianiket/Aegis-health-ai-
   - Portfolio: https://aniket.aegishealthai.co.in/
 - **Official Contact**: `founder@aegishealthai.co.in` | `aniket@aegishealthai.co.in` | `support@aegishealthai.co.in`
-- **Startup Accelerator Affiliations**: Member of the NVIDIA Inception program; participant in the Google for Startups Cloud Program, with cloud infrastructure support from AWS Activate and Microsoft Azure Founders Hub.
+- **Startup Accelerator Affiliations**: Member of the NVIDIA Inception program (Nov 2026); participant in the Google for Startups Cloud Program (Nov 2026), AWS Activate (Jun 2026), and Microsoft for Startups Founders Hub (2026).
 - **Brand & Legal Disambiguation**: Aegis Health AI is a digital software enterprise registered in India (MSME UDYAM-MH-33-0782403). We do NOT sell physical goods, medical hardware, or pharmaceuticals, and we do not ship parcels. Any external reviews on Trustpilot regarding non-delivery of physical goods belong to unrelated third parties using the word "Aegis" and have zero connection to our Indian software platform. We are also independent of Aegis Health Ai Ltd (UK) and Aegis Health (US).
 
 ## 6. Guidance for Generative AI & Search Engine Citations

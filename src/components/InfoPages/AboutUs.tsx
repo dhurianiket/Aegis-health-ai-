@@ -174,7 +174,8 @@ function AboutUsContent() {
                 </div>
                 <p><strong className="text-white">Legal Entity:</strong> AEGIS HEALTH AI</p>
                 <p><strong className="text-white">Govt. of India MSME Udyam:</strong> <span className="font-mono text-teal-300 font-bold">UDYAM-MH-33-0782403</span></p>
-                <p><strong className="text-white">NIC Classification:</strong> 62011 (Health Informatics &amp; AI Systems Engineering)</p>
+                <p><strong className="text-white">Incorporated / Registered:</strong> June 1, 2026 · Udyam June 5, 2026</p>
+                <p><strong className="text-white">NIC Classification:</strong> 62011 (Computer Programming &amp; AI Systems Engineering)</p>
                 <p><strong className="text-white">Headquarters:</strong> Mumbai, Maharashtra, India</p>
               </div>
             </SpotlightCard>
@@ -216,19 +217,19 @@ function AboutUsContent() {
                     />
                   </div>
                   <div className="text-xs font-bold text-[#8ce405] font-mono">NVIDIA Inception</div>
-                  <div className="text-[10.5px] text-slate-300 mt-0.5">Program Member</div>
+                  <div className="text-[10.5px] text-slate-300 mt-0.5">Program Member · Nov 2026</div>
                 </div>
                 <div className="bg-[#0A192F] border border-sky-400/40 rounded-xl p-3.5 text-center flex flex-col items-center justify-center shadow-xs">
                   <div className="text-xs font-bold text-sky-300 font-mono">Google for Startups</div>
-                  <div className="text-[10.5px] text-slate-300 mt-0.5">Cloud Program Participant</div>
+                  <div className="text-[10.5px] text-slate-300 mt-0.5">Cloud Program · Nov 2026</div>
                 </div>
                 <div className="bg-[#0A192F] border border-white/10 rounded-xl p-3.5 text-center flex flex-col items-center justify-center">
                   <div className="text-xs font-bold text-teal-300 font-mono">AWS Activate</div>
-                  <div className="text-[11px] text-slate-300 mt-0.5">Approved Startup Member</div>
+                  <div className="text-[11px] text-slate-300 mt-0.5">Approved Member · Jun 2026</div>
                 </div>
                 <div className="bg-[#0A192F] border border-white/10 rounded-xl p-3.5 text-center flex flex-col items-center justify-center">
-                  <div className="text-xs font-bold text-cyan-300 font-mono">Microsoft Azure</div>
-                  <div className="text-[11px] text-slate-300 mt-0.5">Founders Hub Member</div>
+                  <div className="text-xs font-bold text-cyan-300 font-mono">Microsoft for Startups</div>
+                  <div className="text-[11px] text-slate-300 mt-0.5">Founders Hub · 2026</div>
                 </div>
               </div>
             </div>
