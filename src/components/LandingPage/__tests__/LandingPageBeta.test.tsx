@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LandingPage from '../LandingPage';
 
@@ -20,7 +20,7 @@ vi.mock('../../../lib/firebase/config', () => ({
   storage: {},
 }));
 
-describe('LandingPage Early Access Beta & 3D Experience', () => {
+describe('LandingPage Consumer Clarity & Interactive 3D Body Atlas', () => {
   const originalIntersectionObserver = global.IntersectionObserver;
 
   beforeAll(() => {
@@ -28,14 +28,92 @@ describe('LandingPage Early Access Beta & 3D Experience', () => {
       observe() {}
       unobserve() {}
       disconnect() {}
-    } as any;
+    } as unknown as typeof IntersectionObserver;
   });
 
   afterAll(() => {
     global.IntersectionObserver = originalIntersectionObserver;
   });
 
-  it('renders the 100% Free Open Platform Showcase in #pricing', () => {
+  it('keeps the hero plain-English with zero technical jargon and provides >= 4 /dashboard CTAs', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+
+    const hero = container.querySelector('#hero');
+    expect(hero).not.toBeNull();
+    const heroText = hero?.textContent ?? '';
+
+    expect(heroText).toMatch(/Your blood report/i);
+    expect(heroText).toMatch(/explained in plain words/i);
+    expect(heroText).toMatch(/Sample report — not a real patient/i);
+    expect(heroText).toMatch(/Doctor Visit Prep/i);
+
+    // Readability guard: technical protocol jargon must stay out of the hero
+    expect(heroText).not.toMatch(/\b(FHIR|ABDM|LOINC|SNOMED|asia-south1|Model Armor|HL7|SBAR)\b/i);
+
+    // Unverified numeric claims must not appear anywhere on the page
+    const fullText = container.textContent ?? '';
+    expect(fullText).not.toMatch(/99\.4%|<\s*450\s*ms|100%\s*DPDP/i);
+
+    // NIH CC BY 4.0 attribution must appear in footer
+    expect(fullText).toMatch(/NIH Human Reference Atlas/i);
+    expect(fullText).toMatch(/CC BY 4\.0/i);
+
+    const dashboardLinks = container.querySelectorAll('a[href="/dashboard"]');
+    expect(dashboardLinks.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('switches sample blood report markers and languages (EN / HI / MR) cleanly', () => {
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+
+    const radioGroup = screen.getByRole('radiogroup', { name: /Sample blood report results/i });
+    const ldlOption = within(radioGroup).getByRole('radio', { name: /LDL Cholesterol/i });
+    fireEvent.click(ldlOption);
+
+    expect(ldlOption.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(/Higher than the ideal target/i)).not.toBeNull();
+
+    // Switch to Hindi
+    const langGroup = screen.getByRole('group', { name: /Choose explanation language/i });
+    fireEvent.click(within(langGroup).getByRole('button', { name: 'हिन्दी' }));
+    expect(screen.getByText(/आदर्श स्तर से कुछ ज़्यादा/i)).not.toBeNull();
+
+    // Switch to Marathi
+    fireEvent.click(within(langGroup).getByRole('button', { name: 'मराठी' }));
+    expect(screen.getByText(/आदर्श पातळीपेक्षा काहीसे जास्त/i)).not.toBeNull();
+
+    // Keyboard navigation advances radio group cleanly
+    fireEvent.keyDown(ldlOption, { key: 'ArrowDown' });
+    const altOption = within(radioGroup).getByRole('radio', { name: /ALT \(SGPT\)/i });
+    expect(altOption.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('keeps clinical/technical protocol specs collapsed by default and reveals them on demand', () => {
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+
+    const toggle = screen.getByRole('button', { name: /For clinics & technical readers/i });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(/Cross-Lab Unit Normalization/i)).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/ABDM, ABHA & HL7 FHIR R4/i)).not.toBeNull();
+    expect(screen.getByText(/Mumbai Data Residency & DPDP Act 2023/i)).not.toBeNull();
+    expect(screen.getByText(/Cross-Lab Unit Normalization/i)).not.toBeNull();
+  });
+
+  it('renders the simplified Free Access #pricing section and interactive FAQ', () => {
     const { container } = render(
       <MemoryRouter>
         <LandingPage />
@@ -45,71 +123,17 @@ describe('LandingPage Early Access Beta & 3D Experience', () => {
     const pricingSection = container.querySelector('#pricing');
     expect(pricingSection).not.toBeNull();
     const pricing = within(pricingSection as HTMLElement);
+    expect(pricing.getByText(/100% Free for Families/i)).not.toBeNull();
+    expect(pricing.getByText(/Everything included\. ₹0, no credit card\./i)).not.toBeNull();
+    expect(pricing.getByText(/1-page Doctor Visit Prep summary/i)).not.toBeNull();
 
-    expect(pricing.getByText(/Production v2\.0 • 100% Free Open Access/i)).not.toBeNull();
-    expect(pricing.getByText(/100% Free Open Access\./i)).not.toBeNull();
-
-    expect(pricing.getByText(/Multimodal Lab AI/i)).not.toBeNull();
-    expect(pricing.getByText(/Multi-Profile Vault/i)).not.toBeNull();
-    expect(pricing.getByText(/10\+ AI Specialists/i)).not.toBeNull();
-
-    expect(pricing.getByText(/Lab Report Vision Scans/i)).not.toBeNull();
-    expect(pricing.getByText(/Automated SBAR Doctor Handover Reports/i)).not.toBeNull();
-    expect(pricing.getByText(/Apple Health & Google Health Auto-Sync/i)).not.toBeNull();
-    expect(pricing.getByText(/Drug-Lab Contraindication Matrix/i)).not.toBeNull();
-    expect(pricing.getByText(/Open Platform Guarantee:/i)).not.toBeNull();
-
-    const dashboardLinks = container.querySelectorAll('a[href="/dashboard"]');
-    expect(dashboardLinks.length).toBeGreaterThanOrEqual(4);
-  });
-
-  it('switches 3D hero clinical telemetry lenses cleanly without WebGL crashes', async () => {
-    render(
-      <MemoryRouter>
-        <LandingPage />
-      </MemoryRouter>,
-    );
-
-    const lensGroup = await screen.findByRole('group', { name: /Inspect 3D clinical telemetry lenses/i });
-    expect(screen.getByText(/HbA1c Longitudinal Lens/i)).not.toBeNull();
-
-    const armorBtn = within(lensGroup).getByRole('button', { name: 'Model Armor' });
-    fireEvent.click(armorBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText(/Model Armor Guard/i)).not.toBeNull();
-      expect(screen.getByText(/Prompt Firewall Active/i)).not.toBeNull();
-    });
-
-    const fhirBtn = within(lensGroup).getByRole('button', { name: 'FHIR R4' });
-    fireEvent.click(fhirBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText('Cloud FHIR R4 Vault')).not.toBeNull();
-      expect(screen.getByText('ABDM & Mumbai Sync')).not.toBeNull();
-    });
-  });
-
-  it('renders Google Cloud capability cards and filters Polyclinic specialists cleanly', () => {
-    const { container } = render(
-      <MemoryRouter>
-        <LandingPage />
-      </MemoryRouter>,
-    );
-
-    const showcaseSection = container.querySelector('#features-showcase');
-    expect(showcaseSection).not.toBeNull();
-    const showcase = within(showcaseSection as HTMLElement);
-    expect(showcase.getByText(/Model Armor & Mumbai FHIR R4/i)).not.toBeNull();
-    expect(showcase.getByText(/Cloud HD Voice & Local AQI/i)).not.toBeNull();
-
-    const specialistsSection = container.querySelector('#specialists');
-    expect(specialistsSection).not.toBeNull();
-    const specialists = within(specialistsSection as HTMLElement);
-
-    fireEvent.click(specialists.getByRole('tab', { name: 'Cardiometabolic' }));
-    expect(specialists.getByRole('button', { name: /AI Cardiologist/i })).not.toBeNull();
-    expect(specialists.getByRole('button', { name: /AI Endocrinologist/i })).not.toBeNull();
-    expect(specialists.queryByRole('button', { name: /AI Dermatologist/i })).toBeNull();
+    const faqSection = container.querySelector('#faq');
+    expect(faqSection).not.toBeNull();
+    const faq = within(faqSection as HTMLElement);
+    const freeQuestion = faq.getByRole('button', { name: /Is it really free\?/i });
+    expect(freeQuestion.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(freeQuestion);
+    expect(freeQuestion.getAttribute('aria-expanded')).toBe('true');
+    expect(faq.getByText(/no credit card required/i)).not.toBeNull();
   });
 });
