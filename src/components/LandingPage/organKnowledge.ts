@@ -5,6 +5,13 @@ export interface OrganFactSource {
   url: string;
 }
 
+export interface OrganFtuUnit {
+  /** NIH Human Reference Atlas Functional Tissue Unit (FTU) name */
+  name: string;
+  /** Plain-English microscopic role connecting cells to blood markers */
+  detail: Record<AtlasLanguage, string>;
+}
+
 export interface OrganKnowledgeEntry {
   markerId: BodyAtlasMarker['id'];
   primaryMesh: string;
@@ -12,6 +19,7 @@ export interface OrganKnowledgeEntry {
   badgeClasses: string;
   organName: Record<AtlasLanguage, string>;
   whatItDoes: Record<AtlasLanguage, string>;
+  ftu: OrganFtuUnit;
   facts: ReadonlyArray<Record<AtlasLanguage, string>>;
   relatedTests: ReadonlyArray<string>;
   whatAffectsIt: Record<AtlasLanguage, ReadonlyArray<string>>;
@@ -33,6 +41,14 @@ export const ORGAN_KNOWLEDGE: ReadonlyArray<OrganKnowledgeEntry> = [
       en: 'Releases insulin after meals to move glucose from your blood into cells for daily energy.',
       hi: 'भोजन के बाद इंसुलिन छोड़कर खून की शुगर को शरीर की कोशिकाओं में ऊर्जा के लिए पहुँचाता है।',
       mr: 'जेवणानंतर इन्सुलिन तयार करून रक्तातील साखर पेशींमध्ये ऊर्जेसाठी पोहोचवते.',
+    },
+    ftu: {
+      name: 'Islets of Langerhans (Beta Cells)',
+      detail: {
+        en: 'Microscopic cell clusters inside the pancreas that sense blood sugar rising and release insulin within minutes.',
+        hi: 'पैंक्रियाज के भीतर सूक्ष्म कोशिका समूह जो शुगर बढ़ते ही कुछ ही मिनटों में इंसुलिन छोड़ते हैं।',
+        mr: 'स्वादुपिंडातील सूक्ष्म पेशीसमूह जे रक्तातील साखर वाढताच काही मिनिटांत इन्सुलिन सोडतात.',
+      },
     },
     facts: [
       {
@@ -77,6 +93,14 @@ export const ORGAN_KNOWLEDGE: ReadonlyArray<OrganKnowledgeEntry> = [
       hi: 'लगभग 96,000 किमी लंबी रक्त वाहिकाओं के ज़रिए दिन-रात पूरे शरीर में ऑक्सीजन युक्त खून पहुँचाता है।',
       mr: 'सुमारे ९६,००० किमी लांबीच्या रक्तवाहिन्यांतून दिवसरात्र ऑक्सिजनयुक्त रक्त शरीरभर पोहोचवते.',
     },
+    ftu: {
+      name: 'Coronary Arteries & Myocytes',
+      detail: {
+        en: 'Micro-muscles powering every heartbeat while arterial linings keep LDL cholesterol from building up.',
+        hi: 'सूक्ष्म हृदय मांसपेशियाँ हर धड़कन को ऊर्जा देती हैं, जबकि स्वस्थ धमनी परत LDL को जमने से रोकती है।',
+        mr: 'सूक्ष्म हृदयस्नायू प्रत्येक धडधडीला शक्ती देतात, तर निरोगी रक्तवाहिन्या LDL साचण्यापासून वाचवतात.',
+      },
+    },
     facts: [
       {
         en: 'An average adult heart beats about 100,000 times every single day — over 35 million beats a year.',
@@ -119,6 +143,14 @@ export const ORGAN_KNOWLEDGE: ReadonlyArray<OrganKnowledgeEntry> = [
       en: 'Acts as your body’s chemical filter: processes nutrients, breaks down medicines, and stores clean energy.',
       hi: 'शरीर की रासायनिक प्रयोगशाला की तरह काम करता है — पोषक तत्वों को पचाता है और दवाइयों को फ़िल्टर करता है।',
       mr: 'शरीरातील रासायनिक केंद्र म्हणून काम करते — अन्नघटक प्रक्रिया करणे, औषधे गाळणे आणि ऊर्जा साठवणे.',
+    },
+    ftu: {
+      name: 'Liver Lobule (Hepatocytes)',
+      detail: {
+        en: 'Hexagonal microscopic units of liver cells that process food nutrients and release ALT if irritated.',
+        hi: 'यकृत कोशिकाओं की षट्कोणीय इकाइयाँ जो पोषक तत्व पचाती हैं और सूजन होने पर ALT रक्त में छोड़ती हैं।',
+        mr: 'यकृत पेशींचे षटकोनी सूक्ष्म घटक जे अन्नघटक पचवतात आणि तणाव आल्यास ALT रक्तात सोडतात.',
+      },
     },
     facts: [
       {
@@ -163,6 +195,14 @@ export const ORGAN_KNOWLEDGE: ReadonlyArray<OrganKnowledgeEntry> = [
       hi: 'दो प्राकृतिक फ़िल्टर जो रोज़ाना खून से अपशिष्ट हटाते हैं, पानी-नमक संतुलित रखते हैं और ब्लड प्रेशर संभालते हैं।',
       mr: 'दोन नैसर्गिक गाळण्या ज्या रक्तातील टाकाऊ पदार्थ काढतात, पाणी-क्षार संतुलन ठेवतात आणि रक्तदाब नियंत्रित करतात.',
     },
+    ftu: {
+      name: 'Renal Corpuscle & Nephron',
+      detail: {
+        en: 'Over 1 million microscopic sieves per kidney that filter creatinine and excess salts while keeping proteins in blood.',
+        hi: 'हर किडनी में 10 लाख से ज़्यादा सूक्ष्म नेफ्रॉन फ़िल्टर जो क्रिएटिनिन निकालते हैं और ज़रूरी प्रोटीन बचाते हैं।',
+        mr: 'प्रत्येक किडनीमध्ये १० लाखांहून अधिक नेफ्रॉन्स जे क्रिएटिनिन गाळतात आणि आवश्यक प्रथिने रक्तात टिकवून ठेवतात.',
+      },
+    },
     facts: [
       {
         en: 'Healthy kidneys filter roughly 150 to 180 liters of blood plasma every day to produce 1–2 liters of urine.',
@@ -206,6 +246,14 @@ export const ORGAN_KNOWLEDGE: ReadonlyArray<OrganKnowledgeEntry> = [
       hi: 'हर साँस के साथ ताज़ा ऑक्सीजन को हीमोग्लोबिन के ज़रिए खून में भरते हैं और कार्बन डाइऑक्साइड बाहर निकालते हैं।',
       mr: 'प्रत्येक श्वासासोबत ताजा ऑक्सिजन हिमोग्लोबिनद्वारे रक्तात पोहोचवते आणि कार्बन डायऑक्साइड बाहेर टाकते.',
     },
+    ftu: {
+      name: 'Pulmonary Alveoli & Splenic Pulp',
+      detail: {
+        en: 'Microscopic lung air sacs load oxygen onto hemoglobin while the spleen recycles aging red blood cells.',
+        hi: 'फेफड़ों के सूक्ष्म वायुकोष हीमोग्लोबिन में ऑक्सीजन भरते हैं और प्लीहा (स्प्लीन) पुरानी रक्त कोशिकाएँ रीसायकल करती है।',
+        mr: 'फुफ्फुसातील वायुकोष हिमोग्लोबिनमध्ये ऑक्सिजन भरतात आणि प्लीहा जुन्या लाल रक्तपेशींचा पुनर्वापर करते.',
+      },
+    },
     facts: [
       {
         en: 'Your lungs contain roughly 300 to 500 million tiny air sacs (alveoli) — spread flat, they cover a tennis court.',
@@ -232,6 +280,57 @@ export const ORGAN_KNOWLEDGE: ReadonlyArray<OrganKnowledgeEntry> = [
     source: {
       label: 'NIH MedlinePlus — Hemoglobin Test',
       url: 'https://medlineplus.gov/lab-tests/hemoglobin-test/',
+    },
+  },
+  {
+    markerId: 'b12',
+    primaryMesh: 'brain',
+    accentHex: '#38BDF8',
+    badgeClasses: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/35',
+    organName: {
+      en: 'Brain & Nervous System',
+      hi: 'मस्तिष्क और तंत्रिका तंत्र',
+      mr: 'मेंदू आणि मज्जासंस्था',
+    },
+    whatItDoes: {
+      en: 'Coordinates thought, memory, mood, and nerve signals across your entire body using protected nerve fibers.',
+      hi: 'पूरे शरीर में सोच, याददाश्त, ऊर्जा और नसों के संकेतों का संतुलन बनाए रखता है।',
+      mr: 'विचार, स्मरणशक्ती, ऊर्जा आणि संपूर्ण शरीरातील मज्जातंतूंचे संदेश नियंत्रित करते.',
+    },
+    ftu: {
+      name: 'Cerebral Cortex & Myelin Sheath',
+      detail: {
+        en: 'Vitamin B12 maintains myelin — the protective insulation around brain and nerve fibers that keeps signals fast.',
+        hi: 'विटामिन बी12 माइलिन नामक सुरक्षात्मक परत बनाए रखता है, जिससे दिमाग और नसों के संकेत तेज़ रहते हैं।',
+        mr: 'जीवनसत्त्व बी१२ मज्जातंतूंवरील मायलिन हे संरक्षक आवरण टिकवते, ज्यामुळे मेंदूचे संदेश वेगवान राहतात.',
+      },
+    },
+    facts: [
+      {
+        en: 'Your brain uses roughly 20% of your body’s total oxygen and energy despite making up only ~2% of body weight.',
+        hi: 'दिमाग शरीर के कुल वज़न का लगभग 2% है, फिर भी शरीर की लगभग 20% ऑक्सीजन और ऊर्जा इस्तेमाल करता है।',
+        mr: 'मेंदू शरीराच्या वजनाच्या फक्त २% असूनही शरीरातील सुमारे २०% ऑक्सिजन आणि ऊर्जा वापरतो.',
+      },
+      {
+        en: 'Vitamin B12 is naturally absent from unfortified plant foods, making low B12 very common across Indian vegetarian diets.',
+        hi: 'शाकाहारी भोजन में विटामिन बी12 कम मिलता है, इसलिए भारतीय परिवारों में इसका स्तर कम मिलना आम बात है।',
+        mr: 'वनस्पतीजन्य अन्नात बी१२ नसल्यामुळे भारतीय शाकाहारी कुटुंबांमध्ये बी१२ ची कमतरता खूप सामान्य आहे.',
+      },
+      {
+        en: 'Low B12 can show up as fatigue, brain fog, or tingling in feet long before anemia appears on a CBC.',
+        hi: 'बी12 कम होने पर थकान, ध्यान भटकना या पैरों में झुनझुनी जैसे संकेत एनीमिया से पहले ही दिख सकते हैं।',
+        mr: 'बी१२ कमी असल्यास ॲनिमिया दिसण्याआधीच थकवा, विसरभोळेपणा किंवा पायात मुंग्या येणे अशी लक्षणे दिसू शकतात.',
+      },
+    ],
+    relatedTests: ['Vitamin B12', 'Folate (B9)', 'Homocysteine', 'CBC (MCV)', 'Vitamin D'],
+    whatAffectsIt: {
+      en: ['Vegetarian diet without fortification', 'Long-term acid blockers or metformin', 'Gut absorption', 'Sleep & stress'],
+      hi: ['शाकाहारी आहार', 'लंबे समय से एसिडिटी या शुगर की दवा', 'आँतों का अवशोषण', 'नींद और तनाव'],
+      mr: ['शाकाहारी आहार', 'अॅसिडिटी किंवा मधुमेहाची दीर्घ औषधे', 'आतड्यांची शोषणक्षमता', 'झोप आणि ताण'],
+    },
+    source: {
+      label: 'NIH MedlinePlus — Vitamin B12 Level',
+      url: 'https://medlineplus.gov/lab-tests/vitamin-b12-level/',
     },
   },
 ];
@@ -284,5 +383,16 @@ export const HEALTH_IQ_QUIZ: ReadonlyArray<HealthQuizQuestion> = [
       { id: 'alt', label: 'Liver' },
     ],
     explanation: 'The liver processes nutrients and medicines and is the only internal organ able to regenerate tissue.',
+  },
+  {
+    id: 'q-b12',
+    question: 'Which blood marker protects brain nerve signals and is frequently borderline low in Indian vegetarian diets?',
+    targetMarkerId: 'b12',
+    options: [
+      { id: 'ldl', label: 'LDL Cholesterol' },
+      { id: 'b12', label: 'Vitamin B12 (Brain & Nerves)' },
+      { id: 'creatinine', label: 'Creatinine' },
+    ],
+    explanation: 'Vitamin B12 maintains myelin insulation around nerves and supports red blood cells — routine testing catches low levels early.',
   },
 ];

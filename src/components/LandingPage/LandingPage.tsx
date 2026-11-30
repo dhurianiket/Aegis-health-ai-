@@ -33,6 +33,7 @@ import { PrivacyPlain } from './PrivacyPlain';
 import { ForTechnicalReaders } from './ForTechnicalReaders';
 import { Faq } from './Faq';
 import { trackLandingEvent } from '../../lib/landingAnalytics';
+import type { AnatomySex } from '../../lib/three/anatomy';
 
 const BodyAtlas3D = lazy(() =>
   import('./BodyAtlas3D').then((m) => ({ default: m.BodyAtlas3D })),
@@ -115,6 +116,7 @@ export default function LandingPage() {
     BODY_ATLAS_MARKERS[0].id,
   );
   const [language, setLanguage] = useState<AtlasLanguage>(getInitialLanguageFromQuery);
+  const [anatomySex, setAnatomySex] = useState<AnatomySex>('male');
   const [heartRateBpm, setHeartRateBpm] = useState<number>(72);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -376,6 +378,8 @@ export default function LandingPage() {
                     <BodyAtlas3D
                       activeMarker={activeMarker}
                       onSelectMarker={setActiveMarkerId}
+                      anatomySex={anatomySex}
+                      onSelectAnatomySex={setAnatomySex}
                       heartRateBpm={heartRateBpm}
                       showCallouts
                       autoTour
@@ -620,14 +624,14 @@ export default function LandingPage() {
                   <strong className="text-white">Medical Disclaimer:</strong> Aegis Health AI is an educational health-information and Doctor Visit Prep tool. It does not provide medical diagnosis, treatment, or prescriptions. Always consult a qualified doctor regarding your lab reports or health decisions.
                 </p>
                 <p>
-                  3D human anatomy model derived from the{' '}
+                  Male &amp; Female 3D human anatomy models adapted from the{' '}
                   <a
                     href="https://humanatlas.io/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-teal-300 hover:underline"
                   >
-                    NIH Human Reference Atlas (Visible Human)
+                    NIH Human Reference Atlas (Visible Human &amp; Allen Brain)
                   </a>
                   , licensed under{' '}
                   <a

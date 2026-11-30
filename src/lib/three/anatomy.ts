@@ -1,8 +1,28 @@
 import * as THREE from 'three';
 import type { OrganSystemKey } from '../../services/organHealthService';
 
+export type AnatomySex = 'male' | 'female';
+
 export const NIH_ANATOMY_GLB_PATH = '/models/nih-human-anatomy.v2.glb';
 export const NIH_ANATOMY_GLB_FALLBACK_PATH = '/models/nih-human-anatomy.glb';
+
+export const NIH_ANATOMY_MODELS: Record<AnatomySex, { compressed: string; fallback: string }> = {
+  male: {
+    compressed: NIH_ANATOMY_GLB_PATH,
+    fallback: NIH_ANATOMY_GLB_FALLBACK_PATH,
+  },
+  female: {
+    compressed: '/models/nih-human-anatomy-female.v2.glb',
+    fallback: '/models/nih-human-anatomy-female.glb',
+  },
+};
+
+export function getAnatomyGlbPaths(sex: AnatomySex = 'male'): {
+  compressed: string;
+  fallback: string;
+} {
+  return NIH_ANATOMY_MODELS[sex] ?? NIH_ANATOMY_MODELS.male;
+}
 
 export interface AnatomicalMeshMeta {
   meshName: string;
@@ -14,6 +34,14 @@ export interface AnatomicalMeshMeta {
 }
 
 export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
+  brain: {
+    meshName: 'brain',
+    organKey: 'hematology',
+    displayName: 'Brain & Nervous System (Vitamin B12)',
+    anatomicalColor: 0x38bdf8,
+    emissiveColor: 0x0284c7,
+    baseOpacity: 0.92,
+  },
   heart: {
     meshName: 'heart',
     organKey: 'cardiovascular',
@@ -61,6 +89,22 @@ export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
     anatomicalColor: 0xa855f7,
     emissiveColor: 0x7e22ce,
     baseOpacity: 0.94,
+  },
+  spleen: {
+    meshName: 'spleen',
+    organKey: 'hematology',
+    displayName: 'Spleen (Blood Filter & Immunity)',
+    anatomicalColor: 0xa855f7,
+    emissiveColor: 0x7e22ce,
+    baseOpacity: 0.9,
+  },
+  uterus: {
+    meshName: 'uterus',
+    organKey: 'metabolic',
+    displayName: 'Uterus (Reproductive & Endocrine Health)',
+    anatomicalColor: 0xf472b6,
+    emissiveColor: 0xdb2777,
+    baseOpacity: 0.88,
   },
   vasculature: {
     meshName: 'vasculature',

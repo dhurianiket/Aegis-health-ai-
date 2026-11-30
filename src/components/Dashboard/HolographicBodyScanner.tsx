@@ -27,11 +27,13 @@ import {
 } from '../../services/organHealthService';
 import { WearableBiometrics } from '../../types/wearables';
 import { ThreeBodyScanner3D } from './ThreeBodyScanner3D';
+import type { AnatomySex } from '../../lib/three/anatomy';
 
 export interface HolographicBodyScannerProps {
   labObservations?: LabObservationItem[];
   telemetry?: WearableBiometrics | null;
   onSelectSpecialist?: (specialistKey: string) => void;
+  initialAnatomySex?: AnatomySex;
   className?: string;
 }
 
@@ -62,6 +64,7 @@ export const HolographicBodyScanner: React.FC<HolographicBodyScannerProps> = ({
   labObservations = [],
   telemetry,
   onSelectSpecialist,
+  initialAnatomySex = 'male',
   className = '',
 }) => {
   const overview: OrganHealthOverview = useMemo(
@@ -290,6 +293,7 @@ export const HolographicBodyScanner: React.FC<HolographicBodyScannerProps> = ({
               selectedOrganKey={selectedOrgan?.key ?? null}
               onSelectOrgan={(key) => setSelectedOrgan(overview.organSystems[key])}
               scanActive={scanActive}
+              initialAnatomySex={initialAnatomySex}
             />
           ) : (
             <div

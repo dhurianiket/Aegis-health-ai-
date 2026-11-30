@@ -518,6 +518,21 @@ export const HeroReportExplainer: React.FC<HeroReportExplainerProps> = ({
               </a>
             </div>
 
+            {/* NIH Human Reference Atlas Microscopic Tissue Unit (FTU) Insight */}
+            <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3 flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-teal-300 font-semibold">
+                  Microscopic Tissue Unit (NIH HRA)
+                </span>
+                <span className="text-[11px] font-semibold text-white">
+                  {knowledge.ftu.name}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {knowledge.ftu.detail[language]}
+              </p>
+            </div>
+
             {/* Related blood tests & lifestyle factors */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>

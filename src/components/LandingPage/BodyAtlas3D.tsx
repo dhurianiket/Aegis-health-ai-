@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Layers, Maximize2, Minimize2, MoveHorizontal, RotateCcw } from 'lucide-react';
 import { useGraphicsTier, type GraphicsTier } from '../../hooks/useGraphicsTier';
-import type { AnatomicalMeshMeta } from '../../lib/three/anatomy';
+import type { AnatomicalMeshMeta, AnatomySex } from '../../lib/three/anatomy';
 import {
   BODY_ATLAS_MARKERS,
   findMarkerByMeshName,
@@ -15,6 +15,9 @@ export type AtlasLayerMode = 'all' | 'organs' | 'vessels';
 export interface BodyAtlas3DProps {
   activeMarker: BodyAtlasMarker;
   onSelectMarker?: (markerId: BodyAtlasMarker['id']) => void;
+  /** Biological sex reference model from the NIH Human Reference Atlas (Male or Female) */
+  anatomySex?: AnatomySex;
+  onSelectAnatomySex?: (sex: AnatomySex) => void;
   /** Live heart rate BPM for physiological cardiac beat animation */
   heartRateBpm?: number;
   /** Show projected floating callout pins next to 3D organs */
@@ -41,6 +44,7 @@ interface OrganBeacon {
 }
 
 const POSTER_BEACONS: ReadonlyArray<OrganBeacon> = [
+  { id: 'b12', label: 'Brain & nerves', cx: 150, cy: 48, accentHex: '#38BDF8' },
   { id: 'hemoglobin', label: 'Lungs & blood', cx: 136, cy: 130, accentHex: '#38BDF8' },
   { id: 'ldl', label: 'Heart & vessels', cx: 162, cy: 144, accentHex: '#FB7185' },
   { id: 'alt', label: 'Liver', cx: 126, cy: 178, accentHex: '#F97316' },
@@ -50,6 +54,7 @@ const POSTER_BEACONS: ReadonlyArray<OrganBeacon> = [
 
 /** Side offsets so 3D projected callout pins sit cleanly beside organs without colliding */
 const CALLOUT_OFFSETS: Record<BodyAtlasMarker['id'], { dx: number; dy: number; shortValue: string }> = {
+  b12: { dx: -88, dy: 4, shortValue: 'B12 215' },
   hemoglobin: { dx: -92, dy: -26, shortValue: 'Hb 13.8' },
   ldl: { dx: 82, dy: -20, shortValue: 'LDL 142' },
   alt: { dx: -92, dy: 6, shortValue: 'ALT 34' },
@@ -219,6 +224,8 @@ const BodyAtlasPoster: React.FC<{
 export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
   activeMarker,
   onSelectMarker,
+  anatomySex,
+  onSelectAnatomySex,
   heartRateBpm = 72,
   showCallouts = true,
   autoTour = false,
@@ -235,6 +242,15 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
   const calloutButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const calloutLineRefs = useRef<Record<string, SVGLineElement | null>>({});
   const calloutDotRefs = useRef<Record<string, SVGCircleElement | null>>({});
+
+  const [internalSex, setInternalSex] = useState<AnatomySex>('male');
+  const resolvedSex: AnatomySex = anatomySex ?? internalSex;
+  const handleSelectSex = (next: AnatomySex) => {
+    setHasInteracted(true);
+    setInternalSex(next);
+    onSelectAnatomySex?.(next);
+    trackLandingEvent('hero_interact', { action: 'anatomy_sex_toggle', sex: next });
+  };
 
   const [shouldHydrate3D, setShouldHydrate3D] = useState(false);
   const [modelReady, setModelReady] = useState(false);
@@ -367,6 +383,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
 
     const initScene = async () => {
       try {
+        setModelReady(false);
         const [THREE, { GLTFLoader }, anatomy, effects] = await Promise.all([
           import('three'),
           import('three/examples/jsm/loaders/GLTFLoader.js'),
@@ -375,11 +392,12 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         ]);
         const {
           ANATOMICAL_ORGAN_MAP,
-          NIH_ANATOMY_GLB_PATH,
-          NIH_ANATOMY_GLB_FALLBACK_PATH,
+          getAnatomyGlbPaths,
           createBodyShellMaterial,
           extractNormalizedGeometry,
         } = anatomy;
+        const { compressed: glbCompressedPath, fallback: glbFallbackPath } =
+          getAnatomyGlbPaths(resolvedSex);
 
         if (isDisposed || !containerRef.current || !canvasRef.current) return;
 
@@ -568,8 +586,8 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
             undefined,
             () => {
               if (isDisposed) return;
-              if (allowFallback && url !== NIH_ANATOMY_GLB_FALLBACK_PATH) {
-                loadAnatomyAsset(NIH_ANATOMY_GLB_FALLBACK_PATH, false);
+              if (allowFallback && url !== glbFallbackPath) {
+                loadAnatomyAsset(glbFallbackPath, false);
                 return;
               }
               setWebglFailed(true);
@@ -578,7 +596,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         };
 
         loadAnatomyAsset(
-          meshoptReady ? NIH_ANATOMY_GLB_PATH : NIH_ANATOMY_GLB_FALLBACK_PATH,
+          meshoptReady ? glbCompressedPath : glbFallbackPath,
           meshoptReady,
         );
 
@@ -930,7 +948,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
       isDisposed = true;
       cleanupHandlers?.();
     };
-  }, [shouldHydrate3D, tier, webglFailed, compact]);
+  }, [shouldHydrate3D, tier, webglFailed, compact, resolvedSex]);
 
   const knowledge = getOrganKnowledgeByMarkerId(activeMarker.id);
 
@@ -1075,9 +1093,34 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         </span>
       </div>
 
-      {/* Top-right interactive 3D controls (Layers, Full body, Reset) */}
+      {/* Top-right interactive 3D controls (Male/Female, Layers, Full body, Reset) */}
       {!compact && modelReady && tier > 0 && !webglFailed && (
         <div className="absolute top-4 right-4 z-30 flex items-center gap-1.5">
+          <div
+            role="group"
+            aria-label="Choose 3D body reference model"
+            className="inline-flex items-center rounded-full bg-[#060E26]/86 border border-white/15 p-0.5 backdrop-blur-md"
+          >
+            {(['male', 'female'] as const).map((sex) => {
+              const active = resolvedSex === sex;
+              return (
+                <button
+                  key={sex}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleSelectSex(sex)}
+                  className={`px-2 py-1 rounded-full text-[11px] font-semibold capitalize transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
+                    active
+                      ? 'bg-gradient-to-r from-teal-400 to-sky-400 text-[#050B1F]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {sex === 'male' ? 'Male' : 'Female'}
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={cycleLayer}

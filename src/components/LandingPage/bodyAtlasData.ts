@@ -27,7 +27,7 @@ export interface AtlasLocalizedCopy {
 }
 
 export interface BodyAtlasMarker {
-  id: 'hba1c' | 'ldl' | 'alt' | 'creatinine' | 'hemoglobin';
+  id: 'hba1c' | 'ldl' | 'alt' | 'creatinine' | 'hemoglobin' | 'b12';
   label: string;
   shortTag: string;
   value: string;
@@ -242,7 +242,7 @@ export const BODY_ATLAS_MARKERS: ReadonlyArray<BodyAtlasMarker> = [
     range: '13.5 – 17.5 g/dL',
     status: 'normal',
     statusLabel: 'In range',
-    meshNames: ['vasculature', 'lungs'],
+    meshNames: ['vasculature', 'lungs', 'spleen'],
     camera: { camY: 0.44, zoom: 1.62, rotY: -0.10 },
     copy: {
       en: {
@@ -274,6 +274,48 @@ export const BODY_ATLAS_MARKERS: ReadonlyArray<BodyAtlasMarker> = [
       en: '/audio/landing/hemoglobin-en.mp3',
       hi: '/audio/landing/hemoglobin-hi.mp3',
       mr: '/audio/landing/hemoglobin-mr.mp3',
+    },
+  },
+  {
+    id: 'b12',
+    label: 'Vitamin B12',
+    shortTag: 'Brain & nerve energy',
+    value: '215 pg/mL',
+    range: '200 – 900 pg/mL',
+    status: 'attention',
+    statusLabel: 'Borderline low',
+    meshNames: ['brain'],
+    camera: { camY: 0.64, zoom: 1.72, rotY: 0.16 },
+    copy: {
+      en: {
+        organTitle: 'Brain & nerves',
+        headline: 'Low-normal — common in Indian diets',
+        plainSummary:
+          'Vitamin B12 protects nerve coatings in your brain and spine and helps build healthy red blood cells. At 215 pg/mL, this sample sits near the lower cutoff, which is very common in vegetarian households.',
+        askDoctor:
+          'Ask your doctor if your energy, focus, or tingling in fingers warrants a B12 supplement or follow-up check.',
+      },
+      hi: {
+        organTitle: 'मस्तिष्क और नसें',
+        headline: 'सामान्य की निचली सीमा के करीब',
+        plainSummary:
+          'विटामिन बी12 दिमाग और नसों की सुरक्षा करता है और स्वस्थ रक्त कोशिकाएँ बनाने में मदद करता है। 215 का स्तर निचली सीमा के पास है, जो भारतीय शाकाहारी खान-पान में काफ़ी आम है।',
+        askDoctor:
+          'यदि थकान, एकाग्रता में कमी या हाथों-पैरों में झुनझुनी रहती हो, तो डॉक्टर से बी12 सप्लीमेंट के बारे में पूछें।',
+      },
+      mr: {
+        organTitle: 'मेंदू आणि मज्जातंतू',
+        headline: 'सामान्य मर्यादेच्या खालच्या बाजूला',
+        plainSummary:
+          'जीवनसत्त्व बी१२ मेंदू व मज्जातंतूंचे संरक्षण करते आणि निरोगी लाल रक्तपेशी तयार करते. २१५ ही पातळी खालच्या मर्यादेजवळ आहे, जी भारतीय शाकाहारी आहारात खूप सामान्यपणे आढळते.',
+        askDoctor:
+          'थकवा, लक्ष कमी लागणे किंवा हातापायांना मुंग्या येणे अशी लक्षणे असल्यास बी१२ पूरक औषधाबाबत डॉक्टरांना विचारा.',
+      },
+    },
+    audioSrc: {
+      en: '/audio/landing/b12-en.mp3',
+      hi: '/audio/landing/b12-hi.mp3',
+      mr: '/audio/landing/b12-mr.mp3',
     },
   },
 ];

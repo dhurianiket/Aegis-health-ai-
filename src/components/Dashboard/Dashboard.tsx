@@ -1037,6 +1037,9 @@ export default function Dashboard({
                       referenceHigh: (l as any).refHigh,
                     }))}
                     telemetry={liveWearable}
+                    initialAnatomySex={
+                      activeProfile?.gender?.toLowerCase().startsWith("f") ? "female" : "male"
+                    }
                     onSelectSpecialist={() => {
                       window.location.hash = "specialist";
                     }}

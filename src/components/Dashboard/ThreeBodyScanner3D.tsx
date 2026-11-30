@@ -6,8 +6,8 @@ import { WearableBiometrics } from '../../types/wearables';
 import {
   ANATOMICAL_ORGAN_MAP,
   AnatomicalMeshMeta,
-  NIH_ANATOMY_GLB_PATH,
-  NIH_ANATOMY_GLB_FALLBACK_PATH,
+  AnatomySex,
+  getAnatomyGlbPaths,
   createBodyShellMaterial,
   extractNormalizedGeometry,
 } from '../../lib/three/anatomy';
@@ -36,6 +36,7 @@ export interface ThreeBodyScanner3DProps {
   selectedOrganKey: OrganSystemKey | null;
   onSelectOrgan: (organKey: OrganSystemKey) => void;
   scanActive: boolean;
+  initialAnatomySex?: AnatomySex;
   className?: string;
 }
 
@@ -59,6 +60,7 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
   selectedOrganKey,
   onSelectOrgan,
   scanActive,
+  initialAnatomySex = 'male',
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -78,6 +80,11 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
   const [cameraPreset, setCameraPreset] = useState<'full-body' | 'torso-focus'>('full-body');
   const [xrayIntensity, setXrayIntensity] = useState<'standard' | 'deep-organ'>('standard');
   const [twinPro, setTwinPro] = useState<boolean>(false);
+  const [anatomySex, setAnatomySex] = useState<AnatomySex>(initialAnatomySex);
+
+  useEffect(() => {
+    setAnatomySex(initialAnatomySex);
+  }, [initialAnatomySex]);
 
   // Latest props in refs so event handlers & render loop don't tear down WebGL context
   const propsRef = useRef({
@@ -241,8 +248,11 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       meta: AnatomicalMeshMeta;
     }[] = [];
 
-    // Load the meshopt-compressed NIH Visible Human Male GLB (with automatic uncompressed fallback if WASM is unavailable)
+    // Load the meshopt-compressed NIH Visible Human Male/Female GLB (with automatic uncompressed fallback if WASM is unavailable)
     let isDisposed = false;
+    setModelLoaded(false);
+    const { compressed: glbCompressedPath, fallback: glbFallbackPath } =
+      getAnatomyGlbPaths(anatomySex);
     const loader = new GLTFLoader();
     const handleLoadedGltf = (gltf: { scene: THREE.Group }) => {
       if (isDisposed) return;
@@ -314,8 +324,8 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
         undefined,
         () => {
           if (isDisposed) return;
-          if (allowFallback && url !== NIH_ANATOMY_GLB_FALLBACK_PATH) {
-            loadAnatomyAsset(NIH_ANATOMY_GLB_FALLBACK_PATH, false);
+          if (allowFallback && url !== glbFallbackPath) {
+            loadAnatomyAsset(glbFallbackPath, false);
             return;
           }
           // Graceful fallback if asset fails to fetch in isolated environments
@@ -327,7 +337,7 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
     void attachMeshoptDecoder(loader).then((meshoptReady) => {
       if (isDisposed) return;
       loadAnatomyAsset(
-        meshoptReady ? NIH_ANATOMY_GLB_PATH : NIH_ANATOMY_GLB_FALLBACK_PATH,
+        meshoptReady ? glbCompressedPath : glbFallbackPath,
         meshoptReady,
       );
     });
@@ -709,7 +719,7 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       disposeStudioEnv?.();
       renderer.dispose();
     };
-  }, []);
+  }, [anatomySex]);
 
   const handleResetCamera = () => {
     stateRef.current.rotX = 0.02;
@@ -781,6 +791,31 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
           <Eye className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-300" />
           <span>{xrayIntensity === 'deep-organ' ? 'Deep Organ X-Ray' : 'X-Ray Shell'}</span>
         </button>
+
+        <div
+          role="group"
+          aria-label="Select 3D anatomy reference model"
+          className="inline-flex items-center rounded-xl bg-white/95 dark:bg-slate-900/85 border border-slate-300 dark:border-white/15 p-0.5 backdrop-blur-md shadow-lg"
+        >
+          {(['male', 'female'] as const).map((sex) => {
+            const active = anatomySex === sex;
+            return (
+              <button
+                key={sex}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setAnatomySex(sex)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-cyan-500 text-slate-950'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                }`}
+              >
+                {sex === 'male' ? 'Male' : 'Female'}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Left Spatial Organ Selector Rail */}
@@ -940,7 +975,7 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
           </span>
         </div>
         <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 dark:bg-slate-950/75 border border-slate-300 dark:border-white/10 text-[9px] font-mono text-slate-700 dark:text-slate-400 backdrop-blur-md shadow-sm">
-          <span>NIH Visible Human 3D Atlas</span>
+          <span>NIH HRA 3D Atlas (CC BY 4.0)</span>
         </div>
       </div>
 

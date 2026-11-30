@@ -147,7 +147,7 @@ describe('LandingPage v4 Aurora Digital Twin & Consumer Clarity', () => {
     const quizTab = within(tablist).getByRole('tab', { name: /30s Quiz/i });
     fireEvent.click(quizTab);
     expect(quizTab.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByText(/Question 1 of 3/i)).not.toBeNull();
+    expect(screen.getByText(/Question 1 of 4/i)).not.toBeNull();
     const firstOptionBtn = screen.getAllByRole('button').find((btn) =>
       /Pancreas|Heart|Liver|Kidney|Lungs|HbA1c|LDL|ALT|Creatinine|Hemoglobin/i.test(btn.textContent ?? ''),
     );

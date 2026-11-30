@@ -572,7 +572,28 @@ export default function InfoPageLayout({ children, activePath }: InfoPageLayoutP
               </div>
             </div>
 
-            <div className="max-w-6xl mx-auto px-6 pt-4 text-center">
+            <div className="max-w-6xl mx-auto px-6 pt-4 text-center space-y-2">
+              <p className="text-[11px] text-slate-400 leading-relaxed max-w-4xl mx-auto">
+                3D human anatomy models adapted from the{" "}
+                <a
+                  href="https://humanatlas.io/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-teal-300 hover:underline"
+                >
+                  NIH Human Reference Atlas (Visible Human &amp; Allen Brain)
+                </a>
+                , licensed under{" "}
+                <a
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-teal-300 hover:underline"
+                >
+                  CC BY 4.0
+                </a>
+                .
+              </p>
               <p className="text-[11px] text-slate-400 leading-relaxed max-w-4xl mx-auto">
                 © 2026 NVIDIA, the NVIDIA logo, and NVIDIA Inception are trademarks of NVIDIA Corporation. Google Cloud, Vertex AI, and Google for Startups are trademarks of Google LLC. Amazon Web Services and AWS Activate are trademarks of Amazon.com, Inc. Microsoft and Azure are trademarks of Microsoft Corporation.
               </p>

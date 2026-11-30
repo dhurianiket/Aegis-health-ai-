@@ -37,13 +37,24 @@ function getAccessorTypedArray(json, bin, accessorIdx) {
     acc.type === 'SCALAR' ? 1 : acc.type === 'VEC2' ? 2 : acc.type === 'VEC3' ? 3 : 4;
   const length = acc.count * numComponents;
 
-  const slice = bin.subarray(byteOffset, byteOffset + length * 4);
-  const ab = new ArrayBuffer(slice.byteLength);
-  new Uint8Array(ab).set(slice);
-
-  if (acc.componentType === 5126) return new Float32Array(ab, 0, length);
-  if (acc.componentType === 5125) return new Uint32Array(ab, 0, length);
-  if (acc.componentType === 5123) return new Uint16Array(ab, 0, length);
+  if (acc.componentType === 5126) {
+    const slice = bin.subarray(byteOffset, byteOffset + length * 4);
+    const ab = new ArrayBuffer(slice.byteLength);
+    new Uint8Array(ab).set(slice);
+    return new Float32Array(ab, 0, length);
+  }
+  if (acc.componentType === 5125) {
+    const slice = bin.subarray(byteOffset, byteOffset + length * 4);
+    const ab = new ArrayBuffer(slice.byteLength);
+    new Uint8Array(ab).set(slice);
+    return new Uint32Array(ab, 0, length);
+  }
+  if (acc.componentType === 5123) {
+    const slice = bin.subarray(byteOffset, byteOffset + length * 2);
+    const ab = new ArrayBuffer(slice.byteLength);
+    new Uint8Array(ab).set(slice);
+    return new Uint16Array(ab, 0, length);
+  }
   throw new Error(`Unsupported componentType: ${acc.componentType}`);
 }
 
@@ -54,7 +65,7 @@ function extractCombinedMesh(json, bin, filterFn) {
 
   for (const node of json.nodes) {
     if (node.mesh === undefined) continue;
-    if (filterFn && !filterFn(node.name)) continue;
+    if (filterFn && !filterFn(node.name || '')) continue;
 
     const mesh = json.meshes[node.mesh];
     for (const prim of mesh.primitives) {
@@ -168,13 +179,52 @@ function simplifyAndCompact(rawPositions, rawIndices, targetTris, targetError = 
   return {
     positions: finalPositions,
     normals: new Float32Array(finalNormals),
-    indices: newVertCount < 65535 ? new Uint16Array(finalIndices) : finalIndices,
+    indices: newVertCount < 65536 ? new Uint16Array(finalIndices) : finalIndices,
     vertCount: newVertCount,
     triCount: finalIndices.length / 3,
   };
 }
 
-function buildCombinedGLB(namedMeshes) {
+function normalizeBodyGroup(processedMeshes, targetHeight = 1.824) {
+  const shell = processedMeshes.find((m) => m.name === 'body_shell');
+  if (!shell || shell.positions.length === 0) return;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+
+  for (let i = 0; i < shell.positions.length; i += 3) {
+    const x = shell.positions[i];
+    const y = shell.positions[i + 1];
+    const z = shell.positions[i + 2];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const height = maxY - minY;
+  // Scale uniformly so Male and Female silhouettes share consistent pedestal & camera framing
+  const scale = height > 0 ? targetHeight / height : 1;
+
+  for (const m of processedMeshes) {
+    for (let i = 0; i < m.positions.length; i += 3) {
+      m.positions[i] = Math.fround((m.positions[i] - cx) * scale);
+      m.positions[i + 1] = Math.fround((m.positions[i + 1] - cy) * scale);
+      m.positions[i + 2] = Math.fround((m.positions[i + 2] - cz) * scale);
+    }
+  }
+}
+
+function buildCombinedGLB(meshEntries, sceneName = 'NIH_Visible_Human_Anatomy') {
   const bufferViews = [];
   const accessors = [];
   const meshes = [];
@@ -182,42 +232,41 @@ function buildCombinedGLB(namedMeshes) {
   const binChunks = [];
   let byteOffset = 0;
 
-  function appendBuffer(typedArray, target) {
-    const u8 = new Uint8Array(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength);
-    const pad = (4 - (u8.byteLength % 4)) % 4;
-    binChunks.push(Buffer.from(u8));
-    if (pad > 0) binChunks.push(Buffer.alloc(pad));
+  function pushBuffer(typedArray, target) {
+    const buf = Buffer.from(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength);
+    const pad = (4 - (buf.byteLength % 4)) % 4;
+    const padded = pad > 0 ? Buffer.concat([buf, Buffer.alloc(pad)]) : buf;
 
     const bvIndex = bufferViews.length;
     bufferViews.push({
       buffer: 0,
       byteOffset,
-      byteLength: u8.byteLength,
-      target,
+      byteLength: buf.byteLength,
+      ...(target ? { target } : {}),
     });
-    byteOffset += u8.byteLength + pad;
+    binChunks.push(padded);
+    byteOffset += padded.byteLength;
     return bvIndex;
   }
 
-  namedMeshes.forEach((m, idx) => {
-    // Compute min/max for POSITION accessor (required by glTF 2.0 spec)
-    const min = [Infinity, Infinity, Infinity];
-    const max = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < m.vertCount; i++) {
-      const x = m.positions[i * 3];
-      const y = m.positions[i * 3 + 1];
-      const z = m.positions[i * 3 + 2];
-      if (x < min[0]) min[0] = x;
-      if (y < min[1]) min[1] = y;
-      if (z < min[2]) min[2] = z;
-      if (x > max[0]) max[0] = x;
-      if (y > max[1]) max[1] = y;
-      if (z > max[2]) max[2] = z;
-    }
+  meshEntries.forEach((m, idx) => {
+    const posBv = pushBuffer(m.positions, 34962);
+    const normBv = pushBuffer(m.normals, 34962);
+    const idxBv = pushBuffer(m.indices, 34963);
 
-    const posBv = appendBuffer(m.positions, 34962);
-    const normBv = appendBuffer(m.normals, 34962);
-    const idxBv = appendBuffer(m.indices, 34963);
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let i = 0; i < m.positions.length; i += 3) {
+      const x = m.positions[i];
+      const y = m.positions[i + 1];
+      const z = m.positions[i + 2];
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (z < minZ) minZ = z;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+      if (z > maxZ) maxZ = z;
+    }
 
     const posAcc = accessors.length;
     accessors.push({
@@ -225,8 +274,8 @@ function buildCombinedGLB(namedMeshes) {
       componentType: 5126,
       count: m.vertCount,
       type: 'VEC3',
-      min,
-      max,
+      min: [minX, minY, minZ],
+      max: [maxX, maxY, maxZ],
     });
 
     const normAcc = accessors.length;
@@ -268,7 +317,7 @@ function buildCombinedGLB(namedMeshes) {
       generator: 'Aegis Health AI - NIH Human Reference Atlas Visible Human GLB Builder (CC BY 4.0)',
     },
     scene: 0,
-    scenes: [{ name: 'NIH_Visible_Human_Anatomy', nodes: nodes.map((_, i) => i) }],
+    scenes: [{ name: sceneName, nodes: nodes.map((_, i) => i) }],
     nodes,
     meshes,
     accessors,
@@ -302,97 +351,202 @@ function buildCombinedGLB(namedMeshes) {
   return Buffer.concat([header, jsonHeader, jsonBuf, binHeader, binBuf]);
 }
 
-async function main() {
-  await MeshoptSimplifier.ready;
+const VASCULATURE_FILTER = (n) =>
+  n.includes('aorta') ||
+  n.includes('aortic_arch') ||
+  n.includes('vena_cava') ||
+  n.includes('iliac') ||
+  n.includes('renal_artery') ||
+  n.includes('renal_vein') ||
+  n.includes('pulmonary_trunk') ||
+  n.includes('pulmonary_artery') ||
+  n.includes('carotid') ||
+  n.includes('subclavian') ||
+  n.includes('brachiocephalic') ||
+  n.includes('celiac') ||
+  n.includes('splenic') ||
+  n.includes('hepatic');
 
-  const sources = [
-    {
-      name: 'body_shell',
-      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/skin-male/v1.4/assets/3d-vh-m-skin.glb',
-      targetTris: 18000,
-      filter: null,
-    },
-    {
-      name: 'heart',
-      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/heart-male/v1.3/assets/3d-vh-m-heart.glb',
-      targetTris: 4000,
-      filter: (n) =>
-        n.includes('atrium') || n.includes('ventricle') || n.includes('aortic') || n.includes('pulmonary'),
-    },
-    {
-      name: 'lungs',
-      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/lung-male/v1.4/assets/3d-vh-m-lung.glb',
-      targetTris: 6500,
-      filter: (n) => n.includes('segment') || (n.includes('bronchus') && !n.includes('cartilage')),
-    },
-    {
-      name: 'liver',
-      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/liver-male/v1.2/assets/3d-vh-m-liver.glb',
-      targetTris: 3500,
-      filter: (n) => n === 'VH_M_liver_capsule' || n === 'VH_M_bare_area_of_liver',
-    },
-    {
-      name: 'pancreas',
-      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/pancreas-male/v1.3/assets/3d-vh-m-pancreas.glb',
-      targetTris: 2000,
-      filter: null,
-    },
-    {
-      name: 'kidney_left',
-      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/kidney-male-left/v1.3/assets/3d-vh-m-kidney-l.glb',
-      targetTris: 1800,
-      filter: (n) => n === 'VH_M_kidney_capsule_L' || n === 'VH_M_hilum_of_kidney_L',
-    },
-    {
-      name: 'kidney_right',
-      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/kidney-male-right/v1.3/assets/3d-vh-m-kidney-r.glb',
-      targetTris: 1800,
-      filter: (n) => n === 'VH_M_kidney_capsule_R' || n === 'VH_M_hilum_of_kidney_R',
-    },
-    {
-      name: 'vasculature',
-      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/blood-vasculature-male/v1.3/assets/3d-vh-m-blood-vasculature.glb',
-      targetTris: 5000,
-      filter: (n) =>
-        n.includes('aorta') ||
-        n.includes('aortic_arch') ||
-        n.includes('vena_cava') ||
-        n.includes('iliac') ||
-        n.includes('renal_artery') ||
-        n.includes('renal_vein') ||
-        n.includes('pulmonary_trunk') ||
-        n.includes('pulmonary_artery') ||
-        n.includes('carotid') ||
-        n.includes('subclavian') ||
-        n.includes('brachiocephalic') ||
-        n.includes('celiac') ||
-        n.includes('splenic') ||
-        n.includes('hepatic'),
-    },
-  ];
+const MALE_SOURCES = [
+  {
+    name: 'body_shell',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/skin-male/v1.4/assets/3d-vh-m-skin.glb',
+    targetTris: 16500,
+    filter: null,
+  },
+  {
+    name: 'brain',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/brain-male/v1.4/assets/3d-allen-m-brain.glb',
+    targetTris: 3600,
+    filter: null,
+  },
+  {
+    name: 'heart',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/heart-male/v1.3/assets/3d-vh-m-heart.glb',
+    targetTris: 3800,
+    filter: (n) =>
+      n.includes('atrium') || n.includes('ventricle') || n.includes('aortic') || n.includes('pulmonary'),
+  },
+  {
+    name: 'lungs',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/lung-male/v1.4/assets/3d-vh-m-lung.glb',
+    targetTris: 5800,
+    filter: (n) => n.includes('segment') || (n.includes('bronchus') && !n.includes('cartilage')),
+  },
+  {
+    name: 'liver',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/liver-male/v1.2/assets/3d-vh-m-liver.glb',
+    targetTris: 3200,
+    filter: (n) => n === 'VH_M_liver_capsule' || n === 'VH_M_bare_area_of_liver',
+  },
+  {
+    name: 'pancreas',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/pancreas-male/v1.3/assets/3d-vh-m-pancreas.glb',
+    targetTris: 1800,
+    filter: null,
+  },
+  {
+    name: 'kidney_left',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/kidney-male-left/v1.3/assets/3d-vh-m-kidney-l.glb',
+    targetTris: 1600,
+    filter: (n) => n === 'VH_M_kidney_capsule_L' || n === 'VH_M_hilum_of_kidney_L',
+  },
+  {
+    name: 'kidney_right',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/kidney-male-right/v1.3/assets/3d-vh-m-kidney-r.glb',
+    targetTris: 1600,
+    filter: (n) => n === 'VH_M_kidney_capsule_R' || n === 'VH_M_hilum_of_kidney_R',
+  },
+  {
+    name: 'spleen',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/spleen-male/v1.3/assets/3d-vh-m-spleen.glb',
+    targetTris: 1400,
+    filter: null,
+  },
+  {
+    name: 'vasculature',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/blood-vasculature-male/v1.3/assets/3d-vh-m-blood-vasculature.glb',
+    targetTris: 4600,
+    filter: VASCULATURE_FILTER,
+  },
+];
 
+const FEMALE_SOURCES = [
+  {
+    name: 'body_shell',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/skin-female/v1.5/assets/3d-vh-f-skin.glb',
+    targetTris: 16500,
+    filter: null,
+  },
+  {
+    name: 'brain',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/brain-female/v1.4/assets/3d-allen-f-brain.glb',
+    targetTris: 3600,
+    filter: null,
+  },
+  {
+    name: 'heart',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/heart-female/v1.3/assets/3d-vh-f-heart.glb',
+    targetTris: 3800,
+    filter: (n) =>
+      n.includes('atrium') || n.includes('ventricle') || n.includes('aortic') || n.includes('pulmonary'),
+  },
+  {
+    name: 'lungs',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/lung-female/v1.4/assets/3d-vh-f-lung.glb',
+    targetTris: 5800,
+    filter: (n) => n.includes('segment') || (n.includes('bronchus') && !n.includes('cartilage')),
+  },
+  {
+    name: 'liver',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/liver-female/v1.2/assets/3d-vh-f-liver.glb',
+    targetTris: 3200,
+    filter: (n) => n === 'VH_F_capsule_of_the_liver' || n === 'VH_F_bare_area_of_liver',
+  },
+  {
+    name: 'pancreas',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/pancreas-female/v1.3/assets/3d-vh-f-pancreas.glb',
+    targetTris: 1800,
+    filter: null,
+  },
+  {
+    name: 'kidney_left',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/kidney-female-left/v1.3/assets/3d-vh-f-kidney-l.glb',
+    targetTris: 1600,
+    filter: (n) => n === 'VH_F_kidney_capsule_L' || n === 'VH_F_hilum_of_kidney_L',
+  },
+  {
+    name: 'kidney_right',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/kidney-female-right/v1.3/assets/3d-vh-f-kidney-r.glb',
+    targetTris: 1600,
+    filter: (n) => n === 'VH_F_kidney_capsule_R' || n === 'VH_F_hilum_of_kidney_R',
+  },
+  {
+    name: 'spleen',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/spleen-female/v1.3/assets/3d-vh-f-spleen.glb',
+    targetTris: 1400,
+    filter: null,
+  },
+  {
+    name: 'uterus',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/uterus-female/v1.2/assets/3d-vh-f-uterus.glb',
+    targetTris: 1400,
+    filter: null,
+  },
+  {
+    name: 'vasculature',
+    url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/blood-vasculature-female/v1.3/assets/3d-vh-f-blood-vasculature.glb',
+    targetTris: 4600,
+    filter: VASCULATURE_FILTER,
+  },
+];
+
+async function buildVariant(label, sources, outFilename, shouldNormalize) {
+  console.log(`\n=== Building ${label} (${sources.length} NIH HRA reference organs) ===`);
   const processed = [];
-  for (const src of sources) {
-    console.log(`Downloading ${src.name}...`);
-    const buf = await fetchBuffer(src.url);
-    const { json, bin } = parseGLB(buf);
-    const raw = extractCombinedMesh(json, bin, src.filter);
-    console.log(
-      `  Raw ${src.name}: ${raw.positions.length / 3} verts, ${raw.indices.length / 3} tris`
+
+  // Download & process in parallel batches of 4
+  for (let i = 0; i < sources.length; i += 4) {
+    const batch = sources.slice(i, i + 4);
+    const batchResults = await Promise.all(
+      batch.map(async (src) => {
+        const buf = await fetchBuffer(src.url);
+        const { json, bin } = parseGLB(buf);
+        const raw = extractCombinedMesh(json, bin, src.filter);
+        if (raw.positions.length === 0) {
+          throw new Error(`No geometry extracted for ${label}/${src.name} from ${src.url}`);
+        }
+        const decimated = simplifyAndCompact(raw.positions, raw.indices, src.targetTris, 0.25);
+        console.log(
+          `  [${label}] ${src.name}: ${raw.indices.length / 3} -> ${decimated.triCount} tris (${decimated.vertCount} verts)`
+        );
+        return { name: src.name, ...decimated };
+      })
     );
-    const decimated = simplifyAndCompact(raw.positions, raw.indices, src.targetTris, 0.25);
-    console.log(
-      `  Simplified ${src.name}: ${decimated.vertCount} verts, ${decimated.triCount} tris`
-    );
-    processed.push({ name: src.name, ...decimated });
+    processed.push(...batchResults);
+  }
+
+  if (shouldNormalize) {
+    normalizeBodyGroup(processed, 1.824);
   }
 
   const outDir = path.resolve('public/models');
   fs.mkdirSync(outDir, { recursive: true });
-  const outPath = path.join(outDir, 'nih-human-anatomy.glb');
-  const glbBuf = buildCombinedGLB(processed);
+  const outPath = path.join(outDir, outFilename);
+  const glbBuf = buildCombinedGLB(processed, `NIH_Visible_Human_${label}`);
   fs.writeFileSync(outPath, glbBuf);
-  console.log(`\nWrote ${outPath} (${(glbBuf.byteLength / 1024).toFixed(1)} KB)`);
+  console.log(`Wrote ${outPath} (${(glbBuf.byteLength / 1024).toFixed(1)} KB)`);
+}
+
+async function main() {
+  await MeshoptSimplifier.ready;
+  const arg = process.argv[2] || 'all';
+  if (arg === 'all' || arg === 'male') {
+    await buildVariant('Male', MALE_SOURCES, 'nih-human-anatomy.glb', false);
+  }
+  if (arg === 'all' || arg === 'female') {
+    await buildVariant('Female', FEMALE_SOURCES, 'nih-human-anatomy-female.glb', true);
+  }
 }
 
 main().catch((err) => {
