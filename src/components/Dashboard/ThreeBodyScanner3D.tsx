@@ -119,10 +119,10 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
     rotX: 0.04,
     velY: 0,
     velX: 0,
-    zoom: 2.82,
-    targetZoom: 2.82,
-    camY: -0.01,
-    targetCamY: -0.01,
+    zoom: 3.04,
+    targetZoom: 3.04,
+    camY: 0.03,
+    targetCamY: 0.03,
     scanY: 0.9,
     scanDir: -1,
   });
@@ -135,9 +135,9 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       stateRef.current.targetZoom = 1.18;
       stateRef.current.rotX = 0.06;
     } else {
-      // Full 1.824m NIH Visible Human standing anatomy (Y: -0.913m to +0.911m) with zero clipping
-      stateRef.current.targetCamY = -0.01;
-      stateRef.current.targetZoom = 2.82;
+      // Full 1.824m NIH Visible Human standing anatomy (Y: -0.913m to +0.911m) with clean head/brain headroom
+      stateRef.current.targetCamY = 0.03;
+      stateRef.current.targetZoom = 3.04;
       stateRef.current.rotX = 0.02;
     }
   }, []);

@@ -3,8 +3,8 @@ import type { OrganSystemKey } from '../../services/organHealthService';
 
 export type AnatomySex = 'male' | 'female';
 
-export const NIH_ANATOMY_GLB_PATH = '/models/nih-human-anatomy.v2.glb';
-export const NIH_ANATOMY_GLB_FALLBACK_PATH = '/models/nih-human-anatomy.glb';
+export const NIH_ANATOMY_GLB_PATH = '/models/nih-human-anatomy-male.v3.glb';
+export const NIH_ANATOMY_GLB_FALLBACK_PATH = '/models/nih-human-anatomy-male.v3.raw.glb';
 
 export const NIH_ANATOMY_MODELS: Record<AnatomySex, { compressed: string; fallback: string }> = {
   male: {
@@ -12,8 +12,8 @@ export const NIH_ANATOMY_MODELS: Record<AnatomySex, { compressed: string; fallba
     fallback: NIH_ANATOMY_GLB_FALLBACK_PATH,
   },
   female: {
-    compressed: '/models/nih-human-anatomy-female.v2.glb',
-    fallback: '/models/nih-human-anatomy-female.glb',
+    compressed: '/models/nih-human-anatomy-female.v3.glb',
+    fallback: '/models/nih-human-anatomy-female.v3.raw.glb',
   },
 };
 

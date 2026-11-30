@@ -354,8 +354,8 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
     rotY: activeMarker.camera.rotY,
     rotX: 0.04,
     userYawOffset: 0,
-    zoom: compact ? 2.05 : 1.68,
-    camY: compact ? 0.36 : 0.42,
+    zoom: compact ? 2.15 : 2.04,
+    camY: compact ? 0.38 : 0.44,
     isDragging: false,
     dragDistance: 0,
     prevX: 0,
@@ -743,19 +743,19 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
             layerMode: activeLayer,
           } = propsRef.current;
 
-          // Smooth camera orbit framing head + torso with clean headroom or full standing anatomy
+          // Smooth camera orbit framing full head (with Brain) + torso or full standing anatomy with clean headroom
           const targetCamY =
             typeof extCamY === 'number'
               ? extCamY
               : isFullBody
-                ? -0.02
-                : Math.max(0.32, currentMarker.camera.camY + 0.06);
+                ? 0.03
+                : Math.min(0.68, Math.max(0.42, currentMarker.camera.camY + 0.14));
           const targetZoom =
             typeof extZoom === 'number'
               ? extZoom
               : isFullBody
-                ? 2.88
-                : Math.min(1.98, Math.max(currentMarker.camera.zoom + 0.34, 1.88));
+                ? 3.12
+                : Math.min(2.14, Math.max(currentMarker.camera.zoom + 0.44, 2.04));
           const idleSway = st.isDragging ? 0 : Math.sin(elapsed * 0.45) * 0.14;
           const targetRotY =
             (typeof extRot === 'number' ? extRot : currentMarker.camera.rotY) +
@@ -834,8 +834,16 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
               ? 0.78 + activePulse * 0.32
               : isHovered
                 ? 0.58
-                : 0.22;
-            const goalOpacity = isSelected ? 0.98 : isHovered ? 0.82 : 0.34;
+                : meshName === 'brain'
+                  ? 0.48
+                  : 0.28;
+            const goalOpacity = isSelected
+              ? 0.98
+              : isHovered
+                ? 0.85
+                : meshName === 'brain'
+                  ? 0.74
+                  : 0.42;
 
             entry.material.color.lerp(goalColor, lerpAlpha);
             entry.material.emissive.lerp(entry.emissiveColor, lerpAlpha);

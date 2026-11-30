@@ -12,16 +12,16 @@ import {
   getAnatomyGlbPaths,
 } from '../anatomy';
 
-describe('atlasEffects & anatomy v2 asset', () => {
-  it('points to the meshopt-compressed Male & Female NIH anatomy GLBs with uncompressed fallbacks', () => {
-    expect(NIH_ANATOMY_GLB_PATH).toBe('/models/nih-human-anatomy.v2.glb');
+describe('atlasEffects & anatomy v3 immutable asset', () => {
+  it('points to the versioned v3 meshopt-compressed Male & Female NIH anatomy GLBs with uncompressed fallbacks', () => {
+    expect(NIH_ANATOMY_GLB_PATH).toBe('/models/nih-human-anatomy-male.v3.glb');
     expect(getAnatomyGlbPaths('male')).toEqual({
-      compressed: '/models/nih-human-anatomy.v2.glb',
-      fallback: '/models/nih-human-anatomy.glb',
+      compressed: '/models/nih-human-anatomy-male.v3.glb',
+      fallback: '/models/nih-human-anatomy-male.v3.raw.glb',
     });
     expect(getAnatomyGlbPaths('female')).toEqual({
-      compressed: '/models/nih-human-anatomy-female.v2.glb',
-      fallback: '/models/nih-human-anatomy-female.glb',
+      compressed: '/models/nih-human-anatomy-female.v3.glb',
+      fallback: '/models/nih-human-anatomy-female.v3.raw.glb',
     });
     expect(ANATOMICAL_ORGAN_MAP.brain).toBeDefined();
     expect(ANATOMICAL_ORGAN_MAP.spleen).toBeDefined();
