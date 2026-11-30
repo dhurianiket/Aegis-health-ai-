@@ -3,7 +3,7 @@
  * Ensures fast asset caching, offline resiliency, and standalone PWA compliance.
  */
 
-const CACHE_NAME = 'aegis-health-ai-v3';
+const CACHE_NAME = 'aegis-health-ai-v4';
 const PRECACHE_ASSETS = [
   '/',
   '/manifest.json',
@@ -52,10 +52,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Never intercept Firebase reserved paths (/__/*), Auth handlers, or Cloudflare Edge API (/api/*)
+  // 3. Never intercept Firebase reserved paths (/__/*), Auth handlers, Edge API (/api/*), or immutable 3D/audio media
   if (
     url.pathname.startsWith('/__/') ||
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/models/') ||
+    url.pathname.startsWith('/audio/') ||
     url.pathname.includes('/auth/')
   ) {
     return;

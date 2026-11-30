@@ -376,6 +376,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         const {
           ANATOMICAL_ORGAN_MAP,
           NIH_ANATOMY_GLB_PATH,
+          NIH_ANATOMY_GLB_FALLBACK_PATH,
           createBodyShellMaterial,
           extractNormalizedGeometry,
         } = anatomy;
@@ -478,93 +479,107 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         }[] = [];
 
         const loader = new GLTFLoader();
-        await effects.attachMeshoptDecoder(loader);
+        const meshoptReady = await effects.attachMeshoptDecoder(loader);
         if (isDisposed) return;
 
-        loader.load(
-          NIH_ANATOMY_GLB_PATH,
-          (gltf) => {
-            if (isDisposed) {
-              gltf.scene.traverse((child) => {
-                const m = child as import('three').Mesh;
-                if (m.isMesh) m.geometry?.dispose();
-              });
+        const handleLoadedGltf = (gltf: { scene: import('three').Group }) => {
+          if (isDisposed) {
+            gltf.scene.traverse((child) => {
+              const m = child as import('three').Mesh;
+              if (m.isMesh) m.geometry?.dispose();
+            });
+            return;
+          }
+
+          gltf.scene.updateMatrixWorld(true);
+          const rawMeshes: import('three').Mesh[] = [];
+          gltf.scene.traverse((child) => {
+            if ((child as import('three').Mesh).isMesh) {
+              rawMeshes.push(child as import('three').Mesh);
+            }
+          });
+
+          rawMeshes.forEach((rawMesh) => {
+            const name = rawMesh.name;
+            // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
+            const geometry = extractNormalizedGeometry(THREE, rawMesh);
+            geometriesToDispose.push(geometry);
+
+            if (name === 'body_shell') {
+              shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
+              shellMesh.renderOrder = 2;
+              pivot.add(shellMesh);
               return;
             }
 
-            gltf.scene.updateMatrixWorld(true);
-            const rawMeshes: import('three').Mesh[] = [];
-            gltf.scene.traverse((child) => {
-              if ((child as import('three').Mesh).isMesh) {
-                rawMeshes.push(child as import('three').Mesh);
-              }
+            const meta = ANATOMICAL_ORGAN_MAP[name];
+            if (!meta) return;
+
+            geometry.computeBoundingBox();
+            const center = new THREE.Vector3();
+            geometry.boundingBox?.getCenter(center);
+            geometry.translate(-center.x, -center.y, -center.z);
+
+            const anatomicalColor = new THREE.Color(meta.anatomicalColor);
+            const emissiveColor = new THREE.Color(meta.emissiveColor);
+
+            const mat = new THREE.MeshPhysicalMaterial({
+              color: anatomicalColor.clone(),
+              emissive: emissiveColor.clone(),
+              emissiveIntensity: 0.34,
+              roughness: 0.28,
+              metalness: 0.06,
+              clearcoat: 0.72,
+              clearcoatRoughness: 0.18,
+              sheen: 0.45,
+              sheenRoughness: 0.4,
+              sheenColor: new THREE.Color(0x99f6e4),
+              envMapIntensity: 1.1,
+              transparent: true,
+              opacity: meta.baseOpacity,
+              side: THREE.DoubleSide,
             });
+            materialsToDispose.push(mat);
 
-            rawMeshes.forEach((rawMesh) => {
-              const name = rawMesh.name;
-              // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
-              const geometry = extractNormalizedGeometry(THREE, rawMesh);
-              geometriesToDispose.push(geometry);
+            const organMesh = new THREE.Mesh(geometry, mat);
+            organMesh.position.copy(center);
+            organMesh.name = name;
+            organMesh.userData.meshName = name;
+            organMesh.userData.displayName = meta.displayName;
+            organMesh.renderOrder = 3;
+            pivot.add(organMesh);
+            organEntries.push({
+              mesh: organMesh,
+              material: mat,
+              meta,
+              anatomicalColor,
+              emissiveColor,
+            });
+          });
 
-              if (name === 'body_shell') {
-                shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
-                shellMesh.renderOrder = 2;
-                pivot.add(shellMesh);
+          rawMeshes.forEach((m) => m.geometry?.dispose());
+          setModelReady(true);
+        };
+
+        const loadAnatomyAsset = (url: string, allowFallback: boolean) => {
+          loader.load(
+            url,
+            handleLoadedGltf,
+            undefined,
+            () => {
+              if (isDisposed) return;
+              if (allowFallback && url !== NIH_ANATOMY_GLB_FALLBACK_PATH) {
+                loadAnatomyAsset(NIH_ANATOMY_GLB_FALLBACK_PATH, false);
                 return;
               }
+              setWebglFailed(true);
+            },
+          );
+        };
 
-              const meta = ANATOMICAL_ORGAN_MAP[name];
-              if (!meta) return;
-
-              geometry.computeBoundingBox();
-              const center = new THREE.Vector3();
-              geometry.boundingBox?.getCenter(center);
-              geometry.translate(-center.x, -center.y, -center.z);
-
-              const anatomicalColor = new THREE.Color(meta.anatomicalColor);
-              const emissiveColor = new THREE.Color(meta.emissiveColor);
-
-              const mat = new THREE.MeshPhysicalMaterial({
-                color: anatomicalColor.clone(),
-                emissive: emissiveColor.clone(),
-                emissiveIntensity: 0.34,
-                roughness: 0.28,
-                metalness: 0.06,
-                clearcoat: 0.72,
-                clearcoatRoughness: 0.18,
-                sheen: 0.45,
-                sheenRoughness: 0.4,
-                sheenColor: new THREE.Color(0x99f6e4),
-                envMapIntensity: 1.1,
-                transparent: true,
-                opacity: meta.baseOpacity,
-                side: THREE.DoubleSide,
-              });
-              materialsToDispose.push(mat);
-
-              const organMesh = new THREE.Mesh(geometry, mat);
-              organMesh.position.copy(center);
-              organMesh.name = name;
-              organMesh.userData.meshName = name;
-              organMesh.userData.displayName = meta.displayName;
-              organMesh.renderOrder = 3;
-              pivot.add(organMesh);
-              organEntries.push({
-                mesh: organMesh,
-                material: mat,
-                meta,
-                anatomicalColor,
-                emissiveColor,
-              });
-            });
-
-            rawMeshes.forEach((m) => m.geometry?.dispose());
-            setModelReady(true);
-          },
-          undefined,
-          () => {
-            if (!isDisposed) setWebglFailed(true);
-          },
+        loadAnatomyAsset(
+          meshoptReady ? NIH_ANATOMY_GLB_PATH : NIH_ANATOMY_GLB_FALLBACK_PATH,
+          meshoptReady,
         );
 
         const raycaster = new THREE.Raycaster();

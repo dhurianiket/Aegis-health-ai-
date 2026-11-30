@@ -7,6 +7,7 @@ import {
   ANATOMICAL_ORGAN_MAP,
   AnatomicalMeshMeta,
   NIH_ANATOMY_GLB_PATH,
+  NIH_ANATOMY_GLB_FALLBACK_PATH,
   createBodyShellMaterial,
   extractNormalizedGeometry,
 } from '../../lib/three/anatomy';
@@ -240,80 +241,94 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       meta: AnatomicalMeshMeta;
     }[] = [];
 
-    // Load the meshopt-compressed NIH Visible Human Male GLB (body_shell + 7 internal organs)
+    // Load the meshopt-compressed NIH Visible Human Male GLB (with automatic uncompressed fallback if WASM is unavailable)
     let isDisposed = false;
     const loader = new GLTFLoader();
-    void attachMeshoptDecoder(loader).then(() => {
+    const handleLoadedGltf = (gltf: { scene: THREE.Group }) => {
       if (isDisposed) return;
+
+      gltf.scene.updateMatrixWorld(true);
+      const meshesToProcess: THREE.Mesh[] = [];
+      gltf.scene.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          meshesToProcess.push(child as THREE.Mesh);
+        }
+      });
+
+      meshesToProcess.forEach((rawMesh) => {
+        const name = rawMesh.name;
+        // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
+        const geometry = extractNormalizedGeometry(THREE, rawMesh);
+
+        if (name === 'body_shell') {
+          const shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
+          shellMesh.renderOrder = 2;
+          holoPivot.add(shellMesh);
+          return;
+        }
+
+        const meta = ANATOMICAL_ORGAN_MAP[name];
+        if (!meta) return;
+
+        // Center geometry at its own 3D anatomical centroid so cardiac/respiratory scaling
+        // expands from the organ's own center while keeping exact NIH world placement
+        geometry.computeBoundingBox();
+        const center = new THREE.Vector3();
+        geometry.boundingBox?.getCenter(center);
+        geometry.translate(-center.x, -center.y, -center.z);
+
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: meta.anatomicalColor,
+          emissive: meta.emissiveColor,
+          emissiveIntensity: 0.28,
+          roughness: 0.3,
+          metalness: 0.08,
+          clearcoat: 0.68,
+          clearcoatRoughness: 0.2,
+          sheen: 0.35,
+          sheenColor: new THREE.Color(0x99f6e4),
+          transparent: true,
+          opacity: meta.baseOpacity,
+        });
+
+        const organMesh = new THREE.Mesh(geometry, mat);
+        organMesh.position.copy(center);
+        organMesh.renderOrder = 1;
+        organMesh.userData = {
+          organKey: meta.organKey,
+          name: meta.displayName,
+          meshName: name,
+        };
+
+        holoPivot.add(organMesh);
+        organEntries.push({ mesh: organMesh, material: mat, meta });
+      });
+
+      setModelLoaded(true);
+    };
+
+    const loadAnatomyAsset = (url: string, allowFallback: boolean) => {
       loader.load(
-        NIH_ANATOMY_GLB_PATH,
-        (gltf) => {
-          if (isDisposed) return;
-
-          gltf.scene.updateMatrixWorld(true);
-          const meshesToProcess: THREE.Mesh[] = [];
-          gltf.scene.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh) {
-              meshesToProcess.push(child as THREE.Mesh);
-            }
-          });
-
-          meshesToProcess.forEach((rawMesh) => {
-            const name = rawMesh.name;
-            // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
-            const geometry = extractNormalizedGeometry(THREE, rawMesh);
-
-            if (name === 'body_shell') {
-              const shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
-              shellMesh.renderOrder = 2;
-              holoPivot.add(shellMesh);
-              return;
-            }
-
-            const meta = ANATOMICAL_ORGAN_MAP[name];
-            if (!meta) return;
-
-            // Center geometry at its own 3D anatomical centroid so cardiac/respiratory scaling
-            // expands from the organ's own center while keeping exact NIH world placement
-            geometry.computeBoundingBox();
-            const center = new THREE.Vector3();
-            geometry.boundingBox?.getCenter(center);
-            geometry.translate(-center.x, -center.y, -center.z);
-
-            const mat = new THREE.MeshPhysicalMaterial({
-              color: meta.anatomicalColor,
-              emissive: meta.emissiveColor,
-              emissiveIntensity: 0.28,
-              roughness: 0.3,
-              metalness: 0.08,
-              clearcoat: 0.68,
-              clearcoatRoughness: 0.2,
-              sheen: 0.35,
-              sheenColor: new THREE.Color(0x99f6e4),
-              transparent: true,
-              opacity: meta.baseOpacity,
-            });
-
-            const organMesh = new THREE.Mesh(geometry, mat);
-            organMesh.position.copy(center);
-            organMesh.renderOrder = 1;
-            organMesh.userData = {
-              organKey: meta.organKey,
-              name: meta.displayName,
-              meshName: name,
-            };
-
-            holoPivot.add(organMesh);
-            organEntries.push({ mesh: organMesh, material: mat, meta });
-          });
-
-          setModelLoaded(true);
-        },
+        url,
+        handleLoadedGltf,
         undefined,
         () => {
+          if (isDisposed) return;
+          if (allowFallback && url !== NIH_ANATOMY_GLB_FALLBACK_PATH) {
+            loadAnatomyAsset(NIH_ANATOMY_GLB_FALLBACK_PATH, false);
+            return;
+          }
           // Graceful fallback if asset fails to fetch in isolated environments
-          if (!isDisposed) setModelLoaded(true);
+          setModelLoaded(true);
         },
+      );
+    };
+
+    void attachMeshoptDecoder(loader).then((meshoptReady) => {
+      if (isDisposed) return;
+      loadAnatomyAsset(
+        meshoptReady ? NIH_ANATOMY_GLB_PATH : NIH_ANATOMY_GLB_FALLBACK_PATH,
+        meshoptReady,
       );
     });
 

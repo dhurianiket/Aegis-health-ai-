@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { OrganSystemKey } from '../../services/organHealthService';
 
 export const NIH_ANATOMY_GLB_PATH = '/models/nih-human-anatomy.v2.glb';
+export const NIH_ANATOMY_GLB_FALLBACK_PATH = '/models/nih-human-anatomy.glb';
 
 export interface AnatomicalMeshMeta {
   meshName: string;

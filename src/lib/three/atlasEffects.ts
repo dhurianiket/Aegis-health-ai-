@@ -90,18 +90,24 @@ export async function createStudioEnvironment(
 export async function attachMeshoptDecoder(loader: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   setMeshoptDecoder?: (decoder: any) => unknown;
-}): Promise<void> {
-  if (typeof loader.setMeshoptDecoder !== 'function') return;
+}): Promise<boolean> {
+  if (typeof loader.setMeshoptDecoder !== 'function') return false;
   try {
     const mod = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
     if (mod.MeshoptDecoder) {
       if (mod.MeshoptDecoder.ready) {
         await mod.MeshoptDecoder.ready;
       }
+      if (mod.MeshoptDecoder.supported === false) {
+        return false;
+      }
       loader.setMeshoptDecoder(mod.MeshoptDecoder);
+      return true;
     }
+    return false;
   } catch {
-    // non-fatal if decoder unavailable in test environments
+    // WASM blocked (e.g. strict CSP or legacy browser) — caller should load uncompressed fallback GLB
+    return false;
   }
 }
 
