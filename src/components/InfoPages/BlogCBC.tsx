@@ -4,6 +4,7 @@ import { Sparkles, Calendar, Clock, User, MessageCircle, AlertCircle, Stethoscop
 import { Link } from "react-router-dom";
 import { SpotlightCard } from "../ui/SpotlightCard";
 import { DecryptedText } from "../ui/DecryptedText";
+import { ShareInsightButton } from "../LandingPage/ShareInsightButton";
 
 function BlogCBCContent() {
   const { openLoginModal } = useInfoPageLogin();
@@ -66,7 +67,7 @@ function BlogCBCContent() {
 
   return (
     <>
-      <main className="flex-1 bg-[#0A192F] py-16 px-4 md:px-6 font-sans">
+      <main className="flex-1 py-16 px-4 md:px-6 font-sans">
         <article className="max-w-4xl mx-auto bg-[#0F2A4A]/60 border border-white/10 rounded-3xl p-6 md:p-12 relative overflow-hidden shadow-2xl">
           <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -238,6 +239,32 @@ function BlogCBCContent() {
                 <li>"Does my WBC differential (Neutrophil-to-Lymphocyte ratio or Eosinophil percentage) point toward a viral recovery or seasonal allergy?"</li>
                 <li>"How does today's CBC compare against my baseline from 6 months ago?"</li>
               </ol>
+            </div>
+            {/* Interactive 3D Digital Twin & Family Share Hook */}
+            <div className="aegis-hairline-surface rounded-2xl p-5 sm:p-6 my-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-300">
+                  Interactive 3D Body Explorer
+                </p>
+                <p className="text-sm font-semibold text-white">
+                  Explore Hemoglobin &amp; Oxygen Flow on our 3D Human Twin — with English, Hindi &amp; Marathi voice explanations.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Link
+                  to="/#body-atlas"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 hover:brightness-110 text-[#050B1F] font-bold text-xs px-4 py-2 transition-[filter]"
+                >
+                  <span>Explore on 3D Body</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <ShareInsightButton
+                  title="CBC Blood Test Explainer"
+                  summary="A clear plain-English guide to CBC blood tests (Hemoglobin, MCV, WBC, Platelets) for Indian families."
+                  sourceLabel="Hematology Clinical Guide"
+                  shareContext="blog_cbc"
+                />
+              </div>
             </div>
           </section>
 

@@ -7,9 +7,17 @@ import {
   ANATOMICAL_ORGAN_MAP,
   AnatomicalMeshMeta,
   NIH_ANATOMY_GLB_PATH,
-  XRAY_FRAGMENT_SHADER,
-  XRAY_VERTEX_SHADER,
+  createBodyShellMaterial,
+  extractNormalizedGeometry,
 } from '../../lib/three/anatomy';
+import {
+  attachMeshoptDecoder,
+  computeBreathScale,
+  computeCardiacPulse,
+  createAmbientParticles,
+  createOrganHaloSprite,
+  createStudioEnvironment,
+} from '../../lib/three/atlasEffects';
 import {
   Rotate3d,
   ZoomIn,
@@ -68,6 +76,7 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
   const [modelLoaded, setModelLoaded] = useState<boolean>(false);
   const [cameraPreset, setCameraPreset] = useState<'full-body' | 'torso-focus'>('full-body');
   const [xrayIntensity, setXrayIntensity] = useState<'standard' | 'deep-organ'>('standard');
+  const [twinPro, setTwinPro] = useState<boolean>(false);
 
   // Latest props in refs so event handlers & render loop don't tear down WebGL context
   const propsRef = useRef({
@@ -78,6 +87,7 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
     scanActive,
     isRotating,
     xrayIntensity,
+    twinPro,
   });
   useEffect(() => {
     propsRef.current = {
@@ -88,8 +98,9 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       scanActive,
       isRotating,
       xrayIntensity,
+      twinPro,
     };
-  }, [overview, telemetry, selectedOrganKey, onSelectOrgan, scanActive, isRotating, xrayIntensity]);
+  }, [overview, telemetry, selectedOrganKey, onSelectOrgan, scanActive, isRotating, xrayIntensity, twinPro]);
 
   // Camera & orbit state (calibrated using ModelViewer.tsx bounding-sphere math for 1.824m NIH body)
   const stateRef = useRef({
@@ -192,25 +203,35 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
     const holoPivot = new THREE.Group();
     scene.add(holoPivot);
 
-    // X-Ray Fresnel Shader Material for the outer NIH Visible Human skin mesh
-    const bodyShellUniforms = {
-      uRimColor: { value: new THREE.Color(0x22d3ee) },
-      uCoreColor: { value: new THREE.Color(0x083344) },
-      uScanY: { value: 0.9 },
-      uScanActive: { value: 1.0 },
-      uTime: { value: 0.0 },
-      uShellOpacity: { value: 1.0 },
-    };
-
-    const bodyShellMaterial = new THREE.ShaderMaterial({
-      vertexShader: XRAY_VERTEX_SHADER,
-      fragmentShader: XRAY_FRAGMENT_SHADER,
-      uniforms: bodyShellUniforms,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+    // X-Ray Fresnel Aurora Shader Material for the outer NIH Visible Human skin mesh
+    const { material: bodyShellMaterial, uniforms: bodyShellUniforms } = createBodyShellMaterial({
+      rimColor: 0x22d3ee,
+      secondaryRimColor: 0x818cf8,
+      coreColor: 0x083344,
+      scanActive: 1.0,
+      shellOpacity: 1.0,
+      dissolve: 0.0,
     });
+
+    // Twin Pro studio environment, organ halo sprite, and aurora particles (enabled on demand via Twin Pro toggle)
+    let studioEnvTexture: THREE.Texture | null = null;
+    let disposeStudioEnv: (() => void) | null = null;
+    void createStudioEnvironment(THREE, renderer).then((env) => {
+      if (isDisposed) {
+        env.dispose();
+        return;
+      }
+      studioEnvTexture = env.envTexture;
+      disposeStudioEnv = env.dispose;
+    });
+
+    const proHalo = createOrganHaloSprite(THREE, 0x22d3ee);
+    proHalo.sprite.visible = false;
+    holoPivot.add(proHalo.sprite);
+
+    const proParticles = createAmbientParticles(THREE, 140);
+    proParticles.points.visible = false;
+    scene.add(proParticles.points);
 
     // Track loaded interactive organ meshes
     const organEntries: {
@@ -219,76 +240,82 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       meta: AnatomicalMeshMeta;
     }[] = [];
 
-    // Load the decimated NIH Visible Human Male GLB (body_shell + 7 internal organs)
+    // Load the meshopt-compressed NIH Visible Human Male GLB (body_shell + 7 internal organs)
     let isDisposed = false;
     const loader = new GLTFLoader();
-    loader.load(
-      NIH_ANATOMY_GLB_PATH,
-      (gltf) => {
-        if (isDisposed) return;
+    void attachMeshoptDecoder(loader).then(() => {
+      if (isDisposed) return;
+      loader.load(
+        NIH_ANATOMY_GLB_PATH,
+        (gltf) => {
+          if (isDisposed) return;
 
-        const meshesToProcess: THREE.Mesh[] = [];
-        gltf.scene.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
-            meshesToProcess.push(child as THREE.Mesh);
-          }
-        });
-
-        meshesToProcess.forEach((rawMesh) => {
-          const name = rawMesh.name;
-          const geometry = rawMesh.geometry.clone();
-          geometry.computeVertexNormals();
-
-          if (name === 'body_shell') {
-            const shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
-            shellMesh.renderOrder = 2;
-            holoPivot.add(shellMesh);
-            return;
-          }
-
-          const meta = ANATOMICAL_ORGAN_MAP[name];
-          if (!meta) return;
-
-          // Center geometry at its own 3D anatomical centroid so cardiac/respiratory scaling
-          // expands from the organ's own center while keeping exact NIH world placement
-          geometry.computeBoundingBox();
-          const center = new THREE.Vector3();
-          geometry.boundingBox?.getCenter(center);
-          geometry.translate(-center.x, -center.y, -center.z);
-
-          const mat = new THREE.MeshPhysicalMaterial({
-            color: meta.anatomicalColor,
-            emissive: meta.emissiveColor,
-            emissiveIntensity: 0.28,
-            roughness: 0.32,
-            metalness: 0.08,
-            clearcoat: 0.65,
-            clearcoatRoughness: 0.2,
-            transparent: true,
-            opacity: meta.baseOpacity,
+          gltf.scene.updateMatrixWorld(true);
+          const meshesToProcess: THREE.Mesh[] = [];
+          gltf.scene.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              meshesToProcess.push(child as THREE.Mesh);
+            }
           });
 
-          const organMesh = new THREE.Mesh(geometry, mat);
-          organMesh.position.copy(center);
-          organMesh.renderOrder = 1;
-          organMesh.userData = {
-            organKey: meta.organKey,
-            name: meta.displayName,
-            meshName: name,
-          };
+          meshesToProcess.forEach((rawMesh) => {
+            const name = rawMesh.name;
+            // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
+            const geometry = extractNormalizedGeometry(THREE, rawMesh);
 
-          holoPivot.add(organMesh);
-          organEntries.push({ mesh: organMesh, material: mat, meta });
-        });
+            if (name === 'body_shell') {
+              const shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
+              shellMesh.renderOrder = 2;
+              holoPivot.add(shellMesh);
+              return;
+            }
 
-        setModelLoaded(true);
-      },
-      undefined,
-      () => {
-        // Graceful fallback if asset fails to fetch in isolated environments
-        if (!isDisposed) setModelLoaded(true);
-      }
-    );
+            const meta = ANATOMICAL_ORGAN_MAP[name];
+            if (!meta) return;
+
+            // Center geometry at its own 3D anatomical centroid so cardiac/respiratory scaling
+            // expands from the organ's own center while keeping exact NIH world placement
+            geometry.computeBoundingBox();
+            const center = new THREE.Vector3();
+            geometry.boundingBox?.getCenter(center);
+            geometry.translate(-center.x, -center.y, -center.z);
+
+            const mat = new THREE.MeshPhysicalMaterial({
+              color: meta.anatomicalColor,
+              emissive: meta.emissiveColor,
+              emissiveIntensity: 0.28,
+              roughness: 0.3,
+              metalness: 0.08,
+              clearcoat: 0.68,
+              clearcoatRoughness: 0.2,
+              sheen: 0.35,
+              sheenColor: new THREE.Color(0x99f6e4),
+              transparent: true,
+              opacity: meta.baseOpacity,
+            });
+
+            const organMesh = new THREE.Mesh(geometry, mat);
+            organMesh.position.copy(center);
+            organMesh.renderOrder = 1;
+            organMesh.userData = {
+              organKey: meta.organKey,
+              name: meta.displayName,
+              meshName: name,
+            };
+
+            holoPivot.add(organMesh);
+            organEntries.push({ mesh: organMesh, material: mat, meta });
+          });
+
+          setModelLoaded(true);
+        },
+        undefined,
+        () => {
+          // Graceful fallback if asset fails to fetch in isolated environments
+          if (!isDisposed) setModelLoaded(true);
+        },
+      );
+    });
 
     // ─────────────────────────────────────────────────────────────
     // VOLUMETRIC LASER SCAN DISC & HOLOGRAPHIC PEDESTAL
@@ -524,17 +551,30 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
         activeTelemetry?.heartRate && activeTelemetry.heartRate > 0
           ? activeTelemetry.heartRate
           : 68;
-      const heartFreq = (heartRateBpm / 60) * Math.PI * 2;
-      const cardiacPulse = 1 + Math.pow(Math.max(0, Math.sin(elapsed * heartFreq)), 3) * 0.075;
-      const breathScale = 1 + Math.sin(elapsed * 1.6) * 0.032;
+      const isPro = currentProps.twinPro;
+      const cardiacPulse = isPro
+        ? 1 + computeCardiacPulse(elapsed, heartRateBpm) * 0.085
+        : 1 + Math.pow(Math.max(0, Math.sin(elapsed * ((heartRateBpm / 60) * Math.PI * 2))), 3) * 0.075;
+      const breath = computeBreathScale(elapsed);
+      const breathScale = isPro ? breath.xz : 1 + Math.sin(elapsed * 1.6) * 0.032;
+
+      // Twin Pro scene environment, floating aurora dust, and selected-organ halo
+      scene.environment = isPro ? studioEnvTexture : null;
+      scene.environmentIntensity = isPro ? 0.55 : 1.0;
+      proParticles.points.visible = isPro;
+      if (isPro) {
+        proParticles.points.rotation.y = elapsed * 0.04;
+      }
 
       const selectedKey = currentProps.selectedOrganKey;
+      let selectedHaloMesh: THREE.Mesh | null = null;
+      let selectedHaloColorHex = 0x22d3ee;
 
       organEntries.forEach(({ mesh, material, meta }) => {
         if (meta.meshName === 'heart') {
           mesh.scale.set(cardiacPulse, cardiacPulse, cardiacPulse);
         } else if (meta.meshName === 'lungs') {
-          mesh.scale.set(breathScale, 1 + (breathScale - 1) * 0.6, breathScale);
+          mesh.scale.set(breathScale, isPro ? breath.y : 1 + (breathScale - 1) * 0.6, breathScale);
         }
 
         const scoreObj = currentProps.overview.organSystems[meta.organKey];
@@ -551,8 +591,20 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
         } else {
           material.emissive.setHex(meta.emissiveColor);
           material.emissiveIntensity = isSelected
-            ? 0.75 + Math.sin(elapsed * 4) * 0.15
-            : 0.28;
+            ? 0.78 + Math.sin(elapsed * 4) * 0.18
+            : isPro
+              ? 0.36
+              : 0.28;
+        }
+
+        if (isSelected && !selectedHaloMesh) {
+          selectedHaloMesh = mesh;
+          selectedHaloColorHex =
+            scoreObj?.status === 'critical'
+              ? 0xf43f5e
+              : scoreObj?.status === 'warning'
+                ? 0xf59e0b
+                : meta.anatomicalColor;
         }
 
         const targetOpacity = isSelected
@@ -563,8 +615,21 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
         material.opacity += (targetOpacity - material.opacity) * 0.15;
       });
 
+      if (isPro && selectedHaloMesh) {
+        proHalo.sprite.visible = true;
+        proHalo.sprite.position.lerp((selectedHaloMesh as THREE.Mesh).position, 0.12);
+        proHalo.material.color.setHex(selectedHaloColorHex);
+        const s = 0.34 + Math.sin(elapsed * 3.0) * 0.04;
+        proHalo.sprite.scale.set(s, s, 1);
+      } else {
+        proHalo.sprite.visible = false;
+      }
+
       // Update X-ray body shell shader uniforms
       bodyShellUniforms.uTime.value = elapsed;
+      const targetDissolve = isPro && selectedKey !== null ? 0.5 : 0.0;
+      bodyShellUniforms.uDissolve.value +=
+        (targetDissolve - bodyShellUniforms.uDissolve.value) * 0.12;
       const targetShellOpacity =
         currentProps.xrayIntensity === 'deep-organ'
           ? 0.42
@@ -622,6 +687,11 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       canvas.removeEventListener('touchstart', handleTouchStart);
       canvas.removeEventListener('touchmove', handleTouchMove);
       canvas.removeEventListener('touchend', handleTouchEnd);
+      proHalo.material.dispose();
+      proHalo.texture?.dispose();
+      proParticles.geometry.dispose();
+      proParticles.material.dispose();
+      disposeStudioEnv?.();
       renderer.dispose();
     };
   }, []);
@@ -830,6 +900,19 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
           aria-label="Toggle Auto-Orbit"
         >
           <Rotate3d className="w-4 h-4" />
+        </button>
+        <button
+          onClick={() => setTwinPro((p) => !p)}
+          aria-pressed={twinPro}
+          className={`px-2 py-2 rounded-xl border backdrop-blur-md shadow-lg transition-all cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center gap-1 text-[10px] font-mono font-bold ${
+            twinPro
+              ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/60 shadow-[0_0_18px_rgba(129,140,248,0.45)]'
+              : 'bg-white/95 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-indigo-400/50'
+          } focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
+          title={twinPro ? 'Disable Twin Pro Studio IBL & Halo' : 'Enable Twin Pro Studio IBL & Halo'}
+          aria-label="Toggle Twin Pro lighting"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
         </button>
       </div>
 

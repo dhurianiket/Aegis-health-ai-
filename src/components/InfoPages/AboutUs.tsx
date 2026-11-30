@@ -40,44 +40,45 @@ function AboutUsContent() {
   return (
     <>
       {/* Hero Section */}
-      <section className="relative overflow-hidden py-24 px-6 bg-gradient-to-b from-[#0A192F] via-[#0D2444] to-[#0A192F] text-center border-b border-white/10">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-emerald-500/15 via-transparent to-transparent pointer-events-none" />
+      <section className="relative overflow-hidden py-20 px-6 text-center border-b border-white/10">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-teal-400/15 via-indigo-500/8 to-transparent pointer-events-none" />
         <div className="max-w-4xl mx-auto relative z-10 space-y-6">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold tracking-widest rounded-full uppercase"
+            className="inline-flex items-center gap-2 px-4 py-1.5 bg-teal-400/10 border border-teal-400/30 text-teal-300 text-xs font-mono font-bold tracking-widest rounded-full uppercase"
           >
-            <Building2 className="w-3.5 h-3.5 text-emerald-400" />
-            <DecryptedText text="REGISTERED INDIAN HEALTH-TECH ENTERPRISE" animateOn="view" speed={35} />
+            <Building2 className="w-3.5 h-3.5 text-teal-300" />
+            <DecryptedText text="REGISTERED INDIAN HEALTH-TECH ENTERPRISE · MUMBAI" animateOn="view" speed={35} />
           </motion.div>
-          <motion.h1 
+          <motion.h1
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             className="text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight font-sans"
           >
-            Decoding Health with <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">Empathy &amp; Engineering</span>
+            Decoding Health with <span className="aegis-aurora-text">Empathy &amp; Engineering</span>
           </motion.h1>
-          <motion.p 
+          <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
             className="text-lg md:text-xl text-slate-200 font-light max-w-2xl mx-auto leading-relaxed"
           >
-            Meet the founder, engineering philosophy, and registered enterprise behind Aegis Health AI—building sovereign clinical intelligence for families across India.
+            Meet the founder, engineering philosophy, and registered enterprise behind Aegis Health AI — building sovereign clinical intelligence from Mumbai for families across India.
           </motion.p>
           <div className="pt-2 flex flex-wrap justify-center gap-4">
             <button
+              type="button"
               onClick={openLoginModal}
-              className="px-7 py-3.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-[#0A192F] font-black text-xs uppercase tracking-widest shadow-[0_0_25px_rgba(52,211,153,0.35)] transition-all flex items-center gap-2 cursor-pointer"
+              className="px-7 py-3.5 rounded-full bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 hover:brightness-110 text-[#050B1F] font-bold text-xs uppercase tracking-widest aegis-aurora-glow-teal transition-[filter,transform] flex items-center gap-2 cursor-pointer"
             >
               <Mail className="w-4 h-4" /> Account Sign In
             </button>
             <Link
-              to="/dashboard"
-              className="px-7 py-3.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-white font-bold text-xs uppercase tracking-widest transition-all flex items-center gap-2"
+              to="/#body-atlas"
+              className="px-7 py-3.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-white font-bold text-xs uppercase tracking-widest transition-colors flex items-center gap-2"
             >
-              Explore Live Workspace <ArrowRight className="w-4 h-4 text-emerald-400" />
+              Explore 3D Digital Twin <ArrowRight className="w-4 h-4 text-teal-300" />
             </Link>
           </div>
         </div>
@@ -86,31 +87,39 @@ function AboutUsContent() {
       {/* Founder & Core Leadership Verification Section */}
       <section className="py-20 px-6 max-w-7xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          
+
           {/* Founder Profile & Third-Party Verification Card */}
           <div className="lg:col-span-5">
             <SpotlightCard
-              spotlightColor="rgba(16, 185, 129, 0.2)"
-              className="bg-gradient-to-br from-[#0F2A4A] to-[#0A192F] border border-emerald-500/30 rounded-3xl p-8 relative overflow-hidden shadow-2xl"
+              spotlightColor="rgba(45, 212, 191, 0.2)"
+              className="aegis-hairline-surface aegis-conic-border rounded-3xl p-8 relative overflow-hidden shadow-2xl"
             >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-              
+              <div className="absolute top-0 right-0 w-32 h-32 bg-teal-400/12 rounded-full blur-2xl pointer-events-none" />
+
               <div className="flex flex-col items-center text-center mb-6">
-                <img
-                  src="https://lh3.googleusercontent.com/d/11-MtBvMJRl6OpfL60wypuMn-LCw2jC50"
-                  alt="Aniket Rajesh Dhuri — Founder & CEO of Aegis Health AI"
-                  className="w-36 h-36 rounded-full object-cover object-[center_35%] border-2 border-emerald-400/60 shadow-[0_0_30px_rgba(52,211,153,0.25)] mb-4 bg-slate-800"
-                />
-                <span className="px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono uppercase tracking-widest text-emerald-300 mb-2">
+                <div className="relative mb-4">
+                  <div
+                    aria-hidden="true"
+                    className="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-teal-400 via-sky-400 to-indigo-500 opacity-75 blur-[6px]"
+                  />
+                  <img
+                    src="/founder-aniket.webp"
+                    alt="Aniket Rajesh Dhuri — Founder & CEO of Aegis Health AI"
+                    width={144}
+                    height={144}
+                    className="relative w-36 h-36 rounded-full object-cover object-top border-2 border-teal-300/80 shadow-xl bg-[#0B173D]"
+                  />
+                </div>
+                <span className="px-3 py-0.5 rounded-full bg-teal-400/15 border border-teal-400/30 text-[10px] font-mono uppercase tracking-widest text-teal-200 mb-2">
                   Verified Founder Identity
                 </span>
                 <h3 className="text-2xl font-black text-white">Aniket Rajesh Dhuri</h3>
-                <p className="text-xs font-mono uppercase tracking-widest text-emerald-400 mt-1">
+                <p className="text-xs font-mono uppercase tracking-widest text-teal-300 mt-1">
                   Founder, CEO &amp; Lead AI Systems Architect
                 </p>
                 <p className="text-xs text-slate-300 mt-2 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-                  Dombivli West, Thane, Maharashtra 421202, India
+                  <MapPin className="w-3.5 h-3.5 text-teal-300" />
+                  Mumbai, Maharashtra, India
                 </p>
               </div>
 
@@ -158,15 +167,15 @@ function AboutUsContent() {
               </div>
 
               {/* Government Registration Block */}
-              <div className="bg-[#0A192F]/90 border border-white/10 rounded-2xl p-4 text-xs text-slate-300 space-y-2">
-                <div className="flex items-center gap-2 text-emerald-400 font-bold uppercase tracking-wider">
+              <div className="bg-[#050B1F]/80 border border-white/10 rounded-2xl p-4 text-xs text-slate-300 space-y-2">
+                <div className="flex items-center gap-2 text-teal-300 font-bold uppercase tracking-wider">
                   <Building2 className="w-4 h-4" />
                   Registered Indian Enterprise
                 </div>
                 <p><strong className="text-white">Legal Entity:</strong> AEGIS HEALTH AI</p>
-                <p><strong className="text-white">Govt. of India MSME Udyam:</strong> <span className="font-mono text-emerald-300 font-bold">UDYAM-MH-33-0782403</span></p>
+                <p><strong className="text-white">Govt. of India MSME Udyam:</strong> <span className="font-mono text-teal-300 font-bold">UDYAM-MH-33-0782403</span></p>
                 <p><strong className="text-white">NIC Classification:</strong> 62011 (Health Informatics &amp; AI Systems Engineering)</p>
-                <p><strong className="text-white">Registered Office:</strong> Dombivli West, Thane, Maharashtra 421202, India</p>
+                <p><strong className="text-white">Headquarters:</strong> Mumbai, Maharashtra, India</p>
               </div>
             </SpotlightCard>
           </div>
@@ -329,57 +338,58 @@ function AboutUsContent() {
       </section>
 
       {/* Public Contact & Verification Callout */}
-      <section className="py-24 px-6 max-w-5xl mx-auto text-center">
-        <div className="bg-gradient-to-br from-[#0F2A4A] to-[#0A192F] border border-emerald-500/25 rounded-3xl p-8 md:p-12 shadow-2xl">
-          <Star className="w-8 h-8 text-emerald-400 mx-auto mb-4 animate-pulse" />
+      <section className="py-20 px-6 max-w-5xl mx-auto text-center">
+        <div className="aegis-hairline-surface rounded-3xl p-8 md:p-12 shadow-2xl">
+          <Star className="w-8 h-8 text-teal-300 mx-auto mb-4" />
           <h2 className="text-2xl md:text-3xl font-black text-white mb-3">Direct Enterprise Verification &amp; Contact</h2>
           <p className="text-slate-300 text-sm max-w-2xl mx-auto leading-relaxed font-light mb-8">
-            <strong className="text-white">Aegis Health AI</strong> is an independent Indian health technology enterprise registered with the Government of India (<span className="font-mono text-emerald-300">MSME UDYAM-MH-33-0782403</span>), headquartered in Dombivli West, Maharashtra. We are unaffiliated with Aegis Health Ai Ltd (UK) or aegishealth.com.
+            <strong className="text-white">Aegis Health AI</strong> is an independent Indian health technology enterprise registered with the Government of India (<span className="font-mono text-teal-300">MSME UDYAM-MH-33-0782403</span>), headquartered in Mumbai, Maharashtra. We are unaffiliated with Aegis Health Ai Ltd (UK) or aegishealth.com.
           </p>
           <div className="flex flex-col sm:flex-row flex-wrap justify-center gap-4 text-sm">
-            <a href="mailto:aniket@aegishealthai.co.in" className="flex items-center justify-center gap-2 text-slate-200 hover:text-emerald-400 bg-[#0A192F] py-3 px-6 rounded-xl border border-white/10 hover:border-emerald-400/40 transition-colors">
-              <Mail className="w-4 h-4 text-emerald-400" />
+            <a href="mailto:aniket@aegishealthai.co.in" className="flex items-center justify-center gap-2 text-slate-200 hover:text-teal-300 bg-[#050B1F]/80 py-3 px-6 rounded-xl border border-white/10 hover:border-teal-400/40 transition-colors">
+              <Mail className="w-4 h-4 text-teal-300" />
               <span className="text-xs font-mono font-bold">aniket@aegishealthai.co.in</span>
             </a>
-            <a href="mailto:founder@aegishealthai.co.in" className="flex items-center justify-center gap-2 text-slate-200 hover:text-emerald-400 bg-[#0A192F] py-3 px-6 rounded-xl border border-white/10 hover:border-emerald-400/40 transition-colors">
-              <Mail className="w-4 h-4 text-emerald-400" />
+            <a href="mailto:founder@aegishealthai.co.in" className="flex items-center justify-center gap-2 text-slate-200 hover:text-teal-300 bg-[#050B1F]/80 py-3 px-6 rounded-xl border border-white/10 hover:border-teal-400/40 transition-colors">
+              <Mail className="w-4 h-4 text-sky-300" />
               <span className="text-xs font-mono font-bold">founder@aegishealthai.co.in</span>
             </a>
-            <a href="mailto:support@aegishealthai.co.in" className="flex items-center justify-center gap-2 text-slate-200 hover:text-emerald-400 bg-[#0A192F] py-3 px-6 rounded-xl border border-white/10 hover:border-emerald-400/40 transition-colors">
-              <Mail className="w-4 h-4 text-emerald-400" />
+            <a href="mailto:support@aegishealthai.co.in" className="flex items-center justify-center gap-2 text-slate-200 hover:text-teal-300 bg-[#050B1F]/80 py-3 px-6 rounded-xl border border-white/10 hover:border-teal-400/40 transition-colors">
+              <Mail className="w-4 h-4 text-indigo-300" />
               <span className="text-xs font-mono font-bold">support@aegishealthai.co.in</span>
             </a>
-            <div className="flex items-center justify-center gap-2 text-slate-300 bg-[#0A192F] py-3 px-6 rounded-xl border border-white/10">
-              <MapPin className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs">Dombivli West, Thane, Maharashtra 421202</span>
+            <div className="flex items-center justify-center gap-2 text-slate-300 bg-[#050B1F]/80 py-3 px-6 rounded-xl border border-white/10">
+              <MapPin className="w-4 h-4 text-teal-300" />
+              <span className="text-xs">Mumbai, Maharashtra, India</span>
             </div>
           </div>
         </div>
       </section>
 
       {/* CTA Strip */}
-      <section className="relative overflow-hidden py-24 px-6 bg-[#0F2A4A] border-t border-white/10 text-center">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,_var(--tw-gradient-stops))] from-emerald-500/10 via-transparent to-transparent pointer-events-none" />
+      <section className="relative overflow-hidden py-20 px-6 bg-[#07112B] border-t border-white/10 text-center">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,_var(--tw-gradient-stops))] from-teal-400/12 via-indigo-500/8 to-transparent pointer-events-none" />
         <div className="max-w-3xl mx-auto relative z-10 flex flex-col items-center">
-          <Sparkles className="w-8 h-8 text-emerald-400 mb-6" />
+          <Sparkles className="w-8 h-8 text-teal-300 mb-6" />
           <h2 className="text-3xl md:text-4xl font-black tracking-tight text-white mb-4">Explore the Live Product Workspace</h2>
           <p className="text-slate-200 text-sm md:text-base max-w-xl mb-8 leading-relaxed font-light">
-            Explore the live demonstration workspace directly, or sign in to synchronize personal clinical records.
+            Explore the interactive 3D Digital Twin directly, or sign in to keep your family&apos;s health reports organized in one private space.
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
             <button
+              type="button"
               onClick={openLoginModal}
-              className="px-8 py-3.5 bg-emerald-400 hover:bg-emerald-300 text-[#0A192F] font-black uppercase text-xs tracking-widest rounded-full transition-all shadow-[0_0_25px_rgba(52,211,153,0.3)] flex items-center justify-center gap-2 cursor-pointer"
+              className="px-8 py-3.5 bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 hover:brightness-110 text-[#050B1F] font-bold uppercase text-xs tracking-widest rounded-full transition-[filter,transform] aegis-aurora-glow-teal flex items-center justify-center gap-2 cursor-pointer"
             >
               <Mail className="w-4 h-4" />
               <span>Account Sign-In</span>
             </button>
-            <Link 
+            <Link
               to="/dashboard"
-              className="px-8 py-3.5 bg-[#0A192F] hover:bg-[#0E2444] text-white border border-white/15 text-xs font-extrabold uppercase tracking-widest rounded-full transition-all flex items-center justify-center gap-2"
+              className="px-8 py-3.5 bg-[#050B1F] hover:bg-[#0B173D] text-white border border-white/15 text-xs font-extrabold uppercase tracking-widest rounded-full transition-colors flex items-center justify-center gap-2"
             >
               <span>Launch Live Workspace</span>
-              <ArrowRight className="w-4 h-4 text-emerald-400" />
+              <ArrowRight className="w-4 h-4 text-teal-300" />
             </Link>
           </div>
         </div>

@@ -120,7 +120,7 @@ service cloud.firestore {
 
   return (
     <>
-      <main className="flex-1 bg-[#0A192F] py-16 px-4 md:px-6 font-sans">
+      <main className="flex-1 py-16 px-4 md:px-6 font-sans">
         <article className="max-w-5xl mx-auto bg-[#0F2A4A]/60 border border-white/10 rounded-3xl p-6 md:p-12 relative overflow-hidden shadow-2xl">
           <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 

@@ -48,7 +48,7 @@ const FAQ_ITEMS: ReadonlyArray<FaqItem> = [
     id: 'try-without-signup',
     question: 'Do I have to create an account just to see how it works?',
     answer:
-      'No. You can tap through the interactive 3D body and sample blood report right at the top of this page with zero sign-up. You only sign in when you are ready to save and analyze your own reports.',
+      'No. You can explore the interactive 3D body, organ facts, quiz, and sample blood report right here on this page with zero sign-up. You only sign in when you are ready to save and analyze your own reports.',
   },
   {
     id: 'delete-data',
@@ -62,16 +62,19 @@ export const Faq: React.FC = () => {
   const [openId, setOpenId] = useState<string | null>(FAQ_ITEMS[0].id);
 
   return (
-    <section id="faq" className="py-9 sm:py-16 px-6">
+    <section id="faq" className="py-12 sm:py-18 px-6">
       <div className="max-w-4xl mx-auto">
-        <div className="mb-7">
-          <p className="text-sm font-medium text-teal-300 mb-2">Common questions</p>
+        <div className="mb-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-300 mb-2">
+            Common questions
+          </p>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-            Clear answers before you upload anything.
+            Clear answers{' '}
+            <span className="aegis-aurora-text">before you upload anything.</span>
           </h2>
         </div>
 
-        <div className="divide-y divide-white/10 rounded-[26px] border border-white/10 bg-[#061121]/80 overflow-hidden">
+        <div className="divide-y divide-white/10 aegis-hairline-surface rounded-[26px] overflow-hidden">
           {FAQ_ITEMS.map((item) => {
             const isOpen = openId === item.id;
             const panelId = `faq-panel-${item.id}`;
@@ -82,13 +85,13 @@ export const Faq: React.FC = () => {
                   aria-expanded={isOpen}
                   aria-controls={panelId}
                   onClick={() => setOpenId(isOpen ? null : item.id)}
-                  className="w-full px-6 py-4.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.025] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-400"
+                  className="w-full px-6 py-4.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.03] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-400"
                 >
                   <span className="text-sm sm:text-base font-semibold text-white">
                     {item.question}
                   </span>
                   <ChevronDown
-                    className={`w-4 h-4 text-teal-300 shrink-0 transition-transform duration-200 ${
+                    className={`w-4 h-4 text-sky-300 shrink-0 transition-transform duration-200 ${
                       isOpen ? 'rotate-180' : ''
                     }`}
                   />

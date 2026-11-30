@@ -89,7 +89,7 @@ const ROUTES = [
     canonical: "https://aegishealthai.co.in/about.html",
     title: "About Aegis Health AI — Founder Aniket Rajesh Dhuri & MSME UDYAM-MH-33-0782403",
     description:
-      "Learn about Aegis Health AI, an independent Indian healthcare AI enterprise founded by Aniket Rajesh Dhuri in Dombivli West, Thane, Maharashtra (Govt. of India MSME Udyam: UDYAM-MH-33-0782403).",
+      "Learn about Aegis Health AI, an independent Indian healthcare AI enterprise founded by Aniket Rajesh Dhuri in Mumbai, Maharashtra (Govt. of India MSME Udyam: UDYAM-MH-33-0782403).",
     bodyHtml: `
       <main style="min-height: 100vh; font-family: sans-serif; background-color: #030712; color: #f3f4f6; padding: 32px 24px;">
         <article style="max-width: 920px; margin: 0 auto;">
@@ -122,8 +122,8 @@ const ROUTES = [
           <h2>Consumer &amp; Legal Disambiguation Notice</h2>
           <p><strong>Aegis Health AI</strong> (<code>https://aegishealthai.co.in</code>) is an independent healthcare intelligence software platform founded by Aniket Rajesh Dhuri and registered with the Ministry of MSME, Government of India (<strong>UDYAM-MH-33-0782403</strong>). We develop digital health software; <strong>we do NOT sell physical merchandise, hardware, or pharmaceuticals, and we do not ship parcels</strong>. Any consumer reviews on Trustpilot, Trustindex, or social media describing non-delivery of physical goods or merchant disputes belong to completely unrelated third parties using the word "Aegis" and have <strong>zero connection to our Indian software platform</strong>. We are also entirely independent of Aegis Health Ai Ltd (UK) and Aegis Health (US insurance denial automation).</p>
 
-          <h2>Registered Office Location</h2>
-          <p>Dombivli West, Thane, Maharashtra 421202, India.</p>
+          <h2>Headquarters</h2>
+          <p>Mumbai, Maharashtra, India.</p>
         </article>
       </main>`,
   },

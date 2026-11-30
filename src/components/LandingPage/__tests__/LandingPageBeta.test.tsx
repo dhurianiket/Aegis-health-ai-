@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LandingPage from '../LandingPage';
+import { FOUNDER_MILESTONES } from '../FounderJourney';
 
 vi.mock('../../../context/AuthContext', () => ({
   useAuth: () => ({
@@ -20,7 +21,7 @@ vi.mock('../../../lib/firebase/config', () => ({
   storage: {},
 }));
 
-describe('LandingPage Consumer Clarity & Interactive 3D Body Atlas', () => {
+describe('LandingPage v4 Aurora Digital Twin & Consumer Clarity', () => {
   const originalIntersectionObserver = global.IntersectionObserver;
 
   beforeAll(() => {
@@ -66,7 +67,46 @@ describe('LandingPage Consumer Clarity & Interactive 3D Body Atlas', () => {
     expect(dashboardLinks.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('switches sample blood report markers and languages (EN / HI / MR) cleanly', () => {
+  it('showcases all 4 startup programs with compliant non-endorsement wording', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+
+    const fullText = container.textContent ?? '';
+    expect(fullText).toMatch(/NVIDIA Inception/i);
+    expect(fullText).toMatch(/Google for Startups/i);
+    expect(fullText).toMatch(/AWS Activate/i);
+    expect(fullText).toMatch(/Microsoft for Startups Founders Hub/i);
+
+    // Guard against prohibited endorsement claims
+    expect(fullText).not.toMatch(/backed by google|in partnership with/i);
+  });
+
+  it('shows Mumbai across Founder Journey & Footer and removes Dombivli from public landing copy', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+
+    const fullText = container.textContent ?? '';
+    expect(fullText).toMatch(/Mumbai, Maharashtra, India/i);
+    expect(fullText).not.toMatch(/Dombivli/i);
+
+    // Guard against unverified placeholder milestone dates
+    for (const m of FOUNDER_MILESTONES) {
+      expect(m.date).not.toContain('????');
+      expect(m.tag).not.toContain('????');
+      expect(m.title).not.toContain('????');
+      expect(m.detail).not.toContain('????');
+    }
+    const abdmMilestone = FOUNDER_MILESTONES.find((m) => /ABDM/i.test(m.title));
+    expect(abdmMilestone?.date).toBe('In Progress');
+  });
+
+  it('switches sample blood report markers, languages (EN / HI / MR), Organ Facts, and 30s Quiz cleanly', () => {
     render(
       <MemoryRouter>
         <LandingPage />
@@ -78,21 +118,42 @@ describe('LandingPage Consumer Clarity & Interactive 3D Body Atlas', () => {
     fireEvent.click(ldlOption);
 
     expect(ldlOption.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText(/Higher than the ideal target/i)).not.toBeNull();
+    expect(screen.getAllByText(/Higher than the ideal target/i).length).toBeGreaterThanOrEqual(1);
 
     // Switch to Hindi
     const langGroup = screen.getByRole('group', { name: /Choose explanation language/i });
     fireEvent.click(within(langGroup).getByRole('button', { name: 'हिन्दी' }));
-    expect(screen.getByText(/आदर्श स्तर से कुछ ज़्यादा/i)).not.toBeNull();
+    expect(screen.getAllByText(/आदर्श स्तर से कुछ ज़्यादा/i).length).toBeGreaterThanOrEqual(1);
 
     // Switch to Marathi
     fireEvent.click(within(langGroup).getByRole('button', { name: 'मराठी' }));
-    expect(screen.getByText(/आदर्श पातळीपेक्षा काहीसे जास्त/i)).not.toBeNull();
+    expect(screen.getAllByText(/आदर्श पातळीपेक्षा काहीसे जास्त/i).length).toBeGreaterThanOrEqual(1);
 
-    // Keyboard navigation advances radio group cleanly
+    // Switch back to English and verify keyboard radio navigation
+    fireEvent.click(within(langGroup).getByRole('button', { name: 'English' }));
     fireEvent.keyDown(ldlOption, { key: 'ArrowDown' });
     const altOption = within(radioGroup).getByRole('radio', { name: /ALT \(SGPT\)/i });
     expect(altOption.getAttribute('aria-checked')).toBe('true');
+
+    // Switch to Organ Facts tab & verify NIH-sourced facts and live 3D heart-rate slider
+    const tablist = screen.getByRole('tablist', { name: /Digital Twin interactive modes/i });
+    const factsTab = within(tablist).getByRole('tab', { name: /Organ Facts/i });
+    fireEvent.click(factsTab);
+    expect(factsTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByLabelText(/Live 3D Heartbeat Speed/i)).not.toBeNull();
+    expect(screen.getByText(/Reference:/i)).not.toBeNull();
+
+    // Switch to 30s Quiz tab & answer Question 1
+    const quizTab = within(tablist).getByRole('tab', { name: /30s Quiz/i });
+    fireEvent.click(quizTab);
+    expect(quizTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText(/Question 1 of 3/i)).not.toBeNull();
+    const firstOptionBtn = screen.getAllByRole('button').find((btn) =>
+      /Pancreas|Heart|Liver|Kidney|Lungs|HbA1c|LDL|ALT|Creatinine|Hemoglobin/i.test(btn.textContent ?? ''),
+    );
+    expect(firstOptionBtn).toBeDefined();
+    fireEvent.click(firstOptionBtn as HTMLButtonElement);
+    expect(screen.getByRole('button', { name: /Next question/i })).not.toBeNull();
   });
 
   it('keeps clinical/technical protocol specs collapsed by default and reveals them on demand', () => {
@@ -124,7 +185,8 @@ describe('LandingPage Consumer Clarity & Interactive 3D Body Atlas', () => {
     expect(pricingSection).not.toBeNull();
     const pricing = within(pricingSection as HTMLElement);
     expect(pricing.getByText(/100% Free for Families/i)).not.toBeNull();
-    expect(pricing.getByText(/Everything included\. ₹0, no credit card\./i)).not.toBeNull();
+    expect(pricing.getByText(/Everything included\./i)).not.toBeNull();
+    expect(pricing.getByText(/₹0, no credit card\./i)).not.toBeNull();
     expect(pricing.getByText(/1-page Doctor Visit Prep summary/i)).not.toBeNull();
 
     const faqSection = container.querySelector('#faq');

@@ -43,7 +43,7 @@ Internal validation benchmark evaluating schema-constrained Gemini 4 Hydrogen + 
 - **Udyam Registration Number**: `UDYAM-MH-33-0782403`
 - **NIC Codes**: `62013` (Software Support), `62099` (Other IT Activities), `86909` (Healthcare Activities)
 - **Incorporation / Commencement**: March 4, 2026
-- **Headquarters / Registered Office**: Dombivli West, Thane, Maharashtra 421202, India
+- **Headquarters**: Mumbai, Maharashtra, India
 - **Founder & Lead Systems Architect**: Aniket Rajesh Dhuri
 - **Founder Credentials**:
   - LinkedIn: https://www.linkedin.com/in/aniket-dhuri-273094225

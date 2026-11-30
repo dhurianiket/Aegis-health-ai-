@@ -1,14 +1,13 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   ArrowRight,
-  ArrowUpRight,
   Check,
-  Github,
-  Linkedin,
   Mail,
   MapPin,
   Menu,
+  Play,
   ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,13 +22,17 @@ import {
   type AtlasLanguage,
   type BodyAtlasMarker,
 } from './bodyAtlasData';
+import { getOrganKnowledgeByMarkerId } from './organKnowledge';
 import { HeroReportExplainer } from './HeroReportExplainer';
+import { ProgramsShowcase } from './ProgramsShowcase';
 import { ProblemReveal } from './ProblemReveal';
 import { HowItWorksStory } from './HowItWorksStory';
 import { OutcomeCards } from './OutcomeCards';
+import { FounderJourney } from './FounderJourney';
 import { PrivacyPlain } from './PrivacyPlain';
 import { ForTechnicalReaders } from './ForTechnicalReaders';
 import { Faq } from './Faq';
+import { trackLandingEvent } from '../../lib/landingAnalytics';
 
 const BodyAtlas3D = lazy(() =>
   import('./BodyAtlas3D').then((m) => ({ default: m.BodyAtlas3D })),
@@ -38,9 +41,10 @@ const BodyAtlas3D = lazy(() =>
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 const NAV_LINKS = [
+  { href: '#body-atlas', label: '3D Twin' },
   { href: '#how-it-works', label: 'How it works' },
-  { href: '#outcomes', label: 'What you get' },
-  { href: '#privacy', label: 'Privacy' },
+  { href: '#outcomes', label: 'Features' },
+  { href: '#founder', label: 'Founder' },
   { href: '#pricing', label: 'Free' },
   { href: '#faq', label: 'FAQ' },
 ] as const;
@@ -57,6 +61,7 @@ const GUIDE_LINKS = [
 const FREE_ACCESS_COLUMNS = [
   {
     heading: 'Clear report explanations',
+    accent: 'text-teal-300',
     points: [
       'Upload blood & lab PDFs or phone photos',
       'Plain-language breakdown of every number',
@@ -65,6 +70,7 @@ const FREE_ACCESS_COLUMNS = [
   },
   {
     heading: 'Family & long-term tracking',
+    accent: 'text-sky-300',
     points: [
       'Separate profiles for you and your parents',
       'Compare results across labs over months',
@@ -73,6 +79,7 @@ const FREE_ACCESS_COLUMNS = [
   },
   {
     heading: 'Ready for your doctor',
+    accent: 'text-indigo-300',
     points: [
       '1-page Doctor Visit Prep summary',
       'Focused questions to ask in clinic',
@@ -82,15 +89,22 @@ const FREE_ACCESS_COLUMNS = [
 ] as const;
 
 const AtlasLoadingShell: React.FC = () => (
-  <div className="w-full h-[320px] sm:h-[410px] lg:h-[490px] rounded-[28px] bg-[#061121] border border-white/[0.11] flex items-center justify-center">
+  <div className="w-full h-[370px] sm:h-[460px] lg:h-[560px] rounded-[32px] bg-gradient-to-b from-[#0E1E4A]/55 via-[#07112B]/65 to-[#050B1F]/80 border border-white/[0.10] flex items-center justify-center">
     <div className="text-center space-y-2">
-      <div className="mx-auto h-10 w-10 rounded-full border border-teal-400/35 bg-teal-400/10 flex items-center justify-center">
+      <div className="mx-auto h-11 w-11 rounded-full border border-sky-400/40 bg-sky-400/15 flex items-center justify-center">
         <ShieldCheck className="w-5 h-5 text-teal-300" />
       </div>
-      <p className="text-xs text-slate-400">Preparing interactive 3D body…</p>
+      <p className="text-xs text-sky-200/80">Preparing 3D Digital Twin…</p>
     </div>
   </div>
 );
+
+function getInitialLanguageFromQuery(): AtlasLanguage {
+  if (typeof window === 'undefined') return 'en';
+  const param = new URLSearchParams(window.location.search).get('lang');
+  if (param === 'hi' || param === 'mr') return param;
+  return 'en';
+}
 
 export default function LandingPage() {
   const { user } = useAuth();
@@ -100,9 +114,11 @@ export default function LandingPage() {
   const [activeMarkerId, setActiveMarkerId] = useState<BodyAtlasMarker['id']>(
     BODY_ATLAS_MARKERS[0].id,
   );
-  const [language, setLanguage] = useState<AtlasLanguage>('en');
+  const [language, setLanguage] = useState<AtlasLanguage>(getInitialLanguageFromQuery);
+  const [heartRateBpm, setHeartRateBpm] = useState<number>(72);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isDemoVideoOpen, setIsDemoVideoOpen] = useState(false);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalType, setLegalModalType] = useState<'privacy' | 'terms'>('privacy');
 
@@ -114,15 +130,19 @@ export default function LandingPage() {
   });
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen && !isDemoVideoOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setIsDemoVideoOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileMenuOpen]);
+  }, [mobileMenuOpen, isDemoVideoOpen]);
 
-  const handleOpenApp = (e?: React.MouseEvent) => {
+  const handleOpenApp = (source: string) => (e?: React.MouseEvent) => {
+    trackLandingEvent('cta_click', { source });
     if (user) {
       if (!e) navigate('/dashboard');
       return;
@@ -133,73 +153,80 @@ export default function LandingPage() {
   };
 
   const activeMarker = getMarkerById(activeMarkerId);
+  const activeKnowledge = getOrganKnowledgeByMarkerId(activeMarkerId);
 
   return (
     <ErrorBoundary>
       <div
         data-landing-dark="true"
-        className="min-h-screen bg-[#040B16] text-slate-50 font-sans relative overflow-x-clip selection:bg-teal-500/30"
+        className="min-h-screen bg-[#050B1F] text-slate-50 font-sans relative overflow-x-clip selection:bg-teal-400/30"
       >
-        {/* Subtle top scroll hairline */}
+        {/* Top aurora scroll-progress hairline */}
         {!prefersReducedMotion && (
           <motion.div
             aria-hidden="true"
             style={{ scaleX: smoothProgress }}
-            className="fixed top-0 left-0 right-0 h-[2px] origin-left bg-teal-400/80 z-50 pointer-events-none"
+            className="fixed top-0 left-0 right-0 h-[2.5px] origin-left bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 z-50 pointer-events-none"
           />
         )}
 
-        {/* Quiet ambient obsidian light + whisper film grain */}
+        {/* Luminous Aurora Digital Twin ambient mesh backdrop (soothing deep navy-indigo + teal/sky/indigo/violet bloom) */}
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-0"
           style={{
-            background:
-              'radial-gradient(75% 45% at 50% 0%, rgba(45, 212, 191, 0.09) 0%, rgba(15, 118, 110, 0.03) 45%, transparent 75%)',
+            background: [
+              'radial-gradient(65% 48% at 15% 6%, rgba(45, 212, 191, 0.16) 0%, transparent 65%)',
+              'radial-gradient(58% 52% at 84% 16%, rgba(56, 189, 248, 0.16) 0%, rgba(129, 140, 248, 0.12) 45%, transparent 72%)',
+              'radial-gradient(54% 48% at 50% 62%, rgba(99, 102, 241, 0.11) 0%, transparent 72%)',
+              'radial-gradient(52% 45% at 80% 92%, rgba(45, 212, 191, 0.10) 0%, transparent 70%)',
+            ].join(', '),
           }}
         />
         <div
           aria-hidden="true"
-          className="aegis-film-grain pointer-events-none fixed inset-0 z-0 opacity-[0.03]"
+          className="aegis-film-grain pointer-events-none fixed inset-0 z-0 opacity-[0.025]"
         />
 
-        {/* ─── NAVIGATION ─── */}
-        <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#040B16]/82 backdrop-blur-xl">
+        {/* ─── UNIFIED AURORA NAVIGATION ─── */}
+        <header className="sticky top-0 z-40 border-b border-white/[0.10] bg-[#050B1F]/80 backdrop-blur-xl">
           <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
             <a
               href="#hero"
               className="inline-flex items-center gap-2.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded-lg"
             >
-              <ShieldCheck className="w-6 h-6 text-teal-400" strokeWidth={2} />
-              <span className="font-bold tracking-[0.16em] text-base">AEGIS</span>
+              <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-teal-400/20 to-sky-500/20 border border-teal-400/35 flex items-center justify-center">
+                <ShieldCheck className="w-5 h-5 text-teal-300" strokeWidth={2} />
+              </span>
+              <span className="font-bold tracking-[0.18em] text-base">AEGIS</span>
             </a>
 
-            <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
+            <nav aria-label="Primary" className="hidden md:flex items-center gap-6">
               {NAV_LINKS.map((item) => (
                 <a
                   key={item.href}
                   href={item.href}
-                  className="text-sm text-slate-300 hover:text-white transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded-md px-1 py-0.5"
+                  className="text-sm text-slate-300 hover:text-teal-300 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded-md px-1 py-0.5"
                 >
                   {item.label}
                 </a>
               ))}
             </nav>
 
-            <div className="hidden md:flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-2.5">
               {!user && (
                 <button
                   type="button"
                   onClick={() => setIsLoginModalOpen(true)}
-                  className="px-3.5 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded-full"
+                  className="px-3.5 py-2 text-sm font-medium text-slate-200 hover:text-white transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded-full"
                 >
                   Sign in
                 </button>
               )}
               <Link
                 to="/dashboard"
-                onClick={handleOpenApp}
-                className="inline-flex items-center gap-1.5 rounded-full bg-teal-400 hover:bg-teal-300 text-[#040B16] font-semibold text-sm px-4 py-2 transition-[background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#040B16]"
+                onClick={handleOpenApp('nav')}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 hover:brightness-110 text-[#050B1F] font-bold text-sm px-4 py-2 transition-[filter,transform] duration-150 active:scale-[0.97] aegis-aurora-glow-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050B1F]"
               >
                 <span>{user ? 'Open app' : 'Upload a report'}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -211,14 +238,14 @@ export default function LandingPage() {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              className="md:hidden inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+              className="md:hidden inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] p-2 text-slate-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
 
           {mobileMenuOpen && (
-            <div className="md:hidden border-t border-white/10 bg-[#050F1E] px-6 py-4 space-y-3">
+            <div className="md:hidden border-t border-white/10 bg-[#07112B] px-6 py-4 space-y-3">
               <nav aria-label="Mobile" className="flex flex-col space-y-2">
                 {NAV_LINKS.map((item) => (
                   <a
@@ -234,8 +261,8 @@ export default function LandingPage() {
               <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
                 <Link
                   to="/dashboard"
-                  onClick={handleOpenApp}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-teal-400 text-[#040B16] font-semibold text-sm px-4 py-2.5"
+                  onClick={handleOpenApp('mobile_nav')}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 text-[#050B1F] font-bold text-sm px-4 py-2.5"
                 >
                   <span>{user ? 'Open app' : 'Upload a report — free'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -246,143 +273,163 @@ export default function LandingPage() {
         </header>
 
         <main className="relative z-10">
-          {/* ─── HERO: PLAIN PROMISE + INTERACTIVE 3D BODY ATLAS ─── */}
-          <section id="hero" className="pt-6 pb-8 sm:pt-8 sm:pb-10 px-6">
-            <div className="max-w-6xl mx-auto">
-              {/* Concise consumer headline & dual CTA */}
-              <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: EASE_OUT }}
-                className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6 sm:mb-7"
-              >
-                <div className="max-w-2xl">
-                  <p className="inline-flex items-center gap-2 rounded-full border border-teal-400/25 bg-teal-500/[0.08] px-3 py-1 text-xs font-medium text-teal-200 mb-3.5">
-                    Free health report companion for Indian families
-                  </p>
+          {/* ─── HERO: ABOVE-THE-FOLD SPLIT AURORA PROMISE + FULL-BLEED 3D DIGITAL TWIN ─── */}
+          <section id="hero" className="pt-6 pb-10 sm:pt-8 sm:pb-14 px-6">
+            <div className="max-w-6xl mx-auto space-y-8">
+              {/* Above-the-fold Split Hero (Left Copy 5 cols, Right Full 3D Twin 7 cols) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-center">
+                <motion.div
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, ease: EASE_OUT }}
+                  className="lg:col-span-5 space-y-5"
+                >
+                  <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/35 bg-gradient-to-r from-teal-500/15 via-sky-500/12 to-indigo-500/15 px-3.5 py-1.5 text-xs font-semibold text-teal-200">
+                    <Sparkles className="w-3.5 h-3.5 text-teal-300" />
+                    <span>Free 3D health companion for Indian families</span>
+                  </div>
 
-                  <h1 className="text-[2.15rem] sm:text-5xl lg:text-[3.25rem] font-bold tracking-[-0.03em] leading-[1.05] text-white">
+                  <h1 className="text-[2.4rem] sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-[-0.03em] leading-[1.04] text-white">
                     <span className="block">Your blood report,</span>
-                    <span className="block text-teal-300">explained in plain words.</span>
+                    <span className="block aegis-aurora-text mt-1">
+                      explained in plain words.
+                    </span>
                   </h1>
 
-                  <p className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
-                    Upload any lab PDF or phone photo. See what each test means on an interactive 3D body, listen in English, Hindi, or Marathi, and get a tidy Doctor Visit Prep summary.
+                  <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                    Upload any lab PDF or phone photo. Tap organs on a living 3D human body to learn what each number means, listen in English, Hindi, or Marathi, and get a clean Doctor Visit Prep sheet — free for families.
                   </p>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-3 shrink-0 lg:pb-1">
-                  <Link
-                    to="/dashboard"
-                    onClick={handleOpenApp}
-                    className="inline-flex items-center gap-2 rounded-full bg-teal-400 hover:bg-teal-300 text-[#040B16] font-semibold text-sm px-5 py-3 transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[0_10px_30px_-8px_rgba(45,212,191,0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#040B16]"
-                  >
-                    <span>Upload your report — free</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <Link
+                      to="/dashboard"
+                      onClick={handleOpenApp('hero_primary')}
+                      className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 hover:brightness-110 text-[#050B1F] font-bold text-sm sm:text-base px-6 py-3.5 transition-[filter,transform] duration-150 active:scale-[0.97] aegis-aurora-glow-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050B1F]"
+                    >
+                      <span>Upload your report — free</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
 
-                  <a
-                    href="#body-atlas"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-slate-100 font-medium text-sm px-4 py-3 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
-                  >
-                    <span>Try the sample report</span>
-                  </a>
-                </div>
-              </motion.div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        trackLandingEvent('demo_reel_open');
+                        setIsDemoVideoOpen(true);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/12 hover:bg-sky-500/20 text-sky-100 font-semibold text-sm px-4 py-3.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current text-sky-300" />
+                      <span>20s preview</span>
+                    </button>
+                  </div>
 
-              {/* Interactive 3D Body Atlas + Sample Blood Report Explainer */}
-              <div
-                id="body-atlas"
-                className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch"
-              >
-                <div className="lg:col-span-6">
+                  {/* Live Hero Mini-Insight Chip synced to the 3D Body */}
+                  <div className="rounded-2xl bg-[#091536]/85 border border-white/12 p-3.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs font-semibold">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: activeKnowledge.accentHex,
+                            boxShadow: `0 0 10px ${activeKnowledge.accentHex}`,
+                          }}
+                        />
+                        <span className="text-white truncate">
+                          {activeMarker.label}: {activeMarker.value}
+                        </span>
+                        <span className="text-slate-400 hidden sm:inline">
+                          · {activeMarker.copy[language].organTitle}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1 truncate">
+                        {activeMarker.copy[language].headline}
+                      </p>
+                    </div>
+                    <a
+                      href="#body-atlas"
+                      className="shrink-0 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-teal-200 transition-colors duration-150"
+                    >
+                      Read &amp; Listen ↓
+                    </a>
+                  </div>
+
+                  {/* Key verifiable consumer facts */}
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-300 pt-1">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
+                      100% Free (₹0)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                      EN · हिन्दी · मराठी
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
+                      Built in Mumbai
+                    </span>
+                  </div>
+                </motion.div>
+
+                {/* Right: Full-Bleed Living 3D Digital Twin (above the fold on desktop) */}
+                <div className="lg:col-span-7">
                   <Suspense fallback={<AtlasLoadingShell />}>
                     <BodyAtlas3D
                       activeMarker={activeMarker}
                       onSelectMarker={setActiveMarkerId}
+                      heartRateBpm={heartRateBpm}
+                      showCallouts
+                      autoTour
+                      framed={false}
                     />
                   </Suspense>
                 </div>
+              </div>
 
-                <div className="lg:col-span-6 flex">
-                  <div className="w-full">
-                    <HeroReportExplainer
-                      activeMarker={activeMarker}
-                      onSelectMarker={setActiveMarkerId}
-                      language={language}
-                      onSelectLanguage={setLanguage}
-                    />
-                  </div>
-                </div>
+              {/* Interactive Digital Twin Lab (Sample Report · Organ Facts + Live BPM · 30s Quiz) */}
+              <div id="body-atlas" className="scroll-mt-20">
+                <HeroReportExplainer
+                  activeMarker={activeMarker}
+                  onSelectMarker={setActiveMarkerId}
+                  language={language}
+                  onSelectLanguage={setLanguage}
+                  heartRateBpm={heartRateBpm}
+                  onHeartRateChange={setHeartRateBpm}
+                />
               </div>
             </div>
           </section>
 
-          {/* ─── SLIM VERIFIABLE TRUST STRIP ─── */}
-          <section aria-label="Key facts and startup programs" className="px-6 pb-8">
-            <div className="max-w-6xl mx-auto rounded-2xl border border-white/[0.09] bg-[#061121]/75 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-200">
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
-                  Free for families (₹0)
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
-                  English, Hindi &amp; Marathi
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
-                  Private · Stored in India
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <a
-                  href="https://www.nvidia.com/en-us/startups/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Aegis Health AI is a member of the NVIDIA Inception program"
-                  className="inline-flex items-center rounded-lg bg-white px-2 py-1 border border-slate-200/80"
-                >
-                  <img
-                    src="/nvidia-inception-badge.svg"
-                    alt="Member of NVIDIA Inception"
-                    width={92}
-                    height={24}
-                    className="h-5 w-auto object-contain"
-                  />
-                </a>
-                <span className="text-xs text-slate-300 border border-white/10 rounded-lg px-2.5 py-1 bg-white/[0.03]">
-                  Google for Startups Cloud Program
-                </span>
-              </div>
-            </div>
-          </section>
+          {/* ─── STARTUP PROGRAMS SHOWCASE (NVIDIA · GOOGLE · AWS · MICROSOFT) ─── */}
+          <ProgramsShowcase />
 
           {/* ─── BEFORE / AFTER REVEAL ─── */}
           <ProblemReveal />
 
-          {/* ─── HOW IT WORKS (3 QUIET STEPS) ─── */}
+          {/* ─── HOW IT WORKS (SCROLL-DRIVEN AURORA STORY) ─── */}
           <HowItWorksStory />
 
-          {/* ─── WHAT YOU GET (4 PLAIN OUTCOMES) ─── */}
+          {/* ─── EVERYTHING INSIDE (COLOURFUL DASHBOARD-MATCHED BENTO) ─── */}
           <OutcomeCards />
+
+          {/* ─── FOUNDER JOURNEY & ANIMATED MILESTONES (MUMBAI) ─── */}
+          <FounderJourney />
 
           {/* ─── PRIVACY IN PLAIN WORDS + COLLAPSED TECHNICAL DISCLOSURE ─── */}
           <PrivacyPlain />
           <ForTechnicalReaders />
 
           {/* ─── FREE ACCESS (#pricing) ─── */}
-          <section id="pricing" className="py-9 sm:py-16 px-6">
+          <section id="pricing" className="py-12 sm:py-18 px-6">
             <div className="max-w-6xl mx-auto">
-              <div className="aegis-hairline-surface rounded-[30px] p-7 sm:p-10">
+              <div className="aegis-hairline-surface aegis-conic-border rounded-[30px] p-7 sm:p-10">
                 <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-white/10">
                   <div className="max-w-2xl">
-                    <p className="text-sm font-medium text-teal-300 mb-2">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-300 mb-2">
                       100% Free for Families
                     </p>
                     <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                      Everything included. ₹0, no credit card.
+                      Everything included.{' '}
+                      <span className="aegis-aurora-text">₹0, no credit card.</span>
                     </h2>
                     <p className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
                       Understanding your own blood test shouldn&apos;t sit behind a paywall. Sign in only when you want to upload and keep your family&apos;s reports private.
@@ -392,8 +439,8 @@ export default function LandingPage() {
                   <div className="shrink-0">
                     <Link
                       to="/dashboard"
-                      onClick={handleOpenApp}
-                      className="inline-flex items-center gap-2 rounded-full bg-teal-400 hover:bg-teal-300 text-[#040B16] font-semibold text-sm sm:text-base px-6 py-3 transition-[background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
+                      onClick={handleOpenApp('pricing')}
+                      className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 hover:brightness-110 text-[#050B1F] font-bold text-sm sm:text-base px-6 py-3.5 transition-[filter,transform] duration-150 active:scale-[0.97] aegis-aurora-glow-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
                     >
                       <span>Open your free workspace</span>
                       <ArrowRight className="w-4 h-4" />
@@ -404,10 +451,10 @@ export default function LandingPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8">
                   {FREE_ACCESS_COLUMNS.map((col) => (
                     <div key={col.heading} className="space-y-3">
-                      <h3 className="text-base font-bold text-white">{col.heading}</h3>
+                      <h3 className={`text-base font-bold ${col.accent}`}>{col.heading}</h3>
                       <ul className="space-y-2.5">
                         {col.points.map((point) => (
-                          <li key={point} className="flex items-start gap-2.5 text-sm text-slate-300">
+                          <li key={point} className="flex items-start gap-2.5 text-sm text-slate-200">
                             <Check className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
                             <span>{point}</span>
                           </li>
@@ -423,77 +470,33 @@ export default function LandingPage() {
           {/* ─── FAQ ─── */}
           <Faq />
 
-          {/* ─── COMPACT FOUNDER NOTE & FINAL CTA ─── */}
-          <section className="py-9 sm:py-16 px-6">
-            <div className="max-w-4xl mx-auto space-y-12">
-              <div className="aegis-hairline-surface rounded-[28px] p-6 sm:p-8">
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-                  <img
-                    src="/founder-aniket.webp"
-                    alt="Aniket Rajesh Dhuri, Founder of Aegis Health AI"
-                    width={128}
-                    height={128}
-                    loading="lazy"
-                    className="w-28 h-28 sm:w-32 sm:h-32 shrink-0 rounded-full object-cover object-[center_32%] border border-teal-400/40 bg-slate-900"
-                  />
-                  <div className="text-center sm:text-left">
-                    <p className="text-xs font-medium text-teal-300 mb-1">
-                      Built in Maharashtra, India
-                    </p>
-                    <h2 className="text-xl font-bold text-white">
-                      A note from Aniket Rajesh Dhuri
-                    </h2>
-                    <p className="mt-2.5 text-sm text-slate-300 leading-relaxed">
-                      I built Aegis Health AI in Dombivli, Thane after seeing how hard it is for families to make sense of multi-page blood tests before a short clinic visit. Our goal is simple: turn stressful pathology numbers into calm, plain-language clarity in your own language.
-                    </p>
-                    <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs">
-                      <a
-                        href="https://aniket.aegishealthai.co.in/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-slate-200 transition-colors duration-150"
-                      >
-                        <span>Portfolio</span>
-                        <ArrowUpRight className="w-3.5 h-3.5 text-teal-300" />
-                      </a>
-                      <a
-                        href="https://www.linkedin.com/in/aniket-dhuri-273094225"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-slate-200 transition-colors duration-150"
-                      >
-                        <Linkedin className="w-3.5 h-3.5 text-teal-300" />
-                        <span>LinkedIn</span>
-                      </a>
-                      <a
-                        href="https://github.com/dhurianiket/Aegis-health-ai-"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-slate-200 transition-colors duration-150"
-                      >
-                        <Github className="w-3.5 h-3.5 text-teal-300" />
-                        <span>GitHub</span>
-                      </a>
-                      <span className="text-slate-400 font-mono">
-                        MSME: UDYAM-MH-33-0782403
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-center space-y-4">
+          {/* ─── AURORA FINAL CTA BAND ─── */}
+          <section className="py-12 sm:py-18 px-6">
+            <div className="max-w-4xl mx-auto aegis-hairline-surface rounded-[32px] p-8 sm:p-12 text-center relative overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(65% 80% at 50% 0%, rgba(45, 212, 191, 0.16) 0%, rgba(129, 140, 248, 0.14) 55%, transparent 85%)',
+                }}
+              />
+              <div className="relative z-10 space-y-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-300">
+                  Your health, decoded
+                </p>
                 <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                  Ready to make sense of your next report?
+                  Ready to make sense of{' '}
+                  <span className="aegis-aurora-text">your next blood report?</span>
                 </h2>
                 <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto">
                   Upload a blood test PDF or phone photo in seconds — free for you and your family.
                 </p>
-                <div className="pt-1">
+                <div className="pt-2">
                   <Link
                     to="/dashboard"
-                    onClick={handleOpenApp}
-                    className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-teal-50 text-[#040B16] font-semibold text-sm sm:text-base px-7 py-3.5 transition-[background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
+                    onClick={handleOpenApp('final_cta')}
+                    className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-teal-50 text-[#050B1F] font-bold text-sm sm:text-base px-7 py-3.5 transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[0_0_36px_rgba(56,189,248,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
                   >
                     <span>Open Aegis Health AI</span>
                     <ArrowRight className="w-4 h-4" />
@@ -503,17 +506,17 @@ export default function LandingPage() {
             </div>
           </section>
 
-          {/* ─── FOOTER ─── */}
-          <footer className="border-t border-white/10 pt-14 pb-12 px-6 bg-[#030811]">
+          {/* ─── UNIFIED FOOTER (MUMBAI) ─── */}
+          <footer className="border-t border-white/10 pt-14 pb-12 px-6 bg-[#040818]">
             <div className="max-w-6xl mx-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-white/10">
                 <div>
                   <div className="flex items-center gap-2 mb-3">
                     <ShieldCheck className="w-5 h-5 text-teal-400" />
-                    <span className="font-bold tracking-[0.16em] text-white text-base">AEGIS</span>
+                    <span className="font-bold tracking-[0.18em] text-white text-base">AEGIS</span>
                   </div>
-                  <p className="text-xs text-slate-400 leading-relaxed max-w-xs">
-                    Plain-language lab report explanations and Doctor Visit Prep for Indian families.
+                  <p className="text-xs text-slate-300 leading-relaxed max-w-xs">
+                    Interactive 3D health intelligence, plain-language lab explanations, and Doctor Visit Prep for Indian families.
                   </p>
                 </div>
 
@@ -525,8 +528,8 @@ export default function LandingPage() {
                     <li>
                       <Link
                         to="/dashboard"
-                        onClick={handleOpenApp}
-                        className="text-teal-300 hover:text-teal-200 font-medium"
+                        onClick={handleOpenApp('footer')}
+                        className="text-teal-300 hover:text-teal-200 font-semibold"
                       >
                         Open Workspace
                       </Link>
@@ -535,7 +538,7 @@ export default function LandingPage() {
                       <li key={item.href}>
                         <Link
                           to={item.href}
-                          className="text-slate-400 hover:text-teal-300 transition-colors duration-150"
+                          className="text-slate-300 hover:text-teal-300 transition-colors duration-150"
                         >
                           {item.title}
                         </Link>
@@ -548,13 +551,13 @@ export default function LandingPage() {
                   <h3 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">
                     Contact
                   </h3>
-                  <ul className="space-y-2 text-xs text-slate-400">
+                  <ul className="space-y-2 text-xs text-slate-300">
                     <li>
                       <a
                         href="mailto:founder@aegishealthai.co.in"
                         className="inline-flex items-center gap-1.5 hover:text-teal-300 transition-colors duration-150"
                       >
-                        <Mail className="w-3.5 h-3.5 shrink-0" />
+                        <Mail className="w-3.5 h-3.5 shrink-0 text-teal-400" />
                         <span>founder@aegishealthai.co.in</span>
                       </a>
                     </li>
@@ -563,15 +566,17 @@ export default function LandingPage() {
                         href="mailto:support@aegishealthai.co.in"
                         className="inline-flex items-center gap-1.5 hover:text-teal-300 transition-colors duration-150"
                       >
-                        <Mail className="w-3.5 h-3.5 shrink-0" />
+                        <Mail className="w-3.5 h-3.5 shrink-0 text-sky-400" />
                         <span>support@aegishealthai.co.in</span>
                       </a>
                     </li>
                     <li className="inline-flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 shrink-0" />
-                      <span>Dombivli West, Thane 421202</span>
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-indigo-400" />
+                      <span>Mumbai, Maharashtra, India</span>
                     </li>
-                    <li className="font-mono text-[11px]">MSME: UDYAM-MH-33-0782403</li>
+                    <li className="font-mono text-[11px] text-slate-400">
+                      MSME: UDYAM-MH-33-0782403
+                    </li>
                   </ul>
                 </div>
 
@@ -588,7 +593,7 @@ export default function LandingPage() {
                           setLegalModalType('privacy');
                           setLegalModalOpen(true);
                         }}
-                        className="text-slate-400 hover:text-teal-300 underline underline-offset-4 decoration-white/20"
+                        className="text-slate-300 hover:text-teal-300 underline underline-offset-4 decoration-white/20"
                       >
                         Privacy Policy
                       </Link>
@@ -601,7 +606,7 @@ export default function LandingPage() {
                           setLegalModalType('terms');
                           setLegalModalOpen(true);
                         }}
-                        className="text-slate-400 hover:text-teal-300 underline underline-offset-4 decoration-white/20"
+                        className="text-slate-300 hover:text-teal-300 underline underline-offset-4 decoration-white/20"
                       >
                         Terms &amp; Medical Disclaimer
                       </Link>
@@ -636,12 +641,12 @@ export default function LandingPage() {
                   .
                 </p>
                 <p>
-                  &copy; {new Date().getFullYear()} Aegis Health AI. Essential session cookies only — no advertising trackers. NVIDIA and NVIDIA Inception are trademarks of NVIDIA Corporation. Google Cloud, Vertex AI, and Google for Startups are trademarks of Google LLC. Protected by reCAPTCHA (
+                  &copy; {new Date().getFullYear()} Aegis Health AI. Essential session cookies only — no advertising trackers. NVIDIA and NVIDIA Inception are trademarks of NVIDIA Corporation. Google Cloud, Vertex AI, and Google for Startups are trademarks of Google LLC. Amazon Web Services and AWS Activate are trademarks of Amazon.com, Inc. Microsoft and Azure are trademarks of Microsoft Corporation. Protected by reCAPTCHA (
                   <a
                     href="https://policies.google.com/privacy"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-teal-300 hover:underline"
+                    className="text-sky-300 hover:underline"
                   >
                     Privacy
                   </a>
@@ -650,7 +655,7 @@ export default function LandingPage() {
                     href="https://policies.google.com/terms"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-teal-300 hover:underline"
+                    className="text-sky-300 hover:underline"
                   >
                     Terms
                   </a>
@@ -660,6 +665,43 @@ export default function LandingPage() {
             </div>
           </footer>
         </main>
+
+        {/* Lazy-loaded 20-second Product Preview Video Modal */}
+        {isDemoVideoOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Aegis Health AI 20-second product preview"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+            onClick={() => setIsDemoVideoOpen(false)}
+          >
+            <div
+              className="relative w-full max-w-2xl rounded-[28px] bg-[#07112B] border border-white/15 p-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-2 pb-3">
+                <span className="text-sm font-bold text-white">Aegis Health AI — Product Preview</span>
+                <button
+                  type="button"
+                  onClick={() => setIsDemoVideoOpen(false)}
+                  aria-label="Close preview video"
+                  className="rounded-full bg-white/10 hover:bg-white/20 p-1.5 text-slate-200"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <video
+                src="/aegis-launch-reel.mp4"
+                poster="/aegis-launch-poster-landscape.png"
+                controls
+                autoPlay
+                muted
+                playsInline
+                className="w-full rounded-2xl bg-black max-h-[70vh]"
+              />
+            </div>
+          </div>
+        )}
 
         <AuthLoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} />
 

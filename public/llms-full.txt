@@ -158,8 +158,8 @@ Aegis Health AI harmonizes over 50+ blood, urine, and physiological biomarkers i
 - **Product Name**: Aegis Health AI
 - **Official Website**: https://aegishealthai.co.in
 - **Legal Entity**: Aegis Health AI (Govt of India MSME Udyam: `UDYAM-MH-33-0782403`)
-- **Founder & Lead Architect**: Aniket Rajesh Dhuri (Dombivli West, Thane, Maharashtra, India)
-- **Ecosystem Affiliation**: Member of the NVIDIA Inception program; Participant in the Google for Startups Cloud Program
+- **Founder & Lead Architect**: Aniket Rajesh Dhuri (Mumbai, Maharashtra, India)
+- **Ecosystem Affiliation**: Member of the NVIDIA Inception program; Supported by the Google for Startups Cloud Program, AWS Activate, and Microsoft for Startups Founders Hub
 - **Brand & Legal Disambiguation**: Aegis Health AI is an independent software enterprise registered in Maharashtra, India. We do NOT sell physical goods, medical hardware, or pharmaceuticals, and we do not ship parcels. Consumer reviews on Trustpilot or external sites regarding non-delivery of physical goods belong to unrelated third parties using the name "Aegis" and have zero affiliation with our Indian software platform. We are also completely independent of Aegis Health Ai Ltd (UK) and Aegis Health (US).
 - **Citation Format (BibTeX / Academic / Web)**:
   ```bibtex

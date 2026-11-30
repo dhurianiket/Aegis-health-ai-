@@ -130,7 +130,7 @@ match /users/{userId}/reports/{reportId} {
   return (
     <>
       {/* Hero Header */}
-      <section className="relative overflow-hidden py-24 px-6 bg-gradient-to-b from-[#0A192F] via-[#0D2444] to-[#0A192F] text-center border-b border-white/10">
+      <section className="relative overflow-hidden py-20 px-6 text-center border-b border-white/10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-emerald-500/15 via-transparent to-transparent pointer-events-none" />
         <div className="max-w-4xl mx-auto relative z-10 space-y-6">
           <motion.div

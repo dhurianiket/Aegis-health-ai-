@@ -7,7 +7,7 @@ const TECHNICAL_ITEMS = [
     icon: FileJson,
     title: 'ABDM, ABHA & HL7 FHIR R4',
     detail:
-      'Supports ABHA health ID linking workflows and exports structured HL7 FHIR R4 Observation and DiagnosticReport bundles mapped to standard clinical vocabularies.',
+      'Building toward ABDM M1–M3 milestones with ABHA linking workflows and structured HL7 FHIR R4 Observation and DiagnosticReport bundle export.',
   },
   {
     icon: Server,
@@ -33,26 +33,26 @@ export const ForTechnicalReaders: React.FC = () => {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="px-6 -mt-8 pb-12">
+    <div className="px-6 -mt-6 pb-10">
       <div className="max-w-6xl mx-auto">
-        <div className="rounded-[24px] border border-white/10 bg-[#061121]/80 overflow-hidden">
+        <div className="aegis-hairline-surface rounded-[24px] overflow-hidden">
           <button
             type="button"
             aria-expanded={open}
             aria-controls="technical-readers-panel"
             onClick={() => setOpen((prev) => !prev)}
-            className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-white/[0.03] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-400"
+            className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-white/[0.04] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-400"
           >
             <div>
               <span className="text-sm font-semibold text-white">
                 For clinics &amp; technical readers
               </span>
-              <span className="block sm:inline sm:ml-2.5 text-xs text-slate-400">
+              <span className="block sm:inline sm:ml-2.5 text-xs text-sky-200/75">
                 ABDM / ABHA, HL7 FHIR R4, Mumbai (asia-south1) residency, DPDP Act 2023 &amp; Model Armor
               </span>
             </div>
             <ChevronDown
-              className={`w-4 h-4 text-teal-300 shrink-0 transition-transform duration-200 ${
+              className={`w-4 h-4 text-sky-300 shrink-0 transition-transform duration-200 ${
                 open ? 'rotate-180' : ''
               }`}
             />
@@ -69,9 +69,9 @@ export const ForTechnicalReaders: React.FC = () => {
                   return (
                     <div
                       key={item.title}
-                      className="rounded-2xl bg-[#040B16]/75 border border-white/[0.08] p-4 flex items-start gap-3"
+                      className="rounded-2xl bg-[#060E24]/85 border border-white/[0.09] p-4 flex items-start gap-3"
                     >
-                      <Icon className="w-4 h-4 text-teal-300 shrink-0 mt-0.5" />
+                      <Icon className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
                       <div>
                         <h3 className="text-sm font-semibold text-white">{item.title}</h3>
                         <p className="mt-1 text-xs text-slate-300 leading-relaxed">{item.detail}</p>
@@ -84,21 +84,21 @@ export const ForTechnicalReaders: React.FC = () => {
               <div className="flex flex-wrap items-center gap-4 text-xs">
                 <Link
                   to="/security.html"
-                  className="inline-flex items-center gap-1 text-teal-300 hover:text-teal-200 font-medium"
+                  className="inline-flex items-center gap-1 text-teal-300 hover:text-teal-200 font-semibold"
                 >
                   <span>Read our Security architecture</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </Link>
                 <Link
                   to="/engineering-playbook.html"
-                  className="inline-flex items-center gap-1 text-teal-300 hover:text-teal-200 font-medium"
+                  className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 font-semibold"
                 >
                   <span>Engineering Playbook</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </Link>
                 <Link
                   to="/how-it-works.html"
-                  className="inline-flex items-center gap-1 text-slate-300 hover:text-white font-medium"
+                  className="inline-flex items-center gap-1 text-indigo-300 hover:text-indigo-200 font-semibold"
                 >
                   <span>Detailed pipeline walkthrough</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />

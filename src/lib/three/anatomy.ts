@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { OrganSystemKey } from '../../services/organHealthService';
 
-export const NIH_ANATOMY_GLB_PATH = '/models/nih-human-anatomy.glb';
+export const NIH_ANATOMY_GLB_PATH = '/models/nih-human-anatomy.v2.glb';
 
 export interface AnatomicalMeshMeta {
   meshName: string;
@@ -19,7 +19,7 @@ export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
     displayName: 'Heart (Cardiovascular)',
     anatomicalColor: 0xf43f5e,
     emissiveColor: 0xe11d48,
-    baseOpacity: 0.94,
+    baseOpacity: 0.95,
   },
   lungs: {
     meshName: 'lungs',
@@ -27,7 +27,7 @@ export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
     displayName: 'Lungs & Bronchi',
     anatomicalColor: 0x38bdf8,
     emissiveColor: 0x0284c7,
-    baseOpacity: 0.78,
+    baseOpacity: 0.8,
   },
   liver: {
     meshName: 'liver',
@@ -35,7 +35,7 @@ export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
     displayName: 'Liver (Hepatic)',
     anatomicalColor: 0xf97316,
     emissiveColor: 0xc2410c,
-    baseOpacity: 0.9,
+    baseOpacity: 0.92,
   },
   pancreas: {
     meshName: 'pancreas',
@@ -43,7 +43,7 @@ export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
     displayName: 'Pancreas (Metabolic)',
     anatomicalColor: 0xfacc15,
     emissiveColor: 0xca8a04,
-    baseOpacity: 0.92,
+    baseOpacity: 0.94,
   },
   kidney_left: {
     meshName: 'kidney_left',
@@ -51,7 +51,7 @@ export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
     displayName: 'Left Kidney (Renal)',
     anatomicalColor: 0xa855f7,
     emissiveColor: 0x7e22ce,
-    baseOpacity: 0.92,
+    baseOpacity: 0.94,
   },
   kidney_right: {
     meshName: 'kidney_right',
@@ -59,7 +59,7 @@ export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
     displayName: 'Right Kidney (Renal)',
     anatomicalColor: 0xa855f7,
     emissiveColor: 0x7e22ce,
-    baseOpacity: 0.92,
+    baseOpacity: 0.94,
   },
   vasculature: {
     meshName: 'vasculature',
@@ -67,13 +67,13 @@ export const ANATOMICAL_ORGAN_MAP: Record<string, AnatomicalMeshMeta> = {
     displayName: 'Aorta & Vena Cava',
     anatomicalColor: 0xec4899,
     emissiveColor: 0xbe185d,
-    baseOpacity: 0.88,
+    baseOpacity: 0.9,
   },
 };
 
 export const VALID_ANATOMY_MESH_NAMES = Object.keys(ANATOMICAL_ORGAN_MAP) as ReadonlyArray<string>;
 
-// Custom GLSL X-Ray Fresnel Hologram Shader for NIH Visible Human Skin Shell
+// Custom GLSL X-Ray Fresnel Aurora Shader for NIH Visible Human Skin Shell
 export const XRAY_VERTEX_SHADER = `
   varying vec3 vNormal;
   varying vec3 vViewPosition;
@@ -90,11 +90,13 @@ export const XRAY_VERTEX_SHADER = `
 
 export const XRAY_FRAGMENT_SHADER = `
   uniform vec3 uRimColor;
+  uniform vec3 uSecondaryRimColor;
   uniform vec3 uCoreColor;
   uniform float uScanY;
   uniform float uScanActive;
   uniform float uTime;
   uniform float uShellOpacity;
+  uniform float uDissolve;
 
   varying vec3 vNormal;
   varying vec3 vViewPosition;
@@ -104,50 +106,62 @@ export const XRAY_FRAGMENT_SHADER = `
     vec3 normal = normalize(vNormal);
     vec3 viewDir = normalize(vViewPosition);
 
-    // Angle-dependent Fresnel rim illumination:
-    // Center of torso is crystal-clear (dot ~ 1 -> fresnel ~ 0),
-    // Anatomical contours & musculature edges glow brightly (dot ~ 0 -> fresnel ~ 1)
+    // Angle-dependent Fresnel rim illumination with vertical aurora gradient (teal -> sky -> indigo)
     float viewDot = abs(dot(normal, viewDir));
-    float fresnel = pow(1.0 - viewDot, 2.15);
+    float fresnel = pow(1.0 - viewDot, 2.05);
+    float innerEdge = pow(1.0 - viewDot, 4.5);
 
-    // Subtle micro-holographic horizontal scanlines
-    float scanline = 0.88 + 0.12 * sin(vWorldPos.y * 210.0 - uTime * 2.5);
+    float verticalMix = clamp((vWorldPos.y + 0.9) / 1.8, 0.0, 1.0);
+    vec3 auroraRim = mix(uSecondaryRimColor, uRimColor, smoothstep(0.15, 0.85, verticalMix));
 
-    // Live volumetric laser cross-section ring
+    // Subtle holographic micro-scanlines
+    float scanline = 0.90 + 0.10 * sin(vWorldPos.y * 195.0 - uTime * 2.4);
+
+    // Volumetric laser cross-section ring
     float distToScan = abs(vWorldPos.y - uScanY);
-    float laserLine = uScanActive * smoothstep(0.018, 0.0, distToScan);
-    float laserHalo = uScanActive * smoothstep(0.11, 0.0, distToScan) * 0.38;
+    float laserLine = uScanActive * smoothstep(0.016, 0.0, distToScan);
+    float laserHalo = uScanActive * smoothstep(0.10, 0.0, distToScan) * 0.36;
 
-    vec3 baseCol = mix(uCoreColor, uRimColor, fresnel) * scanline;
-    vec3 finalCol = baseCol + vec3(0.45, 0.98, 1.0) * (laserLine * 1.6 + laserHalo);
+    // Camera-facing "look inside" dissolve keeps contour rim crisp while clearing torso center
+    float centerFade = mix(1.0, smoothstep(0.15, 0.65, 1.0 - viewDot), clamp(uDissolve, 0.0, 1.0));
 
-    float alpha = (0.025 + fresnel * 0.64) * uShellOpacity + laserLine * 0.75 + laserHalo;
+    vec3 baseCol = mix(uCoreColor, auroraRim, fresnel) * scanline + auroraRim * innerEdge * 0.45;
+    vec3 finalCol = baseCol + vec3(0.45, 0.96, 1.0) * (laserLine * 1.45 + laserHalo);
+
+    float alpha = ((0.03 + fresnel * 0.62 + innerEdge * 0.18) * centerFade) * uShellOpacity
+      + laserLine * 0.72 + laserHalo;
     gl_FragColor = vec4(finalCol, clamp(alpha, 0.0, 0.92));
   }
 `;
 
 export interface BodyShellUniforms {
   uRimColor: { value: THREE.Color };
+  uSecondaryRimColor: { value: THREE.Color };
   uCoreColor: { value: THREE.Color };
   uScanY: { value: number };
   uScanActive: { value: number };
   uTime: { value: number };
   uShellOpacity: { value: number };
+  uDissolve: { value: number };
 }
 
 export function createBodyShellMaterial(options?: {
   rimColor?: number;
+  secondaryRimColor?: number;
   coreColor?: number;
   scanActive?: number;
   shellOpacity?: number;
+  dissolve?: number;
 }): { material: THREE.ShaderMaterial; uniforms: BodyShellUniforms } {
   const uniforms: BodyShellUniforms = {
-    uRimColor: { value: new THREE.Color(options?.rimColor ?? 0x22d3ee) },
-    uCoreColor: { value: new THREE.Color(options?.coreColor ?? 0x083344) },
-    uScanY: { value: 0.9 },
+    uRimColor: { value: new THREE.Color(options?.rimColor ?? 0x2dd4bf) },
+    uSecondaryRimColor: { value: new THREE.Color(options?.secondaryRimColor ?? 0x818cf8) },
+    uCoreColor: { value: new THREE.Color(options?.coreColor ?? 0x091a38) },
+    uScanY: { value: 0.75 },
     uScanActive: { value: options?.scanActive ?? 1.0 },
     uTime: { value: 0.0 },
     uShellOpacity: { value: options?.shellOpacity ?? 1.0 },
+    uDissolve: { value: options?.dissolve ?? 0.0 },
   };
 
   const material = new THREE.ShaderMaterial({
@@ -161,4 +175,40 @@ export function createBodyShellMaterial(options?: {
   });
 
   return { material, uniforms };
+}
+
+/**
+ * Extracts a clean Float32 world-space BufferGeometry from a glTF mesh, safely de-quantizing
+ * KHR_mesh_quantization attributes (i16_norm positions / i8_norm normals) and baking node
+ * transforms so Fresnel shaders and PBR organs render with smooth normals at exact NIH scale.
+ */
+export function extractNormalizedGeometry(
+  THREE_MOD: typeof THREE,
+  rawMesh: THREE.Mesh,
+): THREE.BufferGeometry {
+  const srcGeo = rawMesh.geometry;
+  const geo = new THREE_MOD.BufferGeometry();
+
+  if (srcGeo.index) {
+    geo.setIndex(srcGeo.index.clone());
+  }
+
+  const posAttr = srcGeo.getAttribute('position');
+  if (posAttr) {
+    const count = posAttr.count;
+    const out = new Float32Array(count * 3);
+    const v = new THREE_MOD.Vector3();
+    for (let i = 0; i < count; i++) {
+      v.fromBufferAttribute(posAttr, i);
+      v.applyMatrix4(rawMesh.matrixWorld);
+      out[i * 3] = v.x;
+      out[i * 3 + 1] = v.y;
+      out[i * 3 + 2] = v.z;
+    }
+    geo.setAttribute('position', new THREE_MOD.BufferAttribute(out, 3));
+  }
+
+  // Recompute smooth Float32 vertex normals (avoids truncating floats into quantized Int8Array)
+  geo.computeVertexNormals();
+  return geo;
 }

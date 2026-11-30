@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
-import { FileText, Stethoscope, TrendingDown, Users } from 'lucide-react';
+import {
+  Camera,
+  Pill,
+  Stethoscope,
+  TrendingDown,
+  Users,
+  Volume2,
+  Watch,
+} from 'lucide-react';
 import { TiltSurface3D } from './TiltSurface3D';
 
 const FAMILY_PROFILES = [
-  { id: 'self', label: 'You', reports: '4 reports', note: 'HbA1c improving (6.2% -> 5.8%)' },
+  { id: 'self', label: 'You', reports: '4 reports', note: 'HbA1c improving (6.4% → 5.8%)' },
   { id: 'mom', label: 'Mom', reports: '6 reports', note: 'Thyroid & Vitamin D tracked cleanly' },
   { id: 'dad', label: 'Dad', reports: '5 reports', note: 'Cholesterol & kidney markers steady' },
 ] as const;
@@ -13,114 +21,225 @@ export const OutcomeCards: React.FC = () => {
   const activeProfile = FAMILY_PROFILES.find((p) => p.id === selectedProfile) ?? FAMILY_PROFILES[0];
 
   return (
-    <section id="outcomes" className="py-9 sm:py-16 px-6">
+    <section id="outcomes" className="py-12 sm:py-20 px-6">
       <div className="max-w-6xl mx-auto">
-        <div className="max-w-2xl mb-7">
-          <p className="text-sm font-medium text-teal-300 mb-2">What you get</p>
+        <div className="max-w-2xl mb-9">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-300 mb-2">
+            Everything inside the dashboard
+          </p>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-            Built for real Indian families, not hospital software teams.
+            Designed to feel{' '}
+            <span className="aegis-aurora-text">calm, colourful, and unmistakable.</span>
           </h2>
+          <p className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
+            The same live workspace you get inside the app — uniting lab photos, multi-month trends, medicine checks, smartwatch vitals, and family profiles.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Card 1: Understand every number */}
-          <TiltSurface3D maxTilt={4} glowColor="rgba(45, 212, 191, 0.14)" className="rounded-[26px] p-6 sm:p-7">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-teal-400/12 border border-teal-400/25 flex items-center justify-center text-teal-300">
-                <FileText className="w-5 h-5" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {/* Featured Wide Card 1: Lab Report Vision & Trend Mapping */}
+          <TiltSurface3D
+            maxTilt={3.5}
+            glowColor="rgba(45, 212, 191, 0.22)"
+            className="rounded-[26px] p-6 sm:p-7 lg:col-span-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-teal-400/18 border border-teal-400/35 flex items-center justify-center text-teal-300">
+                  <Camera className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">
+                    Lab Report Vision
+                  </span>
+                  <h3 className="text-lg font-bold text-white">
+                    Upload any PDF or phone photo — track progress over months
+                  </h3>
+                </div>
               </div>
-              <h3 className="text-lg font-bold text-white">Understand every report</h3>
+              <span className="rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-semibold text-emerald-200 tabular-nums">
+                6.4% → 5.8%
+              </span>
             </div>
-            <p className="text-sm text-slate-300 leading-relaxed mb-5">
-              See which results are safely in range and which ones deserve a conversation — explained without intimidating medical jargon.
+
+            <p className="text-sm text-slate-300 leading-relaxed mb-5 max-w-2xl">
+              Even when you switch between Thyrocare, Dr. Lal PathLabs, Metropolis, Apollo, or a local clinic, Aegis aligns every unit and plots your multi-month curve automatically.
             </p>
-            <div className="rounded-2xl bg-[#040B16]/75 border border-white/[0.08] p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-200 font-medium">Vitamin D (25-OH)</span>
-                <span className="font-semibold text-amber-300 tabular-nums">18 ng/mL · Low</span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="rounded-2xl bg-[#060E24]/85 border border-white/[0.09] p-4">
+                <div className="flex items-center justify-between text-xs mb-2">
+                  <span className="text-slate-200 font-medium">HbA1c over 3 checkups</span>
+                  <TrendingDown className="w-4 h-4 text-teal-300" />
+                </div>
+                <svg
+                  viewBox="0 0 260 64"
+                  className="w-full h-14 overflow-visible"
+                  role="img"
+                  aria-label="Sample HbA1c trend improving from 6.4 percent to 5.8 percent"
+                >
+                  <defs>
+                    <linearGradient id="aegisTrendStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#F59E0B" />
+                      <stop offset="55%" stopColor="#38BDF8" />
+                      <stop offset="100%" stopColor="#2DD4BF" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M 14 14 C 72 18, 120 34, 134 36 C 182 42, 210 48, 246 50"
+                    fill="none"
+                    stroke="url(#aegisTrendStroke)"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="14" cy="14" r="4.2" fill="#F59E0B" />
+                  <circle cx="134" cy="36" r="4.2" fill="#38BDF8" />
+                  <circle cx="246" cy="50" r="4.8" fill="#2DD4BF" />
+                  <text x="14" y="62" fill="#94A3B8" fontSize="10">Jan · 6.4%</text>
+                  <text x="110" y="62" fill="#94A3B8" fontSize="10">May · 6.0%</text>
+                  <text x="198" y="62" fill="#5EEAD4" fontSize="10">Sep · 5.8%</text>
+                </svg>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-                <div className="h-full w-[28%] rounded-full bg-amber-400" />
+
+              <div className="rounded-2xl bg-[#060E24]/85 border border-white/[0.09] p-4 flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-200 font-medium">Vitamin D (25-OH)</span>
+                  <span className="font-semibold text-amber-300 tabular-nums">18 ng/mL · Low</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-full w-[30%] rounded-full bg-gradient-to-r from-amber-400 to-orange-400" />
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <span className="rounded-full bg-teal-500/15 border border-teal-400/30 px-2.5 py-0.5 text-[11px] text-teal-200">
+                    HbA1c 5.8%
+                  </span>
+                  <span className="rounded-full bg-amber-500/15 border border-amber-400/30 px-2.5 py-0.5 text-[11px] text-amber-200">
+                    Vit D 18
+                  </span>
+                  <span className="rounded-full bg-sky-500/15 border border-sky-400/30 px-2.5 py-0.5 text-[11px] text-sky-200">
+                    ALT 34
+                  </span>
+                </div>
               </div>
-              <p className="text-xs text-slate-400">
-                Common across India — ask your doctor about sunlight and safe replenishment.
+            </div>
+          </TiltSurface3D>
+
+          {/* Card 2: Smartwatch & Readiness Vitals (Sky Accent) */}
+          <TiltSurface3D
+            maxTilt={4}
+            glowColor="rgba(56, 189, 248, 0.24)"
+            className="rounded-[26px] p-6"
+          >
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="h-10 w-10 rounded-xl bg-sky-500/18 border border-sky-400/35 flex items-center justify-center text-sky-300">
+                <Watch className="w-5 h-5" />
+              </div>
+              <span className="rounded-full bg-sky-500/15 border border-sky-400/30 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200">
+                Wearables Sync
+              </span>
+            </div>
+            <h3 className="text-lg font-bold text-white mb-2">Smartwatch &amp; Readiness</h3>
+            <p className="text-sm text-slate-300 leading-relaxed mb-5">
+              See your daily Resting HR, HRV, and SpO2 right beside your lab results — matching the dashboard readiness ring.
+            </p>
+            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#060E24]/85 border border-white/[0.09] p-3 text-center">
+              <div>
+                <div className="text-[10px] text-slate-400 uppercase">HR</div>
+                <div className="text-sm font-bold text-sky-300 tabular-nums">64 bpm</div>
+              </div>
+              <div className="border-x border-white/10">
+                <div className="text-[10px] text-slate-400 uppercase">SpO2</div>
+                <div className="text-sm font-bold text-emerald-300 tabular-nums">98%</div>
+              </div>
+              <div>
+                <div className="text-[10px] text-slate-400 uppercase">HRV</div>
+                <div className="text-sm font-bold text-indigo-300 tabular-nums">62 ms</div>
+              </div>
+            </div>
+          </TiltSurface3D>
+
+          {/* Card 3: Medicine & Lab Safety Guard (Rose Accent) */}
+          <TiltSurface3D
+            maxTilt={4}
+            glowColor="rgba(251, 113, 133, 0.24)"
+            className="rounded-[26px] p-6"
+          >
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="h-10 w-10 rounded-xl bg-rose-500/18 border border-rose-400/35 flex items-center justify-center text-rose-300">
+                <Pill className="w-5 h-5" />
+              </div>
+              <span className="rounded-full bg-rose-500/15 border border-rose-400/30 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200">
+                Safety Guard
+              </span>
+            </div>
+            <h3 className="text-lg font-bold text-white mb-2">Medicine &amp; Lab Checks</h3>
+            <p className="text-sm text-slate-300 leading-relaxed mb-5">
+              Keep your daily medicines next to kidney, liver, and electrolyte readings so potential clashes are flagged for your doctor.
+            </p>
+            <div className="rounded-2xl bg-rose-500/[0.08] border border-rose-400/30 p-3.5 text-xs">
+              <div className="flex items-center justify-between text-rose-200 font-semibold mb-1">
+                <span>Check with doctor</span>
+                <span>Sample note</span>
+              </div>
+              <p className="text-slate-200">
+                BP medicine + Potassium reading — highlighted automatically for your next clinic review.
               </p>
             </div>
           </TiltSurface3D>
 
-          {/* Card 2: Track trends over months */}
-          <TiltSurface3D maxTilt={4} glowColor="rgba(45, 212, 191, 0.14)" className="rounded-[26px] p-6 sm:p-7">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-teal-400/12 border border-teal-400/25 flex items-center justify-center text-teal-300">
-                <TrendingDown className="w-5 h-5" />
+          {/* Card 4: Spoken Explanations in 3 Languages (Violet Accent) */}
+          <TiltSurface3D
+            maxTilt={4}
+            glowColor="rgba(167, 139, 250, 0.24)"
+            className="rounded-[26px] p-6"
+          >
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="h-10 w-10 rounded-xl bg-violet-500/18 border border-violet-400/35 flex items-center justify-center text-violet-300">
+                <Volume2 className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-bold text-white">See progress over months</h3>
+              <span className="rounded-full bg-violet-500/15 border border-violet-400/30 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200">
+                EN · हिन्दी · मराठी
+              </span>
             </div>
+            <h3 className="text-lg font-bold text-white mb-2">Read or listen comfortably</h3>
             <p className="text-sm text-slate-300 leading-relaxed mb-5">
-              Even when you switch labs between checkups, Aegis lines up your past reports so you can see whether things are moving the right way.
+              Parents and elders don&apos;t have to squint at tiny medical fonts — tap Listen for calm voice explanations in their language.
             </p>
-            <div className="rounded-2xl bg-[#040B16]/75 border border-white/[0.08] p-4">
-              <div className="flex items-center justify-between text-xs mb-2">
-                <span className="text-slate-200 font-medium">HbA1c over 3 checkups</span>
-                <span className="text-teal-300 font-semibold tabular-nums">6.4% → 5.8%</span>
+            <div className="rounded-2xl bg-[#060E24]/85 border border-white/[0.09] p-3.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-violet-200">
+                Natural Indian voice playback
+              </span>
+              <div className="flex items-end gap-1 h-4" aria-hidden="true">
+                <span className="w-1 h-2 rounded-full bg-teal-300" />
+                <span className="w-1 h-4 rounded-full bg-sky-300" />
+                <span className="w-1 h-3 rounded-full bg-indigo-300" />
+                <span className="w-1 h-4 rounded-full bg-violet-300" />
+                <span className="w-1 h-2 rounded-full bg-teal-300" />
               </div>
-              <svg
-                viewBox="0 0 260 64"
-                className="w-full h-14 overflow-visible"
-                role="img"
-                aria-label="Sample HbA1c trend improving from 6.4 percent to 5.8 percent"
-              >
-                <path
-                  d="M 14 14 C 72 18, 120 34, 134 36 C 182 42, 210 48, 246 50"
-                  fill="none"
-                  stroke="#2DD4BF"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-                <circle cx="14" cy="14" r="4" fill="#F59E0B" />
-                <circle cx="134" cy="36" r="4" fill="#2DD4BF" />
-                <circle cx="246" cy="50" r="4.5" fill="#2DD4BF" />
-                <text x="14" y="62" fill="#94A3B8" fontSize="10">Jan · 6.4%</text>
-                <text x="112" y="62" fill="#94A3B8" fontSize="10">May · 6.0%</text>
-                <text x="202" y="62" fill="#5EEAD4" fontSize="10">Sep · 5.8%</text>
-              </svg>
             </div>
           </TiltSurface3D>
 
-          {/* Card 3: Doctor Visit Prep */}
-          <TiltSurface3D maxTilt={4} glowColor="rgba(45, 212, 191, 0.14)" className="rounded-[26px] p-6 sm:p-7">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-teal-400/12 border border-teal-400/25 flex items-center justify-center text-teal-300">
-                <Stethoscope className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-white">Walk in ready for your doctor</h3>
-            </div>
-            <p className="text-sm text-slate-300 leading-relaxed mb-5">
-              Appointments go by fast. Bring a tidy 1-page Doctor Visit Prep sheet showing what changed, your active medicines, and the top questions to ask.
-            </p>
-            <div className="rounded-2xl bg-[#040B16]/75 border border-white/[0.08] p-4 space-y-2 text-xs text-slate-300">
-              <div className="flex items-center justify-between text-slate-400 pb-1.5 border-b border-white/[0.07]">
-                <span className="font-medium text-white">Doctor Visit Prep summary</span>
-                <span>1 page · printable</span>
-              </div>
-              <p>• Key change: HbA1c down 0.6% since January</p>
-              <p>• Ask doctor: Should we check Vitamin B12 alongside Vitamin D?</p>
-            </div>
-          </TiltSurface3D>
-
-          {/* Card 4: Care for parents & family */}
-          <TiltSurface3D maxTilt={4} glowColor="rgba(45, 212, 191, 0.14)" className="rounded-[26px] p-6 sm:p-7">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-teal-400/12 border border-teal-400/25 flex items-center justify-center text-teal-300">
+          {/* Card 5: Family Vault & Doctor Visit Prep (Emerald + Indigo) */}
+          <TiltSurface3D
+            maxTilt={4}
+            glowColor="rgba(52, 211, 153, 0.22)"
+            className="rounded-[26px] p-6"
+          >
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="h-10 w-10 rounded-xl bg-emerald-500/18 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
                 <Users className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-bold text-white">Care for parents &amp; family</h3>
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-200">
+                <Stethoscope className="w-3 h-3" />
+                Doctor Visit Prep
+              </span>
             </div>
-            <p className="text-sm text-slate-300 leading-relaxed mb-5">
-              Keep your parents&apos; reports neatly separated from your own — no digging through old WhatsApp chats at the clinic desk.
+            <h3 className="text-lg font-bold text-white mb-2">Care for parents &amp; family</h3>
+            <p className="text-sm text-slate-300 leading-relaxed mb-4">
+              Separate timelines and 1-page Doctor Visit Prep summaries for every family member — zero hunting through WhatsApp chats.
             </p>
-            <div className="rounded-2xl bg-[#040B16]/75 border border-white/[0.08] p-4">
-              <div className="flex items-center gap-1.5 mb-3" role="group" aria-label="Preview family profiles">
+            <div className="rounded-2xl bg-[#060E24]/85 border border-white/[0.09] p-3.5">
+              <div className="flex items-center gap-1.5 mb-2.5" role="group" aria-label="Preview family profiles">
                 {FAMILY_PROFILES.map((profile) => {
                   const active = profile.id === selectedProfile;
                   return (
@@ -129,10 +248,10 @@ export const OutcomeCards: React.FC = () => {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSelectedProfile(profile.id)}
-                      className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
+                      className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
                         active
-                          ? 'bg-teal-400/18 text-teal-200 border-teal-400/35'
-                          : 'bg-white/[0.03] text-slate-300 border-white/10 hover:text-white'
+                          ? 'bg-emerald-400/20 text-emerald-200 border-emerald-400/40'
+                          : 'bg-white/[0.04] text-slate-300 border-white/10 hover:text-white'
                       }`}
                     >
                       {profile.label}
@@ -140,9 +259,9 @@ export const OutcomeCards: React.FC = () => {
                   );
                 })}
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-white font-medium">{activeProfile.note}</span>
-                <span className="text-slate-400 shrink-0 ml-2">{activeProfile.reports}</span>
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="text-white font-medium truncate">{activeProfile.note}</span>
+                <span className="text-emerald-300 shrink-0 font-mono">{activeProfile.reports}</span>
               </div>
             </div>
           </TiltSurface3D>

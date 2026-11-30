@@ -4,6 +4,7 @@ import { Sparkles, Calendar, Clock, User, MessageCircle, AlertCircle, Activity, 
 import { Link } from "react-router-dom";
 import { SpotlightCard } from "../ui/SpotlightCard";
 import { DecryptedText } from "../ui/DecryptedText";
+import { ShareInsightButton } from "../LandingPage/ShareInsightButton";
 
 function BlogHbA1cContent() {
   const { openLoginModal } = useInfoPageLogin();
@@ -67,7 +68,7 @@ function BlogHbA1cContent() {
 
   return (
     <>
-      <main className="flex-1 bg-[#0A192F] py-16 px-4 md:px-6 font-sans">
+      <main className="flex-1 py-16 px-4 md:px-6 font-sans">
         <article className="max-w-4xl mx-auto bg-[#0F2A4A]/60 border border-white/10 rounded-3xl p-6 md:p-12 relative overflow-hidden shadow-2xl">
           <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -252,6 +253,32 @@ function BlogHbA1cContent() {
                 <li>"Could my current Hemoglobin or MCV levels be influencing the accuracy of this HbA1c reading?"</li>
                 <li>"Should we also check Fasting Insulin (HOMA-IR) or a Lipid Profile (Triglyceride-to-HDL ratio) to evaluate overall metabolic sensitivity?"</li>
               </ol>
+            </div>
+            {/* Interactive 3D Digital Twin & Family Share Hook */}
+            <div className="aegis-hairline-surface rounded-2xl p-5 sm:p-6 my-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-teal-300">
+                  Interactive 3D Body Explorer
+                </p>
+                <p className="text-sm font-semibold text-white">
+                  See how HbA1c connects to your pancreas &amp; blood vessels in 3D — plus listen in Hindi or Marathi.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Link
+                  to="/#body-atlas"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-teal-400 via-sky-400 to-indigo-400 hover:brightness-110 text-[#050B1F] font-bold text-xs px-4 py-2 transition-[filter]"
+                >
+                  <span>Explore on 3D Body</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <ShareInsightButton
+                  title="HbA1c Blood Sugar Guide"
+                  summary="A clear plain-English guide to HbA1c (3-month average blood sugar) for Indian families."
+                  sourceLabel="ICMR / RSSDI Clinical Guide"
+                  shareContext="blog_hba1c"
+                />
+              </div>
             </div>
           </section>
 
