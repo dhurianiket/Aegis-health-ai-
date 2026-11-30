@@ -4,6 +4,14 @@ import worker, { resetJwksCacheForTest, resetRateLimitersForTest, type Env } fro
 import { resetGcpTokenCacheForTest } from "../gcpAuth";
 import { createTestSigner, GOOGLE_JWKS_URL, TEST_PROJECT_ID, type TestSigner } from "./helpers/firebaseTestToken";
 
+function isModelArmorUrl(rawUrl: string): boolean {
+  try {
+    return new URL(rawUrl).hostname === "modelarmor.asia-south1.rep.googleapis.com";
+  } catch {
+    return false;
+  }
+}
+
 async function createEphemeralSaJson(): Promise<string> {
   const keyPair = (await crypto.subtle.generateKey(
     {
@@ -93,7 +101,7 @@ describe("Worker Model Armor screening", () => {
       if (url === "https://oauth2.googleapis.com/token") {
         return new Response(JSON.stringify({ access_token: "synthetic-gcp-token", expires_in: 3600 }), { status: 200 });
       }
-      if (url.includes("modelarmor.asia-south1.rep.googleapis.com")) {
+      if (isModelArmorUrl(url)) {
         armorBody = String(init?.body || "");
         return new Response(
           JSON.stringify({
@@ -154,7 +162,7 @@ describe("Worker Model Armor screening", () => {
       if (url === "https://oauth2.googleapis.com/token") {
         return new Response(JSON.stringify({ access_token: "synthetic-gcp-token", expires_in: 3600 }), { status: 200 });
       }
-      if (url.includes("modelarmor.asia-south1.rep.googleapis.com")) {
+      if (isModelArmorUrl(url)) {
         return new Response(
           JSON.stringify({
             sanitizationResult: {
@@ -202,7 +210,7 @@ describe("Worker Model Armor screening", () => {
       if (url === "https://oauth2.googleapis.com/token") {
         return new Response(JSON.stringify({ access_token: "synthetic-gcp-token", expires_in: 3600 }), { status: 200 });
       }
-      if (url.includes("modelarmor.asia-south1.rep.googleapis.com")) {
+      if (isModelArmorUrl(url)) {
         return new Response("Service Unavailable", { status: 503 });
       }
       return new Response(
