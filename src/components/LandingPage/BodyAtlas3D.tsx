@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Layers, Maximize2, Minimize2, MoveHorizontal, RotateCcw } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
 import { useGraphicsTier, type GraphicsTier } from '../../hooks/useGraphicsTier';
 import type { AnatomicalMeshMeta, AnatomySex } from '../../lib/three/anatomy';
 import {
@@ -35,23 +36,6 @@ export interface BodyAtlas3DProps {
   className?: string;
 }
 
-interface OrganBeacon {
-  id: BodyAtlasMarker['id'];
-  label: string;
-  cx: number;
-  cy: number;
-  accentHex: string;
-}
-
-const POSTER_BEACONS: ReadonlyArray<OrganBeacon> = [
-  { id: 'b12', label: 'Brain & nerves', cx: 150, cy: 48, accentHex: '#38BDF8' },
-  { id: 'hemoglobin', label: 'Lungs & blood', cx: 136, cy: 130, accentHex: '#38BDF8' },
-  { id: 'ldl', label: 'Heart & vessels', cx: 162, cy: 144, accentHex: '#FB7185' },
-  { id: 'alt', label: 'Liver', cx: 126, cy: 178, accentHex: '#F97316' },
-  { id: 'hba1c', label: 'Pancreas', cx: 156, cy: 186, accentHex: '#F59E0B' },
-  { id: 'creatinine', label: 'Kidneys', cx: 176, cy: 204, accentHex: '#A78BFA' },
-];
-
 /** Side offsets so 3D projected callout pins sit cleanly beside organs without colliding */
 const CALLOUT_OFFSETS: Record<BodyAtlasMarker['id'], { dx: number; dy: number; shortValue: string }> = {
   b12: { dx: -88, dy: 4, shortValue: 'B12 215' },
@@ -62,164 +46,57 @@ const CALLOUT_OFFSETS: Record<BodyAtlasMarker['id'], { dx: number; dy: number; s
   creatinine: { dx: -92, dy: 38, shortValue: 'Cr 0.9' },
 };
 
-const BodyAtlasPoster: React.FC<{
-  activeMarker: BodyAtlasMarker;
-  onSelectMarker?: (markerId: BodyAtlasMarker['id']) => void;
-  showHint?: boolean;
-  isLoading3D?: boolean;
-}> = ({ activeMarker, onSelectMarker, showHint = true, isLoading3D = false }) => {
-  const knowledge = getOrganKnowledgeByMarkerId(activeMarker.id);
-  const accentHex = knowledge.accentHex;
+const AtlasLoadingOverlay: React.FC<{
+  accentHex: string;
+  unavailable: boolean;
+  onRetry?: () => void;
+}> = ({ accentHex, unavailable, onRetry }) => (
+  <div className="relative w-full h-full flex items-center justify-center select-none overflow-hidden px-6">
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0"
+      style={{
+        background: `radial-gradient(62% 54% at 50% 45%, ${accentHex}26 0%, rgba(56, 189, 248, 0.12) 40%, rgba(129, 140, 248, 0.08) 68%, transparent 82%)`,
+      }}
+    />
 
-  return (
-    <div className="relative w-full h-full flex items-center justify-center select-none overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-        style={{
-          background: `radial-gradient(62% 54% at 50% 45%, ${accentHex}2e 0%, rgba(56, 189, 248, 0.14) 38%, rgba(129, 140, 248, 0.08) 65%, transparent 80%)`,
-        }}
-      />
-
-      <svg
-        viewBox="0 0 300 420"
-        className="relative z-10 w-full max-w-[280px] h-auto max-h-[88%] drop-shadow-[0_18px_38px_rgba(2,6,23,0.65)]"
-        role="img"
-        aria-label={`Interactive human anatomy preview highlighting ${activeMarker.copy.en.organTitle}`}
-      >
-        <defs>
-          <linearGradient id="aegisAuroraBodyRim" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#2DD4BF" stopOpacity="0.82" />
-            <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.48" />
-            <stop offset="100%" stopColor="#818CF8" stopOpacity="0.72" />
-          </linearGradient>
-          <linearGradient id="aegisAuroraBodyFill" x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#132A54" stopOpacity="0.48" />
-            <stop offset="100%" stopColor="#07132B" stopOpacity="0.72" />
-          </linearGradient>
-          <radialGradient id="aegisAuroraOrganGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={accentHex} stopOpacity="0.92" />
-            <stop offset="55%" stopColor={accentHex} stopOpacity="0.28" />
-            <stop offset="100%" stopColor={accentHex} stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* Holographic pedestal floor rings */}
-        <ellipse cx="150" cy="390" rx="92" ry="15" fill="none" stroke="rgba(45, 212, 191, 0.4)" strokeWidth="1.2" />
-        <ellipse cx="150" cy="390" rx="64" ry="10" fill="none" stroke="rgba(56, 189, 248, 0.32)" strokeWidth="1" strokeDasharray="4 4" />
-        <ellipse cx="150" cy="390" rx="38" ry="6" fill="none" stroke="rgba(129, 140, 248, 0.38)" strokeWidth="1" />
-
-        {/* Human head & torso silhouette */}
-        <ellipse
-          cx="150"
-          cy="48"
-          rx="24"
-          ry="29"
-          fill="url(#aegisAuroraBodyFill)"
-          stroke="url(#aegisAuroraBodyRim)"
-          strokeWidth="1.5"
-        />
-        <path
-          d="M136 74 C136 86 124 91 104 97 C86 102 74 114 70 138 L58 228 C56 240 65 247 75 243 L89 166 L94 252 C95 274 96 296 98 378 L136 378 L145 278 C147 268 153 268 155 278 L164 378 L202 378 C204 296 205 274 206 252 L211 166 L225 243 C235 247 244 240 242 228 L230 138 C226 114 214 102 196 97 C176 91 164 86 164 74 Z"
-          fill="url(#aegisAuroraBodyFill)"
-          stroke="url(#aegisAuroraBodyRim)"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-
-        {/* Organ silhouettes with anatomical colours */}
-        <ellipse
-          cx="128"
-          cy="178"
-          rx="20"
-          ry="12"
-          fill={activeMarker.id === 'alt' ? 'rgba(249, 115, 22, 0.45)' : 'rgba(249, 115, 22, 0.16)'}
-          stroke="#F97316"
-          strokeOpacity={activeMarker.id === 'alt' ? 0.95 : 0.35}
-          strokeWidth="1.1"
-        />
-        <ellipse
-          cx="157"
-          cy="144"
-          rx="13"
-          ry="15"
-          fill={activeMarker.id === 'ldl' ? 'rgba(251, 113, 133, 0.48)' : 'rgba(251, 113, 133, 0.18)'}
-          stroke="#FB7185"
-          strokeOpacity={activeMarker.id === 'ldl' ? 0.95 : 0.35}
-          strokeWidth="1.1"
-        />
-        <rect
-          x="139"
-          y="181"
-          width="34"
-          height="11"
-          rx="5.5"
-          fill={activeMarker.id === 'hba1c' ? 'rgba(245, 158, 11, 0.48)' : 'rgba(245, 158, 11, 0.18)'}
-          stroke="#F59E0B"
-          strokeOpacity={activeMarker.id === 'hba1c' ? 0.95 : 0.35}
-          strokeWidth="1.1"
-        />
-        <ellipse
-          cx="126"
-          cy="202"
-          rx="8"
-          ry="12"
-          fill={activeMarker.id === 'creatinine' ? 'rgba(167, 139, 250, 0.48)' : 'rgba(167, 139, 250, 0.16)'}
-          stroke="#A78BFA"
-          strokeOpacity={activeMarker.id === 'creatinine' ? 0.95 : 0.35}
-          strokeWidth="1.1"
-        />
-        <ellipse
-          cx="174"
-          cy="202"
-          rx="8"
-          ry="12"
-          fill={activeMarker.id === 'creatinine' ? 'rgba(167, 139, 250, 0.48)' : 'rgba(167, 139, 250, 0.16)'}
-          stroke="#A78BFA"
-          strokeOpacity={activeMarker.id === 'creatinine' ? 0.95 : 0.35}
-          strokeWidth="1.1"
-        />
-
-        {/* Interactive beacon nodes */}
-        {POSTER_BEACONS.map((beacon) => {
-          const isActive = beacon.id === activeMarker.id;
-          return (
-            <g
-              key={beacon.id}
-              onClick={() => onSelectMarker?.(beacon.id)}
-              className={onSelectMarker ? 'cursor-pointer' : undefined}
-              role={onSelectMarker ? 'button' : undefined}
-              tabIndex={onSelectMarker ? 0 : undefined}
-              aria-label={`Highlight ${beacon.label}`}
-              onKeyDown={(e) => {
-                if (onSelectMarker && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  onSelectMarker(beacon.id);
-                }
-              }}
-            >
-              {isActive && <circle cx={beacon.cx} cy={beacon.cy} r="30" fill="url(#aegisAuroraOrganGlow)" />}
-              <circle
-                cx={beacon.cx}
-                cy={beacon.cy}
-                r={isActive ? 6.5 : 4.2}
-                fill={beacon.accentHex}
-                stroke="#050B1F"
-                strokeWidth="1.5"
-              />
-            </g>
-          );
-        })}
-      </svg>
-
-      {showHint && isLoading3D && (
-        <div className="pointer-events-none absolute bottom-4 left-4 text-[11px] font-medium text-sky-200/80">
-          Warming up 3D Digital Twin…
+    {unavailable ? (
+      <div className="relative z-10 text-center max-w-xs space-y-3 rounded-2xl bg-[#07122D]/85 border border-white/15 p-5 backdrop-blur-md">
+        <p className="text-sm font-semibold text-white">3D WebGL view unavailable on this browser</p>
+        <p className="text-xs text-slate-300 leading-relaxed">
+          Your device blocked or ran out of 3D WebGL acceleration. You can retry loading the interactive 3D anatomy or inspect every marker below.
+        </p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-teal-400 to-sky-400 text-[#050B1F] font-bold text-xs px-4 py-2 transition-[filter,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Retry 3D view</span>
+          </button>
+        )}
+      </div>
+    ) : (
+      <div className="relative z-10 flex flex-col items-center gap-3 text-center">
+        <div className="relative h-14 w-14 flex items-center justify-center">
+          <div className="absolute inset-0 rounded-full border-2 border-teal-400/25" />
+          <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-teal-300 border-r-sky-400 animate-spin" />
+          <div
+            className="h-3 w-3 rounded-full"
+            style={{
+              backgroundColor: accentHex,
+              boxShadow: `0 0 16px ${accentHex}`,
+            }}
+          />
         </div>
-      )}
-    </div>
-  );
-};
+        <p className="text-xs font-medium text-sky-100/90 tracking-wide">
+          Loading 3D Digital Twin…
+        </p>
+      </div>
+    )}
+  </div>
+);
 
 export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
   activeMarker,
@@ -237,6 +114,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
   className = '',
 }) => {
   const tier: GraphicsTier = useGraphicsTier();
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const calloutButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -255,6 +133,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
   const [shouldHydrate3D, setShouldHydrate3D] = useState(false);
   const [modelReady, setModelReady] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [retryToken, setRetryToken] = useState(0);
   const [fullBodyView, setFullBodyView] = useState(false);
   const [layerMode, setLayerMode] = useState<AtlasLayerMode>('all');
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -270,6 +149,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
     externalCamY,
     fullBodyView,
     layerMode,
+    prefersReducedMotion,
   });
 
   useEffect(() => {
@@ -283,6 +163,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
       externalCamY,
       fullBodyView,
       layerMode,
+      prefersReducedMotion,
     };
   }, [
     activeMarker,
@@ -294,9 +175,10 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
     externalCamY,
     fullBodyView,
     layerMode,
+    prefersReducedMotion,
   ]);
 
-  // Idle-after-load hydration so H1 LCP paints immediately before WebGL compiles shaders
+  // Immediate post-first-paint hydration (never waits on window.load, which stalls on slow/blocked mobile third-party requests)
   useEffect(() => {
     if (tier === 0 || webglFailed) {
       setShouldHydrate3D(false);
@@ -304,51 +186,26 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
     }
 
     let cancelled = false;
-    let idleId: number | undefined;
-    let timerId: number | undefined;
-
-    const scheduleIdle = () => {
-      if (cancelled) return;
-      const idleWin = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-        cancelIdleCallback?: (id: number) => void;
-      };
-      if (typeof idleWin.requestIdleCallback === 'function') {
-        idleId = idleWin.requestIdleCallback(() => {
-          if (!cancelled) setShouldHydrate3D(true);
-        }, { timeout: 650 });
-      } else {
-        timerId = window.setTimeout(() => {
-          if (!cancelled) setShouldHydrate3D(true);
-        }, 220);
-      }
-    };
-
-    if (document.readyState === 'complete') {
-      window.requestAnimationFrame(scheduleIdle);
-    } else {
-      window.addEventListener('load', scheduleIdle, { once: true });
-    }
+    const raf = window.requestAnimationFrame(() => {
+      if (!cancelled) setShouldHydrate3D(true);
+    });
 
     return () => {
       cancelled = true;
-      window.removeEventListener('load', scheduleIdle);
-      const idleWin = window as Window & { cancelIdleCallback?: (id: number) => void };
-      if (idleId !== undefined) idleWin.cancelIdleCallback?.(idleId);
-      if (timerId !== undefined) window.clearTimeout(timerId);
+      window.cancelAnimationFrame(raf);
     };
-  }, [tier, webglFailed]);
+  }, [tier, webglFailed, retryToken]);
 
-  // Gentle idle auto-tour cycling through markers every 6.5s until first interaction
+  // Gentle idle auto-tour cycling through markers every 6.5s until first interaction (disabled under Reduce Motion)
   useEffect(() => {
-    if (!autoTour || hasInteracted || tier === 0 || !onSelectMarker) return;
+    if (!autoTour || hasInteracted || prefersReducedMotion || tier === 0 || !onSelectMarker) return;
     const interval = window.setInterval(() => {
       const idx = BODY_ATLAS_MARKERS.findIndex((m) => m.id === propsRef.current.activeMarker.id);
       const next = BODY_ATLAS_MARKERS[(idx + 1) % BODY_ATLAS_MARKERS.length];
       onSelectMarker(next.id);
     }, 6500);
     return () => window.clearInterval(interval);
-  }, [autoTour, hasInteracted, tier, onSelectMarker]);
+  }, [autoTour, hasInteracted, prefersReducedMotion, tier, onSelectMarker]);
 
   const cameraStateRef = useRef({
     rotY: activeMarker.camera.rotY,
@@ -401,16 +258,30 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
 
         if (isDisposed || !containerRef.current || !canvasRef.current) return;
 
-        const renderer = new THREE.WebGLRenderer({
-          canvas,
-          antialias: tier === 2,
-          alpha: true,
-          powerPreference: tier === 2 ? 'high-performance' : 'default',
-        });
+        const isTouchViewport =
+          typeof window !== 'undefined' &&
+          (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768);
+
+        let renderer: import('three').WebGLRenderer;
+        try {
+          renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: true,
+            alpha: true,
+            powerPreference: isTouchViewport ? 'default' : tier === 2 ? 'high-performance' : 'default',
+          });
+        } catch {
+          renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: false,
+            alpha: true,
+            powerPreference: 'default',
+          });
+        }
 
         let viewportW = Math.max(container.clientWidth, 280);
         let viewportH = Math.max(container.clientHeight, 320);
-        const maxDpr = tier === 2 ? 1.85 : 1;
+        const maxDpr = isTouchViewport ? 1.5 : tier === 2 ? 1.85 : 1.25;
 
         renderer.setSize(viewportW, viewportH, false);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
@@ -421,31 +292,36 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         const camera = new THREE.PerspectiveCamera(36, viewportW / viewportH, 0.05, 45);
         camera.position.set(0, cameraStateRef.current.camY, cameraStateRef.current.zoom);
 
-        // Studio PMREM image-based environment lighting for realistic translucent organ speculars
-        const studioEnv = await effects.createStudioEnvironment(THREE, renderer);
-        if (isDisposed) {
-          studioEnv.dispose();
-          renderer.dispose();
-          return;
-        }
-        if (studioEnv.envTexture) {
-          scene.environment = studioEnv.envTexture;
-          scene.environmentIntensity = 0.52;
+        // Studio PMREM image-based environment lighting runs asynchronously on capable non-touch desktop devices
+        // (never blocks GLB streaming and avoids Metal/WebKit HalfFloat FBO pressure on iPhones)
+        let disposeStudioEnv: () => void = () => {};
+        if (tier === 2 && !isTouchViewport && !propsRef.current.prefersReducedMotion) {
+          void effects.createStudioEnvironment(THREE, renderer).then((studioEnv) => {
+            if (isDisposed) {
+              studioEnv.dispose();
+              return;
+            }
+            disposeStudioEnv = studioEnv.dispose;
+            if (studioEnv.envTexture) {
+              scene.environment = studioEnv.envTexture;
+              scene.environmentIntensity = 0.52;
+            }
+          });
         }
 
         // Aurora 4-point medical studio lighting (teal key, sky fill, indigo rim)
-        const ambientLight = new THREE.AmbientLight(0xdbeafe, 1.05);
+        const ambientLight = new THREE.AmbientLight(0xdbeafe, 1.12);
         scene.add(ambientLight);
 
-        const keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
         keyLight.position.set(1.9, 2.6, 3.2);
         scene.add(keyLight);
 
-        const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.65);
+        const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.7);
         fillLight.position.set(-2.5, 0.9, 2.1);
         scene.add(fillLight);
 
-        const rimLight = new THREE.DirectionalLight(0x818cf8, 2.0);
+        const rimLight = new THREE.DirectionalLight(0x818cf8, 2.05);
         rimLight.position.set(0.3, -1.6, -2.6);
         scene.add(rimLight);
 
@@ -456,7 +332,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
           rimColor: 0x2dd4bf,
           secondaryRimColor: 0x818cf8,
           coreColor: 0x0a1c3f,
-          scanActive: tier === 2 ? 0.65 : 0.28,
+          scanActive: propsRef.current.prefersReducedMotion ? 0.0 : tier === 2 ? 0.65 : 0.35,
           shellOpacity: 0.92,
           dissolve: 0.35,
         });
@@ -478,9 +354,9 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         materialsToDispose.push(halo.material);
         if (halo.texture) texturesToDispose.push(halo.texture);
 
-        // Tier 2 ambient aurora dust field
+        // Tier 2 ambient aurora dust field (skipped on touch phones & Reduce Motion for 60fps iOS smoothness)
         let particleField: ReturnType<typeof effects.createAmbientParticles> | null = null;
-        if (tier === 2) {
+        if (tier === 2 && !isTouchViewport && !propsRef.current.prefersReducedMotion) {
           particleField = effects.createAmbientParticles(THREE, 150);
           scene.add(particleField.points);
           geometriesToDispose.push(particleField.geometry);
@@ -498,9 +374,17 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
 
         const loader = new GLTFLoader();
         const meshoptReady = await effects.attachMeshoptDecoder(loader);
-        if (isDisposed) return;
+        if (isDisposed) {
+          disposeStudioEnv();
+          renderer.dispose();
+          return;
+        }
 
-        const handleLoadedGltf = (gltf: { scene: import('three').Group }) => {
+        const handleLoadedGltf = (
+          gltf: { scene: import('three').Group },
+          sourceUrl: string,
+          allowFallback: boolean,
+        ) => {
           if (isDisposed) {
             gltf.scene.traverse((child) => {
               const m = child as import('three').Mesh;
@@ -509,80 +393,92 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
             return;
           }
 
-          gltf.scene.updateMatrixWorld(true);
-          const rawMeshes: import('three').Mesh[] = [];
-          gltf.scene.traverse((child) => {
-            if ((child as import('three').Mesh).isMesh) {
-              rawMeshes.push(child as import('three').Mesh);
+          try {
+            gltf.scene.updateMatrixWorld(true);
+            const rawMeshes: import('three').Mesh[] = [];
+            gltf.scene.traverse((child) => {
+              if ((child as import('three').Mesh).isMesh) {
+                rawMeshes.push(child as import('three').Mesh);
+              }
+            });
+
+            if (rawMeshes.length === 0) {
+              throw new Error('GLB contained zero meshes');
             }
-          });
 
-          rawMeshes.forEach((rawMesh) => {
-            const name = rawMesh.name;
-            // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
-            const geometry = extractNormalizedGeometry(THREE, rawMesh);
-            geometriesToDispose.push(geometry);
+            rawMeshes.forEach((rawMesh) => {
+              const name = rawMesh.name;
+              // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
+              const geometry = extractNormalizedGeometry(THREE, rawMesh);
+              geometriesToDispose.push(geometry);
 
-            if (name === 'body_shell') {
-              shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
-              shellMesh.renderOrder = 2;
-              pivot.add(shellMesh);
+              if (name === 'body_shell') {
+                shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
+                shellMesh.renderOrder = 2;
+                pivot.add(shellMesh);
+                return;
+              }
+
+              const meta = ANATOMICAL_ORGAN_MAP[name];
+              if (!meta) return;
+
+              geometry.computeBoundingBox();
+              const center = new THREE.Vector3();
+              geometry.boundingBox?.getCenter(center);
+              geometry.translate(-center.x, -center.y, -center.z);
+
+              const anatomicalColor = new THREE.Color(meta.anatomicalColor);
+              const emissiveColor = new THREE.Color(meta.emissiveColor);
+
+              const mat = new THREE.MeshPhysicalMaterial({
+                color: anatomicalColor.clone(),
+                emissive: emissiveColor.clone(),
+                emissiveIntensity: 0.34,
+                roughness: 0.28,
+                metalness: 0.06,
+                clearcoat: 0.72,
+                clearcoatRoughness: 0.18,
+                sheen: 0.45,
+                sheenRoughness: 0.4,
+                sheenColor: new THREE.Color(0x99f6e4),
+                envMapIntensity: 1.1,
+                transparent: true,
+                opacity: meta.baseOpacity,
+                side: THREE.DoubleSide,
+              });
+              materialsToDispose.push(mat);
+
+              const organMesh = new THREE.Mesh(geometry, mat);
+              organMesh.position.copy(center);
+              organMesh.name = name;
+              organMesh.userData.meshName = name;
+              organMesh.userData.displayName = meta.displayName;
+              organMesh.renderOrder = 3;
+              pivot.add(organMesh);
+              organEntries.push({
+                mesh: organMesh,
+                material: mat,
+                meta,
+                anatomicalColor,
+                emissiveColor,
+              });
+            });
+
+            rawMeshes.forEach((m) => m.geometry?.dispose());
+            setModelReady(true);
+          } catch {
+            if (allowFallback && sourceUrl !== glbFallbackPath) {
+              loadAnatomyAsset(glbFallbackPath, false);
               return;
             }
-
-            const meta = ANATOMICAL_ORGAN_MAP[name];
-            if (!meta) return;
-
-            geometry.computeBoundingBox();
-            const center = new THREE.Vector3();
-            geometry.boundingBox?.getCenter(center);
-            geometry.translate(-center.x, -center.y, -center.z);
-
-            const anatomicalColor = new THREE.Color(meta.anatomicalColor);
-            const emissiveColor = new THREE.Color(meta.emissiveColor);
-
-            const mat = new THREE.MeshPhysicalMaterial({
-              color: anatomicalColor.clone(),
-              emissive: emissiveColor.clone(),
-              emissiveIntensity: 0.34,
-              roughness: 0.28,
-              metalness: 0.06,
-              clearcoat: 0.72,
-              clearcoatRoughness: 0.18,
-              sheen: 0.45,
-              sheenRoughness: 0.4,
-              sheenColor: new THREE.Color(0x99f6e4),
-              envMapIntensity: 1.1,
-              transparent: true,
-              opacity: meta.baseOpacity,
-              side: THREE.DoubleSide,
-            });
-            materialsToDispose.push(mat);
-
-            const organMesh = new THREE.Mesh(geometry, mat);
-            organMesh.position.copy(center);
-            organMesh.name = name;
-            organMesh.userData.meshName = name;
-            organMesh.userData.displayName = meta.displayName;
-            organMesh.renderOrder = 3;
-            pivot.add(organMesh);
-            organEntries.push({
-              mesh: organMesh,
-              material: mat,
-              meta,
-              anatomicalColor,
-              emissiveColor,
-            });
-          });
-
-          rawMeshes.forEach((m) => m.geometry?.dispose());
-          setModelReady(true);
+            if (!isDisposed) setWebglFailed(true);
+          }
         };
 
         const loadAnatomyAsset = (url: string, allowFallback: boolean) => {
           loader.load(
             url,
-            handleLoadedGltf,
+            (gltf) => handleLoadedGltf(gltf, url, allowFallback),
             undefined,
             () => {
               if (isDisposed) return;
@@ -713,6 +609,15 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         );
         intersectionObserver.observe(container);
 
+        const handleContextLost = (e: Event) => {
+          e.preventDefault();
+        };
+        const handleContextRestored = () => {
+          renderer.setSize(viewportW, viewportH, false);
+        };
+        canvas.addEventListener('webglcontextlost', handleContextLost, false);
+        canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
+
         const handleVisibilityChange = () => {
           isDocumentVisible = !document.hidden;
         };
@@ -741,6 +646,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
             externalCamY: extCamY,
             fullBodyView: isFullBody,
             layerMode: activeLayer,
+            prefersReducedMotion: reducedMotion,
           } = propsRef.current;
 
           // Smooth camera orbit framing full head (with Brain) + torso or full standing anatomy with clean headroom
@@ -756,7 +662,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
               : isFullBody
                 ? 3.12
                 : Math.min(2.14, Math.max(currentMarker.camera.zoom + 0.44, 2.04));
-          const idleSway = st.isDragging ? 0 : Math.sin(elapsed * 0.45) * 0.14;
+          const idleSway = st.isDragging || reducedMotion ? 0 : Math.sin(elapsed * 0.45) * 0.14;
           const targetRotY =
             (typeof extRot === 'number' ? extRot : currentMarker.camera.rotY) +
             st.userYawOffset +
@@ -772,30 +678,33 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
           camera.position.set(0, st.camY, st.zoom);
           camera.lookAt(0, st.camY - 0.02, 0);
 
-          // Rotate pedestal rings (dashboard parity)
-          pedestal.rings[0].rotation.z += dt * 0.35;
-          pedestal.rings[1].rotation.z -= dt * 0.52;
-          pedestal.rings[2].rotation.z += dt * 0.72;
+          if (!reducedMotion) {
+            // Rotate pedestal rings (dashboard parity)
+            pedestal.rings[0].rotation.z += dt * 0.35;
+            pedestal.rings[1].rotation.z -= dt * 0.52;
+            pedestal.rings[2].rotation.z += dt * 0.72;
 
-          // Gentle floating dust drift
-          if (particleField) {
-            particleField.points.rotation.y = elapsed * 0.045;
-            particleField.points.position.y = Math.sin(elapsed * 0.35) * 0.03;
-          }
+            // Gentle floating dust drift
+            if (particleField) {
+              particleField.points.rotation.y = elapsed * 0.045;
+              particleField.points.position.y = Math.sin(elapsed * 0.35) * 0.03;
+            }
 
-          // Volumetric scan sweep across torso
-          st.scanY += st.scanDir * dt * 0.28;
-          if (st.scanY < 0.14) {
-            st.scanY = 0.14;
-            st.scanDir = 1;
-          } else if (st.scanY > 0.70) {
-            st.scanY = 0.70;
-            st.scanDir = -1;
+            // Volumetric scan sweep across torso
+            st.scanY += st.scanDir * dt * 0.28;
+            if (st.scanY < 0.14) {
+              st.scanY = 0.14;
+              st.scanDir = 1;
+            } else if (st.scanY > 0.70) {
+              st.scanY = 0.70;
+              st.scanDir = -1;
+            }
           }
           bodyShellUniforms.uScanY.value = st.scanY;
-          bodyShellUniforms.uTime.value = elapsed;
+          bodyShellUniforms.uScanActive.value = reducedMotion ? 0.0 : tier === 2 ? 0.65 : 0.35;
+          bodyShellUniforms.uTime.value = reducedMotion ? 0.0 : elapsed;
           pedestal.scanPlane.position.y = st.scanY;
-          pedestal.scanPlane.visible = activeLayer !== 'vessels' && tier === 2;
+          pedestal.scanPlane.visible = !reducedMotion && activeLayer !== 'vessels' && tier === 2 && !isTouchViewport;
 
           // Layer visibility & camera-facing shell dissolve
           if (shellMesh) {
@@ -805,10 +714,10 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
           bodyShellUniforms.uDissolve.value +=
             (goalDissolve - bodyShellUniforms.uDissolve.value) * lerpAlpha;
 
-          // Physiological animations
-          const cardiacBeat = effects.computeCardiacPulse(elapsed, bpm);
-          const breath = effects.computeBreathScale(elapsed);
-          const activePulse = 0.5 + 0.5 * Math.sin(elapsed * 2.8);
+          // Physiological animations (static under Reduce Motion while keeping 3D live & interactive)
+          const cardiacBeat = reducedMotion ? 0 : effects.computeCardiacPulse(elapsed, bpm);
+          const breath = reducedMotion ? { xz: 1, y: 1 } : effects.computeBreathScale(elapsed);
+          const activePulse = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(elapsed * 2.8);
           const knowledge = getOrganKnowledgeByMarkerId(currentMarker.id);
 
           let primaryActiveMesh: import('three').Mesh | null = null;
@@ -936,13 +845,15 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
           canvas.removeEventListener('pointermove', handlePointerMove);
           canvas.removeEventListener('pointerup', handlePointerUp);
           canvas.removeEventListener('pointercancel', handlePointerUp);
+          canvas.removeEventListener('webglcontextlost', handleContextLost);
+          canvas.removeEventListener('webglcontextrestored', handleContextRestored);
           document.removeEventListener('visibilitychange', handleVisibilityChange);
           resizeObserver.disconnect();
           intersectionObserver.disconnect();
           geometriesToDispose.forEach((g) => g.dispose());
           materialsToDispose.forEach((m) => m.dispose());
           texturesToDispose.forEach((t) => t.dispose());
-          studioEnv.dispose();
+          disposeStudioEnv();
           renderer.dispose();
         };
       } catch {
@@ -956,7 +867,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
       isDisposed = true;
       cleanupHandlers?.();
     };
-  }, [shouldHydrate3D, tier, webglFailed, compact, resolvedSex]);
+  }, [shouldHydrate3D, tier, webglFailed, compact, resolvedSex, retryToken]);
 
   const knowledge = getOrganKnowledgeByMarkerId(activeMarker.id);
 
@@ -973,7 +884,7 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
           ? 'rounded-[30px] bg-gradient-to-b from-[#0C193D]/85 via-[#07112B]/90 to-[#050B1F]/95 border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_30px_80px_-24px_rgba(2,6,23,0.85),0_0_55px_-22px_rgba(56,189,248,0.3)]'
           : 'rounded-[32px] bg-gradient-to-b from-[#0E1E4A]/45 via-[#07112B]/35 to-transparent border border-white/[0.08]'
       } ${
-        compact ? 'h-[330px] sm:h-[370px]' : 'h-[370px] sm:h-[460px] lg:h-[560px]'
+        compact ? 'h-[330px] sm:h-[370px]' : 'h-[400px] sm:h-[460px] lg:h-[560px]'
       } ${className}`}
     >
       {/* Top 1px specular glass edge */}
@@ -991,28 +902,33 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         }}
       />
 
-      {/* Instant LCP poster & Tier 0 / WebGL fallback */}
+      {/* Minimal Aurora loading overlay while 3D WebGL streams (no 2D cartoon silhouette) */}
       <div
-        className={`absolute inset-0 transition-opacity duration-500 ease-out ${
+        className={`absolute inset-0 transition-opacity duration-300 ease-out ${
           modelReady && !webglFailed && tier > 0 ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       >
-        <BodyAtlasPoster
-          activeMarker={activeMarker}
-          onSelectMarker={(id) => {
-            setHasInteracted(true);
-            onSelectMarker?.(id);
-          }}
-          showHint={!compact}
-          isLoading3D={tier > 0 && !webglFailed && !modelReady}
+        <AtlasLoadingOverlay
+          accentHex={knowledge.accentHex}
+          unavailable={tier === 0 || webglFailed}
+          onRetry={
+            webglFailed
+              ? () => {
+                  setWebglFailed(false);
+                  setModelReady(false);
+                  setRetryToken((n) => n + 1);
+                }
+              : undefined
+          }
         />
       </div>
 
-      {/* Live WebGL Canvas */}
+      {/* Live WebGL Canvas — fresh keyed canvas per model/tier prevents WebKit context reuse failures */}
       {tier > 0 && !webglFailed && (
         <canvas
+          key={`atlas-canvas-${resolvedSex}-${tier}-${retryToken}`}
           ref={canvasRef}
-          className={`relative z-10 block w-full h-full touch-pan-y transition-opacity duration-500 ease-out ${
+          className={`relative z-10 block w-full h-full touch-pan-y transition-opacity duration-300 ease-out ${
             modelReady ? 'opacity-100' : 'opacity-0'
           }`}
           style={{ cursor: 'grab' }}
@@ -1087,93 +1003,95 @@ export const BodyAtlas3D: React.FC<BodyAtlas3DProps> = ({
         </div>
       )}
 
-      {/* Top-left active organ / hover status pill */}
-      <div className="pointer-events-none absolute top-4 left-4 z-30 flex items-center gap-2 rounded-full bg-[#060E26]/82 border border-white/15 px-3 py-1.5 backdrop-blur-md shadow-lg">
-        <span
-          className="h-2.5 w-2.5 rounded-full"
-          style={{
-            backgroundColor: knowledge.accentHex,
-            boxShadow: `0 0 12px ${knowledge.accentHex}`,
-          }}
-        />
-        <span className="text-xs font-semibold text-white">
-          {hoveredOrganLabel ?? activeMarker.copy.en.organTitle}
-        </span>
-      </div>
-
-      {/* Top-right interactive 3D controls (Male/Female, Layers, Full body, Reset) */}
-      {!compact && modelReady && tier > 0 && !webglFailed && (
-        <div className="absolute top-4 right-4 z-30 flex items-center gap-1.5">
-          <div
-            role="group"
-            aria-label="Choose 3D body reference model"
-            className="inline-flex items-center rounded-full bg-[#060E26]/86 border border-white/15 p-0.5 backdrop-blur-md"
-          >
-            {(['male', 'female'] as const).map((sex) => {
-              const active = resolvedSex === sex;
-              return (
-                <button
-                  key={sex}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleSelectSex(sex)}
-                  className={`px-2 py-1 rounded-full text-[11px] font-semibold capitalize transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
-                    active
-                      ? 'bg-gradient-to-r from-teal-400 to-sky-400 text-[#050B1F]'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {sex === 'male' ? 'Male' : 'Female'}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={cycleLayer}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#060E26]/82 hover:bg-[#10204C] border border-white/15 px-2.5 py-1.5 text-[11px] font-medium text-sky-100 backdrop-blur-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
-            aria-label={`Switch anatomy layer (current: ${layerMode})`}
-          >
-            <Layers className="w-3.5 h-3.5 text-sky-300" />
-            <span className="capitalize">{layerMode}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setHasInteracted(true);
-              setFullBodyView((prev) => !prev);
+      {/* Top bar: active organ pill + interactive 3D controls (responsive non-overlapping flex layout for 390px iPhone+) */}
+      <div className="pointer-events-none absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 z-30 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-w-[46%] sm:max-w-none rounded-full bg-[#060E26]/82 border border-white/15 px-2.5 sm:px-3 py-1 sm:py-1.5 backdrop-blur-md shadow-lg">
+          <span
+            className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0"
+            style={{
+              backgroundColor: knowledge.accentHex,
+              boxShadow: `0 0 12px ${knowledge.accentHex}`,
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#060E26]/82 hover:bg-[#10204C] border border-white/15 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 backdrop-blur-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
-            aria-label={fullBodyView ? 'Focus on selected organ' : 'Show full body'}
-          >
-            {fullBodyView ? (
-              <Minimize2 className="w-3.5 h-3.5 text-teal-300" />
-            ) : (
-              <Maximize2 className="w-3.5 h-3.5 text-teal-300" />
-            )}
-            <span className="hidden sm:inline">{fullBodyView ? 'Focus organ' : 'Full body'}</span>
-          </button>
+          />
+          <span className="text-[11px] sm:text-xs font-semibold text-white truncate">
+            {hoveredOrganLabel ?? activeMarker.copy.en.organTitle}
+          </span>
+        </div>
 
-          {hasInteracted && (
+        {/* Interactive 3D controls (Male/Female, Layers, Full body, Reset) */}
+        {!compact && modelReady && tier > 0 && !webglFailed && (
+          <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <div
+              role="group"
+              aria-label="Choose 3D body reference model"
+              className="inline-flex items-center rounded-full bg-[#060E26]/86 border border-white/15 p-0.5 backdrop-blur-md"
+            >
+              {(['male', 'female'] as const).map((sex) => {
+                const active = resolvedSex === sex;
+                return (
+                  <button
+                    key={sex}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleSelectSex(sex)}
+                    className={`px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold capitalize transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
+                      active
+                        ? 'bg-gradient-to-r from-teal-400 to-sky-400 text-[#050B1F]'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {sex === 'male' ? 'Male' : 'Female'}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={cycleLayer}
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#060E26]/82 hover:bg-[#10204C] border border-white/15 px-2 sm:px-2.5 py-1.5 text-[10px] sm:text-[11px] font-medium text-sky-100 backdrop-blur-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+              aria-label={`Switch anatomy layer (current: ${layerMode})`}
+            >
+              <Layers className="w-3.5 h-3.5 text-sky-300" />
+              <span className="hidden sm:inline capitalize">{layerMode}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
-                cameraStateRef.current.userYawOffset = 0;
-                cameraStateRef.current.rotX = 0.04;
-                setFullBodyView(false);
-                setLayerMode('all');
+                setHasInteracted(true);
+                setFullBodyView((prev) => !prev);
               }}
-              className="inline-flex items-center justify-center rounded-full bg-[#060E26]/82 hover:bg-[#10204C] border border-white/15 p-1.5 text-slate-200 hover:text-white backdrop-blur-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
-              aria-label="Reset 3D angle"
-              title="Reset 3D angle"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#060E26]/82 hover:bg-[#10204C] border border-white/15 px-2 sm:px-2.5 py-1.5 text-[10px] sm:text-[11px] font-medium text-slate-100 backdrop-blur-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+              aria-label={fullBodyView ? 'Focus on selected organ' : 'Show full body'}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              {fullBodyView ? (
+                <Minimize2 className="w-3.5 h-3.5 text-teal-300" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5 text-teal-300" />
+              )}
+              <span className="hidden sm:inline">{fullBodyView ? 'Focus organ' : 'Full body'}</span>
             </button>
-          )}
-        </div>
-      )}
+
+            {hasInteracted && (
+              <button
+                type="button"
+                onClick={() => {
+                  cameraStateRef.current.userYawOffset = 0;
+                  cameraStateRef.current.rotX = 0.04;
+                  setFullBodyView(false);
+                  setLayerMode('all');
+                }}
+                className="inline-flex items-center justify-center rounded-full bg-[#060E26]/82 hover:bg-[#10204C] border border-white/15 p-1.5 text-slate-200 hover:text-white backdrop-blur-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+                aria-label="Reset 3D angle"
+                title="Reset 3D angle"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Bottom interaction cue */}
       {!compact && modelReady && tier > 0 && !webglFailed && (

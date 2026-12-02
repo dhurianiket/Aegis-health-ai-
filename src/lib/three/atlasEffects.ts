@@ -96,7 +96,15 @@ export async function attachMeshoptDecoder(loader: {
     const mod = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
     if (mod.MeshoptDecoder) {
       if (mod.MeshoptDecoder.ready) {
-        await mod.MeshoptDecoder.ready;
+        let timerId: ReturnType<typeof setTimeout> | undefined;
+        const readyOk = await Promise.race<boolean>([
+          mod.MeshoptDecoder.ready.then(() => true).catch(() => false),
+          new Promise<boolean>((resolve) => {
+            timerId = setTimeout(() => resolve(false), 2500);
+          }),
+        ]);
+        if (timerId !== undefined) clearTimeout(timerId);
+        if (!readyOk) return false;
       }
       if (mod.MeshoptDecoder.supported === false) {
         return false;
@@ -106,7 +114,7 @@ export async function attachMeshoptDecoder(loader: {
     }
     return false;
   } catch {
-    // WASM blocked (e.g. strict CSP or legacy browser) — caller should load uncompressed fallback GLB
+    // WASM blocked (e.g. strict CSP, iOS Safari Lockdown Mode, or legacy browser) — caller loads uncompressed fallback GLB
     return false;
   }
 }

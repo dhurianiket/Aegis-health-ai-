@@ -149,11 +149,17 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
 
     const hasWebGL = (() => {
       try {
+        if (typeof window.WebGLRenderingContext === 'undefined') return false;
         const testCanvas = document.createElement('canvas');
-        return Boolean(
-          window.WebGLRenderingContext &&
-            (testCanvas.getContext('webgl') || testCanvas.getContext('experimental-webgl'))
-        );
+        const gl =
+          testCanvas.getContext('webgl2') ||
+          testCanvas.getContext('webgl') ||
+          testCanvas.getContext('experimental-webgl');
+        const ok = Boolean(gl);
+        if (gl) {
+          (gl as WebGLRenderingContext).getExtension?.('WEBGL_lose_context')?.loseContext();
+        }
+        return ok;
       } catch {
         return false;
       }
@@ -164,26 +170,44 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       return;
     }
 
+    const isTouchViewport =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768);
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
         antialias: true,
         alpha: true,
-        powerPreference: 'high-performance',
+        powerPreference: isTouchViewport ? 'default' : 'high-performance',
       });
     } catch {
-      setWebGLSupported(false);
-      return;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: false,
+          alpha: true,
+          powerPreference: 'default',
+        });
+      } catch {
+        setWebGLSupported(false);
+        return;
+      }
     }
 
     const width = container.clientWidth || 460;
     const height = container.clientHeight || 540;
 
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchViewport ? 1.5 : 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
+
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
 
     const scene = new THREE.Scene();
 
@@ -224,14 +248,16 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
     // Twin Pro studio environment, organ halo sprite, and aurora particles (enabled on demand via Twin Pro toggle)
     let studioEnvTexture: THREE.Texture | null = null;
     let disposeStudioEnv: (() => void) | null = null;
-    void createStudioEnvironment(THREE, renderer).then((env) => {
-      if (isDisposed) {
-        env.dispose();
-        return;
-      }
-      studioEnvTexture = env.envTexture;
-      disposeStudioEnv = env.dispose;
-    });
+    if (!isTouchViewport) {
+      void createStudioEnvironment(THREE, renderer).then((env) => {
+        if (isDisposed) {
+          env.dispose();
+          return;
+        }
+        studioEnvTexture = env.envTexture;
+        disposeStudioEnv = env.dispose;
+      });
+    }
 
     const proHalo = createOrganHaloSprite(THREE, 0x22d3ee);
     proHalo.sprite.visible = false;
@@ -254,73 +280,89 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
     const { compressed: glbCompressedPath, fallback: glbFallbackPath } =
       getAnatomyGlbPaths(anatomySex);
     const loader = new GLTFLoader();
-    const handleLoadedGltf = (gltf: { scene: THREE.Group }) => {
+    const handleLoadedGltf = (
+      gltf: { scene: THREE.Group },
+      sourceUrl: string,
+      allowFallback: boolean,
+    ) => {
       if (isDisposed) return;
 
-      gltf.scene.updateMatrixWorld(true);
-      const meshesToProcess: THREE.Mesh[] = [];
-      gltf.scene.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) {
-          meshesToProcess.push(child as THREE.Mesh);
-        }
-      });
-
-      meshesToProcess.forEach((rawMesh) => {
-        const name = rawMesh.name;
-        // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
-        const geometry = extractNormalizedGeometry(THREE, rawMesh);
-
-        if (name === 'body_shell') {
-          const shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
-          shellMesh.renderOrder = 2;
-          holoPivot.add(shellMesh);
-          return;
-        }
-
-        const meta = ANATOMICAL_ORGAN_MAP[name];
-        if (!meta) return;
-
-        // Center geometry at its own 3D anatomical centroid so cardiac/respiratory scaling
-        // expands from the organ's own center while keeping exact NIH world placement
-        geometry.computeBoundingBox();
-        const center = new THREE.Vector3();
-        geometry.boundingBox?.getCenter(center);
-        geometry.translate(-center.x, -center.y, -center.z);
-
-        const mat = new THREE.MeshPhysicalMaterial({
-          color: meta.anatomicalColor,
-          emissive: meta.emissiveColor,
-          emissiveIntensity: 0.28,
-          roughness: 0.3,
-          metalness: 0.08,
-          clearcoat: 0.68,
-          clearcoatRoughness: 0.2,
-          sheen: 0.35,
-          sheenColor: new THREE.Color(0x99f6e4),
-          transparent: true,
-          opacity: meta.baseOpacity,
+      try {
+        gltf.scene.updateMatrixWorld(true);
+        const meshesToProcess: THREE.Mesh[] = [];
+        gltf.scene.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            meshesToProcess.push(child as THREE.Mesh);
+          }
         });
 
-        const organMesh = new THREE.Mesh(geometry, mat);
-        organMesh.position.copy(center);
-        organMesh.renderOrder = 1;
-        organMesh.userData = {
-          organKey: meta.organKey,
-          name: meta.displayName,
-          meshName: name,
-        };
+        if (meshesToProcess.length === 0) {
+          throw new Error('GLB contained zero meshes');
+        }
 
-        holoPivot.add(organMesh);
-        organEntries.push({ mesh: organMesh, material: mat, meta });
-      });
+        meshesToProcess.forEach((rawMesh) => {
+          const name = rawMesh.name;
+          // De-quantize KHR_mesh_quantization positions & compute clean Float32 smooth normals
+          const geometry = extractNormalizedGeometry(THREE, rawMesh);
 
-      setModelLoaded(true);
+          if (name === 'body_shell') {
+            const shellMesh = new THREE.Mesh(geometry, bodyShellMaterial);
+            shellMesh.renderOrder = 2;
+            holoPivot.add(shellMesh);
+            return;
+          }
+
+          const meta = ANATOMICAL_ORGAN_MAP[name];
+          if (!meta) return;
+
+          // Center geometry at its own 3D anatomical centroid so cardiac/respiratory scaling
+          // expands from the organ's own center while keeping exact NIH world placement
+          geometry.computeBoundingBox();
+          const center = new THREE.Vector3();
+          geometry.boundingBox?.getCenter(center);
+          geometry.translate(-center.x, -center.y, -center.z);
+
+          const mat = new THREE.MeshPhysicalMaterial({
+            color: meta.anatomicalColor,
+            emissive: meta.emissiveColor,
+            emissiveIntensity: 0.28,
+            roughness: 0.3,
+            metalness: 0.08,
+            clearcoat: 0.68,
+            clearcoatRoughness: 0.2,
+            sheen: 0.35,
+            sheenColor: new THREE.Color(0x99f6e4),
+            transparent: true,
+            opacity: meta.baseOpacity,
+          });
+
+          const organMesh = new THREE.Mesh(geometry, mat);
+          organMesh.position.copy(center);
+          organMesh.renderOrder = 1;
+          organMesh.userData = {
+            organKey: meta.organKey,
+            name: meta.displayName,
+            meshName: name,
+          };
+
+          holoPivot.add(organMesh);
+          organEntries.push({ mesh: organMesh, material: mat, meta });
+        });
+
+        setModelLoaded(true);
+      } catch {
+        if (allowFallback && sourceUrl !== glbFallbackPath) {
+          loadAnatomyAsset(glbFallbackPath, false);
+          return;
+        }
+        setModelLoaded(true);
+      }
     };
 
     const loadAnatomyAsset = (url: string, allowFallback: boolean) => {
       loader.load(
         url,
-        handleLoadedGltf,
+        (gltf) => handleLoadedGltf(gltf, url, allowFallback),
         undefined,
         () => {
           if (isDisposed) return;
@@ -712,6 +754,7 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
       canvas.removeEventListener('touchstart', handleTouchStart);
       canvas.removeEventListener('touchmove', handleTouchMove);
       canvas.removeEventListener('touchend', handleTouchEnd);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
       proHalo.material.dispose();
       proHalo.texture?.dispose();
       proParticles.geometry.dispose();
@@ -890,11 +933,12 @@ export const ThreeBodyScanner3D: React.FC<ThreeBodyScanner3DProps> = ({
         })}
       </div>
 
-      {/* Three.js Canvas Element */}
+      {/* Three.js Canvas Element — keyed per anatomySex to avoid WebKit context reuse failures */}
       {webGLSupported ? (
         <canvas
+          key={`scanner-canvas-${anatomySex}`}
           ref={canvasRef}
-          className="w-full h-full cursor-grab active:cursor-grabbing block"
+          className="w-full h-full cursor-grab active:cursor-grabbing block touch-pan-y"
           aria-label="3D Holographic Patient Anatomical Model"
         />
       ) : (

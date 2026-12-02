@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { detectGraphicsTier } from '../useGraphicsTier';
 
 describe('detectGraphicsTier', () => {
-  it('returns 0 when prefers-reduced-motion is enabled', () => {
+  it('returns 1 (lightweight 3D, never 2D) when prefers-reduced-motion is enabled on WebGL devices', () => {
     expect(
       detectGraphicsTier({
         prefersReducedMotion: true,
@@ -10,16 +10,16 @@ describe('detectGraphicsTier', () => {
         deviceMemory: 16,
         webglSupported: true,
       }),
-    ).toBe(0);
+    ).toBe(1);
   });
 
-  it('returns 0 when Save-Data or slow 2G connection is active', () => {
-    expect(detectGraphicsTier({ saveData: true, webglSupported: true })).toBe(0);
-    expect(detectGraphicsTier({ effectiveType: '2g', webglSupported: true })).toBe(0);
-    expect(detectGraphicsTier({ effectiveType: 'slow-2g', webglSupported: true })).toBe(0);
+  it('returns 1 (lightweight 3D) when Save-Data or slow 2G connection is active on WebGL devices', () => {
+    expect(detectGraphicsTier({ saveData: true, webglSupported: true })).toBe(1);
+    expect(detectGraphicsTier({ effectiveType: '2g', webglSupported: true })).toBe(1);
+    expect(detectGraphicsTier({ effectiveType: 'slow-2g', webglSupported: true })).toBe(1);
   });
 
-  it('returns 0 when WebGL is unavailable', () => {
+  it('returns 0 only when WebGL is unavailable', () => {
     expect(
       detectGraphicsTier({
         prefersReducedMotion: false,
