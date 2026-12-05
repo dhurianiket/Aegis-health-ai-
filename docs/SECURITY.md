@@ -10,7 +10,7 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`SECURITY.md`
 flowchart TB
     subgraph L1["Layer 1: Identity, Perimeter & Bot Defense"]
         Auth["Firebase Auth (Google OAuth + Phone OTP + Email/Password)"]
-        AuthBlock["Gen2 beforeUserCreated (OWASP A07: blocks reserved TLDs & 16 disposable domains)"]
+        AuthBlock["Gen2 beforeUserCreated (OWASP A07: blocks reserved TLDs, example.com/org/net & 16 disposable domains)"]
         TokenIso["authTokenProvider.ts (no window.auth exposure) + RS256 Edge JWT Verify (Google JWKS 6h)"]
         BotDef["Cloudflare Turnstile (interaction-only) + Firebase App Check (reCAPTCHA v3 on FB SDK)"]
         CSP["Firebase Hosting CSP + HSTS Preload + Permissions-Policy + COOP + X-Frame-Options"]
@@ -25,7 +25,7 @@ flowchart TB
     end
 
     subgraph L3["Layer 3: Data Access, Consent & Multi-Profile Isolation"]
-        Rules["firestore.rules (isOwner / token.admin == true + Strict Lounge Messages/Consent Rules)"]
+        Rules["firestore.rules (isOwner / token.admin == true + Strict Lounge, Immutable auditLogs & DPDP erasureRequests)"]
         Storage["storage.rules (Owner-only write, <25MiB, SVG blocked)"]
         Scope["clinicalContextScope.ts (Fail-Closed Multi-Profile Family Isolation)"]
         Consent["Lounge Fail-Closed Consent (version 2026-09-27.v1 + Minor Guardian Check) + DPDP Sec 9 Metadata"]
@@ -61,9 +61,9 @@ flowchart TB
   - Email/Password (min 8 chars + automatic `sendEmailVerification`).
   - Multi-provider account linking (`linkWithPopup`, `linkWithCredential`, safe `unlink` blocked at `<= 1` provider) + founder-only `linkFounderPhoneNumber` callable.
   - Session-guarded `notifyLogin` callable dispatches Resend security emails strictly to `request.auth.token.email`.
-- **OWASP A07 Auth Blocking (`functions/src/index.ts:162-226`):** `beforeUserCreated` intercepts email/password signups, NFKC-normalizes email, and rejects malformed addresses, reserved TLDs (`.invalid`, `.test`, `.example`, `.localhost`), and 16 disposable email domains.
+- **OWASP A07 Auth Blocking (`functions/src/index.ts:165-233`):** `beforeUserCreated` intercepts email/password signups, NFKC-normalizes email, and rejects malformed addresses, RFC 2606 reserved domains (`example.com`, `example.org`, `example.net`), reserved TLDs (`.invalid`, `.test`, `.example`, `.localhost`), and 16 disposable email domains.
 - **Zero-Window-Exposure Token Architecture (`src/lib/authTokenProvider.ts`, `src/lib/firebase/config.ts:71-78`):** `auth` is never attached to `window`; `geminiClient.ts` retrieves fresh Firebase ID tokens via registered callback and attaches `Authorization: Bearer <token>`. Edge Worker verifies RS256 signatures with WebCrypto against Google's JWK set (`securetoken@system.gserviceaccount.com`, 6h cache), enforcing `alg`, `kid`, `iss`, `aud`, `sub`, `exp`, `iat`, and `auth_time`.
-- **Admin Privilege Enforcement:** `firestore.rules:5-7`, `storage.rules:8`, and `functions/src/index.ts:242` strictly check Firebase Auth custom claim `request.auth.token.admin === true`. Non-admins are explicitly prevented from setting/mutating `users/{uid}.role` (`firestore.rules:46-47`).
+- **Admin Privilege Enforcement:** `firestore.rules:47-49`, `storage.rules:8`, and `functions/src/index.ts:249` strictly check Firebase Auth custom claim `request.auth.token.admin === true`. Non-admins are explicitly prevented from setting/mutating `users/{uid}.role` (`firestore.rules:116-117`).
 - **Bot Protection:**
   - **Cloudflare Turnstile (`useTurnstile.ts`, `turnstileTokenProvider.ts`, Worker `index.ts:249-307`):** Explicit `interaction-only` widget; Edge Worker verifies against `siteverify` and `ALLOWED_TURNSTILE_HOSTNAMES`. Rejects invalid tokens when `TURNSTILE_SECRET` is configured; requires presence when `TURNSTILE_ENFORCE === "true"`.
   - **Firebase App Check (`src/lib/firebase/config.ts:44-64`):** Configured with `ReCaptchaV3Provider(RECAPTCHA_SITE_KEY)` for Firebase SDK services (note: not sent to or verified by the Cloudflare Edge Worker).
@@ -73,14 +73,14 @@ flowchart TB
 ## 3. Privacy, Consent, Pseudonymisation & Cryptography
 
 ### 3.1 Specialist Lounge Privacy & Consent (`src/services/lounge/`)
-- **Per-Profile, Per-Purpose Consent (`loungeConsent.ts`, `firestore.rules:31-41, 60-63`):** Stored at `users/{uid}/profiles/{pid}/consents/specialist_lounge_ai` (version `"2026-09-27.v1"`). Fail-closed gate blocks Lounge access until accepted (including explicit minor guardian confirmation verified both in UI and in `firestore.rules:39`).
+- **Per-Profile, Per-Purpose Consent (`loungeConsent.ts`, `firestore.rules:75-85, 130-133`):** Stored at `users/{uid}/profiles/{pid}/consents/specialist_lounge_ai` (version `"2026-09-27.v1"`). Fail-closed gate blocks Lounge access until accepted (including explicit minor guardian confirmation verified both in UI and in `firestore.rules:83`).
 - **Best-Effort PHI Pseudonymisation (`pseudonymise.ts`, `loungePrompt.ts:93-115`):** Withholds profile name (`includeName: false`), normalizes Unicode NFC in 50 KB chunks, replaces full name with first name / `"the user"` and non-stopword surnames with `[surname removed]`, and regex-redacts ABHA addresses/numbers, Aadhaar numbers, emails, Indian mobile/landline numbers, and labelled UHID/MRN headers. Strips injected `<patient_data>` / `</patient_data>` tags before wrapping untrusted records in user-role `<patient_data>`.
-- **180-Day TTL & Hard Delete Cascade (`loungeStorage.ts:216-249`):** Every immutable message sets `expireAt = createdAt + 180d` (capped at `<= 400d` by `firestore.rules:24`). `deleteLoungeData()` sweeps all 10 known specialist chat subcollections, `activeReferrals`, and profile-scoped `SpecialistSummary_*` `cachedReports` in 400-doc batches while preserving the consent audit record.
+- **180-Day TTL & Hard Delete Cascade (`loungeStorage.ts:216-249`):** Every immutable message sets `expireAt = createdAt + 180d` (capped at `<= 400d` by `firestore.rules:69`). `deleteLoungeData()` sweeps all 10 known specialist chat subcollections, `activeReferrals`, and profile-scoped `SpecialistSummary_*` `cachedReports` in 400-doc batches while preserving the consent audit record.
 
 ### 3.2 DPDP Act 2023 Paediatric Protections (`src/services/privacy/dpdpPaediatricService.ts`)
 - Timezone-safe `calculateAge(dob)` detects minors (`< 18`) and attaches `paediatricConsent` (`strictNoAiTraining: true`, `noBehavioralTracking: true`, `dataRetentionPolicy: '72h_erasure_on_demand'`) inside `users/{uid}/profiles/{profileId}` during onboarding and profile management.
-- Enforced server-side on Specialist Lounge consent writes (`firestore.rules:39`: `!d.isMinorProfile || d.guardianConfirmed == true`).
-- **Verified Limitation:** `request72HourErasure()` currently records a `PENDING_SCHEDULED_PURGE` receipt in `localStorage` only (no backend scheduled deletion Cloud Function exists yet), and `guardianConsentId` uses a non-cryptographic 32-bit JS hash.
+- Enforced server-side on Specialist Lounge consent writes (`firestore.rules:83`: `!d.isMinorProfile || d.guardianConfirmed == true`).
+- **Server-Side Erasure Flow (`request72HourErasure()` -> `requestDpdpErasure`):** Invokes authenticated Gen 2 callable `requestDpdpErasure` (`functions/src/index.ts:333-428`), persisting tamper-proof receipts under `users/{uid}/erasureRequests/{receiptId}` (validated by `firestore.rules:146-150`, with direct Firestore write fallback + `localStorage` audit mirror) and executing immediate cascading Firestore + Storage deletion when `options?.immediate === true`. *(Remaining limitations: `guardianConsentId` uses a 32-bit JS hash, and a periodic Cloud Scheduler sweeper for queued `PENDING_SCHEDULED_PURGE` docs is tracked in §7.)*
 
 ### 3.3 Zero-Knowledge WebCrypto Scope (`src/services/privacy/zeroKnowledgeCryptoService.ts`)
 - Implements browser-native WebCrypto **`AES-256-GCM`** (12-byte IV, 128-bit auth tag) with **`PBKDF2-SHA256`** (`100,000` iterations, 16-byte random salt, `extractable: false`).
@@ -88,8 +88,8 @@ flowchart TB
 
 ### 3.4 Audit Logging Architecture
 Three logging layers exist with clear boundaries:
-1. **`src/lib/auditLogger.ts`:** Writes `{ action, resourceId, timestamp: serverTimestamp(), actor }` to `users/{uid}/auditLogs/{autoId}` on consent, medication edits, PDF/FHIR exports, emergency mode, and profile deletion. *(Gap: falls under owner wildcard rule `firestore.rules:68-71`, so it is not append-only/immutable.)*
-2. **`src/services/privacy/auditLogService.ts`:** Stores up to 100 SHA-256 checksummed records in `localStorage["aegis_security_audit_logs"]` for `SecurityAuditViewer.tsx`. *(Gap: not hash-chained, hardcodes `127.0.0.1`, clearable via `clearAuditLogs()`, seeds 2 synthetic sample logs when empty.)*
+1. **`src/lib/auditLogger.ts`:** Writes `{ action, resourceId, timestamp: serverTimestamp(), actor }` to `users/{uid}/auditLogs/{autoId}` on consent, medication edits, PDF/FHIR exports, emergency mode, and profile deletion. Strictly enforced as **append-only and immutable** by `firestore.rules:137-141` (`isValidAuditLog` `L87-98`, `allow update, delete: if false;`, excluded from wildcard via `isStrictlyValidatedPath`).
+2. **`src/services/privacy/auditLogService.ts`:** Computes WebCrypto **SHA-256 hash-chained** records via `previousHash` (rooted at `GENESIS_HASH = '0'.repeat(64)`), exposes `verifyAuditChain()`, stamps `ipAddressHash: "client-session (WebCrypto Hash-Chained)"`, stores up to 100 entries in `localStorage["aegis_security_audit_logs"]` for `SecurityAuditViewer.tsx`, and mirrors every authenticated event into immutable Firestore `users/{uid}/auditLogs`. *(Client cache caveat: `clearAuditLogs()` clears only the localStorage cache, not the immutable Firestore mirror; `getAuditLogs()` returns 2 sample entries when localStorage is empty.)*
 3. **`src/services/uploadPipeline.ts:26-31`:** Local `DEV`-only `console.log` stub.
 
 ---
@@ -102,7 +102,7 @@ Three logging layers exist with clear boundaries:
 | **2. Edge Prompt Firewall** | `workers/aegishealthai-edge/src/modelArmor.ts` | Google Cloud Model Armor (`asia-south1`, `aegis-clinical-guard`, 3.5s fail-open) blocks `pi_and_jailbreak` and `malicious_uris` (`400 MODEL_ARMOR_BLOCKED`). |
 | **3. Trust-Boundary Prompting** | `safetyCore.ts`, `loungePrompt.ts`, `promptFramework.ts` | 10-rule `SAFETY_CORE` prepended verbatim to all 10 guides; untrusted OCR/records isolated in user-role `<patient_data>` / `<user_content>` blocks. |
 | **4. Edge Dosing Output Guard** | `workers/aegishealthai-edge/src/dosingGuard.ts` | On `aegisFeature === "specialist"`, caps `maxOutputTokens <= 4096` and replaces entire reply with bilingual `SAFE_DOSING_REPLY` on per-kg dosing, therapy-change + dose, or unrecorded administer + dose (ignores lab concentrations like `mg/dL`, `IU/L`). |
-| **5. Post-LLM Client Guardrail** | `src/services/ai/safetyGuardrail.ts`, `useCoach.ts` | Scrubs 6 forbidden diagnostic/discontinuation phrases and enforces mandatory disclaimer (fails closed on error). |
+| **5. Post-LLM Client Guardrail** | `src/services/ai/safetyGuardrail.ts`, `useCoach.ts` | Scrubs 6 forbidden diagnostic/discontinuation phrases, checks/appends India `112`/`108` emergency fallback disclaimers, and appends DPDP Sec 9 paediatric notices when `useCoach.ts:90-91` passes `{ isMinor: true }` (fails closed on error). |
 | **6. Curated Clinical Grounding** | `sourceGroundedService.ts`, `CitationBadge.tsx` | 24 vetted Indian + International guidelines (ICMR/RSSDI/CSI/ISG/IADVL/IOA/NCG/Tele-MANAS + ACC/AHA/ESC/ADA/GOLD/KDIGO/NCCN); URLs resolved solely from static map + `sanitizeHref()`. |
 | **7. Deterministic Clinical Rules & Quorum** | `drugLabEngine.ts`, `drugInteractionService.ts`, `consensusExtractionService.ts` | 6 drug-lab contraindication rules, RxNav/OpenFDA checks, wearable RHR/SpO2 triage, and 2-of-3 multi-model OCR quorum (1% tolerance) for decimal-shift detection. |
 | **8. "No AI Doctor" Invariants & HITL Referrals** | `noAiDoctorWording.test.ts`, `personaSafety.test.ts`, `referrals.ts` | Automated tests ban doctor impersonation/dosing wording; `[REFERRAL: ...]` tags are stripped and require explicit user click to save. |
@@ -154,7 +154,7 @@ Three logging layers exist with clear boundaries:
 ## 6. Secret Scanning & Supply-Chain Security
 
 - **Vite Build Strip (`vite.config.ts:18-23`):** Deletes ambient `VITE_.*(SECRET|TOKEN|BEARER|PRIVATE|PASSWORD)` env vars before build.
-- **Client Bundle Guard (`scripts/check-client-env.mjs`):** Runs automatically on `prebuild` and `postbuild --dist` (`npm run check:secrets`), scanning `src/`, `app/`, `.env*`, referenced `process.env`, and `dist/` text files for 9 secret formats (`PRIVATE_KEY_BLOCK`, GitHub PATs, `whsec_`, Stripe/Razorpay live keys, Slack tokens, `AKIA*`, `GOCSPX-*`). Never prints secret values.
+- **Client Bundle Guard (`scripts/check-client-env.mjs`):** Runs automatically on `prebuild` and `postbuild --dist` (`npm run check:secrets`), scanning `src/`, `.env*`, referenced `process.env`, and `dist/` text files for 9 secret formats (`PRIVATE_KEY_BLOCK`, GitHub PATs, `whsec_`, Stripe/Razorpay live keys, Slack tokens, `AKIA*`, `GOCSPX-*`). Never prints secret values.
 - **GitGuardian `ggshield` `v1.55.0`:** Configured in `.git/hooks/pre-commit`, `.git/hooks/pre-push`, `.pre-commit-config.yaml`, `.gitguardian.yaml` (narrow ignores only), and `.github/workflows/ggshield.yml`.
 - **Vulnerability Disclosure:** Served at `/.well-known/security.txt` (both Hosting and Edge Worker apex route; expires `2027-12-31`).
 

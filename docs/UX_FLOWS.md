@@ -14,8 +14,8 @@ flowchart TD
     Transition["PostLoginTransition + ConsentScreen Gate (non-exempt users)"]
     Workspace["/dashboard — 13-Tab Clinical Workspace"]
 
-    Landing -- "Explore Live Demo / Try Sandbox" --> Demo
-    Landing -- "Get Started / Sign In" --> Auth
+    Landing -- "Upload your report — free / /demo" --> Demo
+    Landing -- "Sign in" --> Auth
     Demo -- "Sign In to Save Records" --> Auth
     Auth -- "Auth Settled (getRedirectResult + onAuthStateChanged)" --> Transition
     Transition -- "Consent Granted (or Admin/Reviewer Exempt)" --> Workspace
@@ -39,35 +39,35 @@ flowchart TD
 ### Flow 1 — First-Time Landing & Guest Demonstration Mode
 1. Unauthenticated visitor loads `/` (`PublicLandingPageRoute`).
 2. `LandingPage` renders the dark-canvas Aurora landing showcase with immediate `requestAnimationFrame` hydration of the 3D NIH HRA `BodyAtlas3D` (6 interactive biomarker pins + 18 EN/HI/MR audio explanations).
-3. Visitor clicks **Try Live Demo** (navigates to `/demo` or `/dashboard`) or any workspace hash (e.g., `/#specialist` redirects to `/dashboard#specialist`).
+3. Visitor clicks **Upload your report — free** (navigates to `/dashboard`), visits `/demo`, or uses one of the 10 `WORKSPACE_HASHES` (`#home`, `#upload`, `#reports`, `#trends`, `#sbar`, `#specialist`, `#medications`, `#settings`, `#profile`, `#admin` — `src/App.tsx:21-32`, redirecting `/#<tab>` to `/dashboard#<tab>`).
 4. `MainApp` detects `!user` and boots **Guest Demonstration Mode** with synthetic profiles: `DEMO_PROFILE` (Aarav Sharma, 38M) and `DEMO_PAEDIATRIC_PROFILE` (Vihaan Sharma, 10M), plus synthetic `DEMO_SBAR`, biomarkers, and medications.
 - **Loading State:** Dark `#040B16` full-screen `Loader2` spinner during initial `authLoading` settlement.
 - **Error State:** If WebGL fails to initialize on `BodyAtlas3D`, displays `AtlasLoadingOverlay` with manual retry button.
 - **Success State:** Interactive exploration of all workspace tabs without creating an account; destructive writes prompt sign-in.
 
 ### Flow 2 — Authentication, Redirect Settling & Consent Gate
-1. User clicks **Get Started / Sign In** → opens `AuthLoginModal` (Google OAuth, Phone OTP, or Email/Password).
-2. On desktop, Google OAuth attempts popup and falls back to `signInWithRedirect` if popup-blocked; on mobile WebViews, uses redirect directly and returns early without calling `navigate('/dashboard')`.
+1. User clicks **Sign in** → opens `AuthLoginModal` (Google OAuth, Phone OTP, or Email/Password).
+2. Google OAuth uses `signInWithRedirect` directly when embedded in an iframe (`window !== window.parent`); in standard desktop and mobile browsers, it attempts `signInWithPopup` (45s timeout) and falls back to `signInWithRedirect` on `popup-blocked` / `unsupported-browser` / `internal-error` / timeout, returning early without calling `navigate('/dashboard')`.
 3. `AuthContext.initializeAuth()` evaluates `getRedirectResult(auth)` (with 20s safety timeout + 6s bot-safety timer) before setting `authLoading = false`.
 4. Upon authentication:
    - Exempt admin/reviewer accounts (`dhurianiket@gmail.com`, `reviewer@aegishealthai.co.in`) bypass `ConsentScreen` and auto-hydrate clinical telemetry.
    - Standard users with `isConsentGranted === false || null` see `<ConsentScreen>` (never a blank/black viewport).
 5. Once consent is accepted, `PostLoginTransition` plays and `/dashboard` mounts deterministically.
-- **Failure State:** Disposable email domains blocked by Gen 2 `beforeUserCreated` return an inline Auth error message; network timeout surfaces retry CTA.
+- **Failure State:** Disposable email domains and RFC 2606 reserved domains (`example.com`/`org`/`net`, `.invalid`, `.test`, `.example`, `.localhost`) blocked by Gen 2 `beforeCreate` (`beforeUserCreated`, `functions/src/index.ts:165-233`) return an inline Auth error message; network timeout surfaces retry CTA.
 
 ### Flow 3 — Medical Report Upload & Multimodal OCR Extraction (`#upload`)
-1. User opens `#upload` (`UploadCenter.tsx`), selects or drags a PDF/PNG/JPEG (`<= 25 MiB`) or captures a photo via device camera.
-2. Client validates MIME type/size (SVG blocked) and compresses camera images `> 4 MB` via HTML5 Canvas.
-3. Client obtains Firebase ID token + Cloudflare Turnstile token and invokes `extractMedicalReports()` via `geminiClient.ts` → `POST /api/ai/generate` (Vertex AI `gemini-4-hydrogen`, escalating to `gemini-4-argon` or optional 2-of-3 quorum via NIM + Bedrock).
+1. User opens `#upload` (`UploadCenter.tsx`), selects or drags a PDF, JPEG, PNG, WebP, HEIC, or HEIF file (`<= 4 MB` post-compression client cap; `< 25 MiB` in `storage.rules`) or captures a photo via device camera.
+2. Client validates MIME type/size (SVG, HTML, XML, JS blocked) and auto-compresses images `> 4 MB` via HTML5 Canvas (`maxDim = 2048px`, JPEG `0.85`).
+3. Client acquires reCAPTCHA/Turnstile tokens, uploads the binary to Firebase Storage (`users/{uid}/documents/{stableId}_{sanitizedFileName}`, `UploadCenter.tsx:862`), and invokes `extractMedicalReports()` via `geminiClient.ts` → `POST /api/ai/generate` (Vertex AI `gemini-4-hydrogen`, escalating to `gemini-4-argon` + optional 2-of-3 quorum via NIM + Bedrock).
 4. Extracted payload is validated against Zod `UnifiedExtractionResultSchema` (biomarkers, reference ranges, medications, summary).
-5. User reviews extracted values and confirms save → file uploads to Firebase Storage (`users/{uid}/uploads/{file}`) and structured record saves to Firestore (`users/{uid}/documents`, tagged with active `profileId`).
+5. Structured `MedicalDocument`, `labResults`, `medications`, and `usage/stats` records persist to Firestore (`users/{uid}/documents`, tagged with active `profileId`).
 6. `useClinicalContext` receives the live `onSnapshot` delta, updating 6-organ scores, trends, drug–lab alerts, and AI context immediately.
-- **Loading State:** Step-by-step progress indicator (*"Compressing image..."* → *"Analyzing your report..."* → *"Structuring biomarkers..."*).
+- **Loading State:** Step-by-step `EXTRACTION_STEPS` progress indicator (`Uploading...` → `Extracting with AI...` → `Saving...` → `Done ✅`).
 - **Error State:** `400 MODEL_ARMOR_BLOCKED`, `429` rate limit, or OCR schema failure displays actionable plain-language message with retry/manual entry fallback.
 - **Success State:** Toast confirmation + report appears immediately in `#reports` and `#home`.
 
 ### Flow 4 — Interactive 3D Digital Twin Exploration (`#home`)
-1. User views `#home` (`Dashboard.tsx`), rendering `ThreeBodyScanner3D` (default `3d-webgl` mode with `coronal-slice` 2D SVG toggle) beside 6-organ health cards, critical flags, and `WearableCoachWidget`.
+1. User views `#home` (`Dashboard.tsx`), rendering `HolographicBodyScanner` (which owns the `3d-webgl` / `coronal-slice` 2D SVG toggle and wraps `ThreeBodyScanner3D`) beside 6-organ health cards, critical flags, and `WearableCoachWidget`.
 2. `useGraphicsTier()` selects Tier 1 or Tier 2 quality; loader fetches versioned Male/Female `.v3.glb` (falling back to `.v3.raw.glb` if WASM is blocked).
 3. Organ meshes glow with semantic rose/amber emissive states when biomarkers cross warning/critical thresholds; clicking an organ opens its linked biomarkers, FTU insights, and specialist recommendation.
 - **Empty State:** If no reports are uploaded yet, displays baseline neutral anatomy + CTA to upload first lab report. If no wearable is connected, vitals display `--` (Zero-Fake-Vitals Invariant).
@@ -94,18 +94,18 @@ flowchart TD
 1. User opens `#sbar` (`ClinicalHandover.tsx` + `SBARPreview.tsx`) or triggers `ExportModal`.
 2. System loads cached SBAR (`v2.1`) or generates a fresh 3-tier SBAR (Tier 1 Triage Radar → Tier 2 SBAR Summary → Tier 3 Grounded Evidence).
 3. User copies SBAR text, downloads sanitized OPD Consultation Card PDF (with ABDM Scan & Share QR) or Phlebotomy Requisition PDF, or syncs/exports HL7 FHIR R4 Bundle via Cloud Healthcare FHIR R4 (`POST /api/fhir/sync`).
-- **Known Limitation (Tracked in [`ROADMAP.md`](ROADMAP.md)):** QR share URLs currently require `/dashboard?share=<id>&uid=<uid>` and scoped read access for external clinicians.
+- **Known Limitation (Tracked in [`ROADMAP.md`](ROADMAP.md)):** `src/services/export/qrCodeService.ts:33` now emits `/dashboard?share=<id>&uid=<uid>` so `SharedProfile` mounts directly, but `users/{uid}/shares/*` reads remain owner/admin-only until a token-scoped read Cloud Function is added for external clinicians.
 
 ### Flow 8 — Multi-Profile Family & Paediatric Management (`#family` / `#profile`)
-1. Caregiver opens `FamilyHub` (desktop sidebar) or profile switcher in header to create or switch profiles (e.g., *Myself*, *Mother*, *Child*).
+1. Caregiver opens `FamilyHub` (available in both desktop sidebar and mobile `More` BottomSheet, `AppNav.tsx:300-308`) to create or switch profiles (e.g., *Myself*, *Mother*, *Child*).
 2. Switching profile triggers confirmation if unsaved state exists, updates `ProfileContext.activeProfile`, and immediately re-scopes all Firestore listeners (`where('profileId', '==', profileId)` — fail-closed on ambiguity or error).
-3. For minor profiles (`age < 18`), `dpdpPaediatricService.ts` enforces guardian consent verification and provides DPDP Act 2023 erasure request workflow.
+3. For minor profiles (`age < 18`), `dpdpPaediatricService.ts` enforces guardian consent verification and provides the DPDP Act 2023 Sec 12 erasure workflow backed by Gen 2 callable `requestDpdpErasure` and `users/{uid}/erasureRequests/{receiptId}`.
 
 ### Flow 9 — Spotlight Clinical Protocol Search (`Cmd+K` / `Ctrl+K`)
 1. User presses `Cmd+K` (Mac) or `Ctrl+K` (Windows/Linux) or taps the header search button from any workspace tab.
 2. `ClinicalProtocolSearchModal` opens with category filters (*Cardiology*, *Metabolic*, *Pharmacology*, *Safety & Triage*, *Clinical Communication*).
-3. Queries execute against curated institutional guidelines and `POST /api/search/clinical` (Vertex AI Discovery Engine).
-4. User expands the reader drawer to inspect cutoffs/sources or clicks **Ask Aura AI** to pre-fill `ChatCoach` with that protocol context.
+3. Queries execute against curated institutional guidelines and `POST /api/ai/clinical-search` (Vertex AI Discovery Engine).
+4. User expands the reader drawer to inspect cutoffs/sources or clicks **Ask AI** / **Ask AI Health Coach** to pre-fill `ChatCoach` with that protocol context. Pressing `Escape` closes the expanded protocol reader first, then closes the Spotlight modal (`ClinicalProtocolSearchModal.tsx:219-233`).
 
 ---
 
@@ -122,7 +122,7 @@ flowchart TD
 | `#sbar` | Clinical Handover | `ClinicalHandover.tsx` + `SBARPreview.tsx` | Yes | `More` BottomSheet |
 | `#caremap` | Care Map | `CareMap.tsx` | Yes | `More` BottomSheet |
 | `#calendar` | Calendar Sync | `CalendarSync.tsx` | Yes | `More` BottomSheet |
-| `#family` | Family Hub | `FamilyHub.tsx` | Yes | Desktop-only (backlog to add to `More`) |
-| `#profile` | Profile | `ProfileManagement.tsx` | Yes | `More` BottomSheet (incomplete dot) |
-| `#settings` | Settings | `SettingsPage.tsx` | Yes | `More` BottomSheet |
+| `#family` | Family Hub | `FamilyHub.tsx` | Yes | `More` BottomSheet |
+| `#profile` | Profile | `ProfileManagement.tsx` | Yes | `More` BottomSheet |
+| `#settings` | Settings | `SettingsPage.tsx` | Yes | `More` BottomSheet (incomplete-profile `"Update"` badge; red dot on `More` dock icon) |
 | `#admin` | Admin | `AdminDashboard.tsx` | Admin email only | Admin email only |

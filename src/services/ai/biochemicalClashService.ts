@@ -191,7 +191,7 @@ export async function analyzeBiochemicalDrugClash(
 
   try {
     const nimResponse = await converseNim({
-      model: NVIDIA_MODELS.NEMOTRON_BOLT || NVIDIA_MODELS.NEMOTRON_70B,
+      model: NVIDIA_MODELS.NEMOTRON_LIGHTNING,
       messages: [
         { role: "system", content: CLASH_SYSTEM_PROMPT },
         {

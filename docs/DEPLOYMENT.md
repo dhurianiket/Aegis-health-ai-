@@ -22,16 +22,15 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`ENVIRONMENT.
 ```mermaid
 flowchart LR
     Push["Push to main / workflow_dispatch"] --> DeployWF["deploy.yml (Node 22)"]
-    DeployWF --> Build["npm ci -> npm run build (prebuild + vite + prerender + dist secret scan)"]
+    DeployWF --> Build["npm ci -> lint -> functions build -> npm test -> docs:check -> npm run build"]
     Build --> SecretSync["gcloud: Sync RESEND_API_KEY -> GCP Secret Manager"]
-    SecretSync --> FBDeploy["firebase deploy --only hosting,functions,firestore:rules,storage --force"]
+    SecretSync --> FBDeploy["firebase deploy --only hosting,functions,firestore:rules,firestore:indexes,storage --force"]
     FBDeploy -- "workflow_run (success) + Daily 01:00 UTC" --> Smoke["ci-smoke.yml (Playwright smoke.spec.ts -> aegis-health-app-90697.web.app)"]
 
     AllPush["Any push / PR"] --> GG["ggshield.yml (GitGuardian v1.55.0)"]
     AllPush --> DocsWF["docs-auto-sync.yml (PR: docs:check | main: docs:sync auto-commit)"]
 
     Manual["Manual Operator / CLI"] --> Wrangler["wrangler deploy (workers/aegishealthai-edge -> api.aegishealthai.co.in)"]
-    Manual --> Indexes["firebase deploy --only firestore:indexes"]
     Manual --> TTL["gcloud firestore fields ttls update expireAt --collection-group=messages --enable-ttl"]
 ```
 

@@ -56,6 +56,17 @@ import {
   validateLatLngPayload,
   validateTtsPayload,
 } from "./cloudServices";
+import {
+  getAllowedNimModel,
+  getAllowedVertexModel,
+  listBedrockCatalogModels,
+  resolveAllowedBedrockModel,
+} from "./modelRegistry";
+import {
+  DEFAULT_BEDROCK_CONVERSE_REGION,
+  buildConverseRequestBody,
+  invokeBedrockConverse,
+} from "./bedrockConverse";
 
 export interface Env {
   GEMINI_API_KEY?: string;
@@ -69,6 +80,8 @@ export interface Env {
   DISCOVERY_ENGINE_ID?: string;
   DISCOVERY_ENGINE_LOCATION?: string;
   NVIDIA_NIM_API_KEY?: string;
+  BEDROCK_API_KEY?: string;
+  BEDROCK_REGION?: string;
   BEDROCK_MANTLE_API_KEY?: string;
   BEDROCK_MANTLE_ENDPOINT?: string;
   TURNSTILE_SECRET?: string;
@@ -904,6 +917,7 @@ function normalizeGeminiGenerationConfig(
   generationConfig: unknown,
   targetModel: string,
   isLounge: boolean,
+  maxAllowedTokens?: number,
 ): Record<string, unknown> | undefined {
   if (isLounge) {
     return clampLoungeGenerationConfig(generationConfig);
@@ -913,7 +927,15 @@ function normalizeGeminiGenerationConfig(
   }
   const cfg: Record<string, unknown> = { ...generationConfig };
   if (
-    targetModel.startsWith("gemini-4") &&
+    typeof maxAllowedTokens === "number" &&
+    typeof cfg.maxOutputTokens === "number" &&
+    Number.isFinite(cfg.maxOutputTokens) &&
+    cfg.maxOutputTokens > maxAllowedTokens
+  ) {
+    cfg.maxOutputTokens = maxAllowedTokens;
+  }
+  if (
+    (targetModel.startsWith("gemini-4") || targetModel === "gemini-3.8-flash") &&
     typeof cfg.maxOutputTokens === "number" &&
     Number.isFinite(cfg.maxOutputTokens) &&
     cfg.maxOutputTokens <= 2048 &&
@@ -1099,6 +1121,9 @@ async function handleDynamicRoute(
           modelArmorConfigured: Boolean(env.GCP_VERTEX_SA_JSON && env.MODEL_ARMOR_TEMPLATE_ID),
           cloudTtsConfigured: Boolean(env.GCP_VERTEX_SA_JSON),
           airQualityConfigured: Boolean(env.GCP_VERTEX_SA_JSON),
+          nimConfigured: Boolean(env.NVIDIA_NIM_API_KEY),
+          bedrockConfigured: Boolean(env.BEDROCK_API_KEY || env.BEDROCK_MANTLE_API_KEY),
+          bedrockRegion: env.BEDROCK_REGION || DEFAULT_BEDROCK_CONVERSE_REGION,
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
@@ -1384,10 +1409,23 @@ async function handleDynamicRoute(
       const accountId = env.CLOUDFLARE_ACCOUNT_ID || "ca163e8753d019d7dfa1937535d7ea57";
       const gatewayId = env.CF_AI_GATEWAY_ID || "aegishealthai";
       const resolvedVertexModel = resolveVertexModel(model);
+      const vertexModelSpec = getAllowedVertexModel(resolvedVertexModel);
+      if (!vertexModelSpec) {
+        return new Response(
+          JSON.stringify({
+            error: "Bad Request",
+            code: "MODEL_NOT_ALLOWED",
+            message: `Vertex model '${model}' is not in the approved Aegis clinical allowlist.`,
+            request_id: requestId,
+          }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
       const effectiveGenerationConfig = normalizeGeminiGenerationConfig(
         body.generationConfig,
         resolvedVertexModel,
         isLounge,
+        vertexModelSpec.maxTokens,
       );
 
       // Propagate client disconnect / Stop to the upstream call so we
@@ -1963,7 +2001,7 @@ async function handleDynamicRoute(
       }
 
       const clientSignal: AbortSignal | undefined = request.signal ?? undefined;
-      const parsedNim = await parseSafeJsonBody(request, 1024 * 1024);
+      const parsedNim = await parseSafeJsonBody(request, 4 * 1024 * 1024);
       if (!parsedNim.ok) {
         return new Response(
           JSON.stringify({ error: "Bad Request", message: parsedNim.error, request_id: requestId }),
@@ -1977,6 +2015,18 @@ async function handleDynamicRoute(
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
+      const nimSpec = getAllowedNimModel(nimRaw.model);
+      if (!nimSpec) {
+        return new Response(
+          JSON.stringify({
+            error: "Bad Request",
+            code: "MODEL_NOT_ALLOWED",
+            message: `NIM model '${nimRaw.model}' is not in the approved Aegis clinical allowlist.`,
+            request_id: requestId,
+          }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
       if (!Array.isArray(nimRaw.messages) || nimRaw.messages.length === 0 || nimRaw.messages.length > 100) {
         return new Response(
           JSON.stringify({ error: "Bad Request", message: "NIM request requires non-empty messages array (max 100)", request_id: requestId }),
@@ -1985,7 +2035,7 @@ async function handleDynamicRoute(
       }
 
       const nimPayload: Record<string, unknown> = {
-        model: nimRaw.model,
+        model: nimSpec.id,
         messages: nimRaw.messages,
       };
       if (typeof nimRaw.temperature === "number" && Number.isFinite(nimRaw.temperature)) {
@@ -1995,7 +2045,9 @@ async function handleDynamicRoute(
         nimPayload.top_p = Math.max(0, Math.min(1, nimRaw.top_p));
       }
       if (typeof nimRaw.max_tokens === "number" && Number.isFinite(nimRaw.max_tokens)) {
-        nimPayload.max_tokens = Math.max(1, Math.min(16384, Math.floor(nimRaw.max_tokens)));
+        nimPayload.max_tokens = Math.max(1, Math.min(nimSpec.maxTokens, Math.floor(nimRaw.max_tokens)));
+      } else {
+        nimPayload.max_tokens = Math.min(2048, nimSpec.maxTokens);
       }
       if (typeof nimRaw.stream === "boolean") {
         nimPayload.stream = nimRaw.stream;
@@ -2023,86 +2075,21 @@ async function handleDynamicRoute(
           "Content-Type": "application/json",
           "X-Request-Id": requestId,
           "X-Provider": "nvidia-nim",
+          "X-Model-Used": nimSpec.id,
         },
       });
     }
 
-    // 5. Amazon Bedrock Mantle Model Catalog Route
+    // 5. Amazon Bedrock Verified Model Catalog Route
     if (url.pathname === "/api/ai/bedrock/models" && request.method === "GET") {
-      const activeModels = [
-        {
-          id: "deepseek.v3.2",
-          name: "DeepSeek V3.2",
-          tier: "reasoning",
-          provider: "DeepSeek",
-          contextWindow: "128K",
-          description: "Frontier clinical reasoning, medical second-opinion & differential diagnosis",
-        },
-        {
-          id: "mistral.mistral-large-3-675b-instruct",
-          name: "Mistral Large 3 (675B)",
-          tier: "flagship",
-          provider: "Mistral",
-          contextWindow: "128K",
-          description: "Flagship medical comprehension and multi-lingual differential diagnosis",
-        },
-        {
-          id: "zai.glm-5",
-          name: "GLM-5",
-          tier: "flagship",
-          provider: "Z.AI",
-          contextWindow: "200K",
-          description: "Advanced diagnostic reasoning & treatment guidelines",
-        },
-        {
-          id: "zai.glm-4.7-flash",
-          name: "GLM 4.7 Flash",
-          tier: "fast",
-          provider: "Z.AI",
-          contextWindow: "200K",
-          description: "Ultra-fast triage, patient chat, and high-speed queries ($0.07/1M tokens)",
-        },
-        {
-          id: "moonshotai.kimi-k2-thinking",
-          name: "Kimi K2 Thinking",
-          tier: "reasoning",
-          provider: "Moonshot AI",
-          contextWindow: "256K",
-          description: "Deep chain-of-thought clinical reasoning & multi-step pathology analysis",
-        },
-        {
-          id: "writer.palmyra-vision-7b",
-          name: "Palmyra Vision 7B",
-          tier: "vision",
-          provider: "Writer",
-          contextWindow: "4K",
-          description: "Specialized medical prescription, handwritten notes & lab report OCR",
-        },
-        {
-          id: "qwen.qwen3-vl-235b-a22b-instruct",
-          name: "Qwen3 VL (235B)",
-          tier: "vision",
-          provider: "Qwen",
-          contextWindow: "235K",
-          description: "Multimodal medical image & chart analysis",
-        },
-        {
-          id: "openai.gpt-oss-safeguard-120b",
-          name: "GPT OSS Safeguard (120B)",
-          tier: "safety",
-          provider: "OpenAI",
-          contextWindow: "128K",
-          description: "Clinical safety guardrail and hallucination auditor",
-        },
-      ];
-
+      const activeModels = listBedrockCatalogModels();
       return new Response(
         JSON.stringify({ models: activeModels, count: activeModels.length, status: "available" }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    // 6. Amazon Bedrock Mantle Multi-Model Proxy Route
+    // 6. Amazon Bedrock Multi-Model Proxy Route (Primary: Native ap-south-1 Converse; Fallback: Mantle)
     if ((url.pathname === "/api/ai/bedrock" || url.pathname === "/api/bedrock/converse") && request.method === "POST") {
       const clientIp = getVerifiedClientIp(request);
       const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `ai:ip:${clientIp}`, 60);
@@ -2152,12 +2139,13 @@ async function handleDynamicRoute(
         }
       }
 
-      const bedrockKey = env.BEDROCK_MANTLE_API_KEY;
-      if (!bedrockKey) {
+      const bedrockConverseKey = env.BEDROCK_API_KEY;
+      const bedrockMantleKey = env.BEDROCK_MANTLE_API_KEY;
+      if (!bedrockConverseKey && !bedrockMantleKey) {
         return new Response(
           JSON.stringify({
             error: "Service Misconfiguration",
-            message: "BEDROCK_MANTLE_API_KEY is not configured on edge server.",
+            message: "Neither BEDROCK_API_KEY nor BEDROCK_MANTLE_API_KEY is configured on edge server.",
             request_id: requestId,
           }),
           { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -2165,7 +2153,7 @@ async function handleDynamicRoute(
       }
 
       const clientSignal: AbortSignal | undefined = request.signal ?? undefined;
-      const parsedBedrock = await parseSafeJsonBody(request, 1024 * 1024);
+      const parsedBedrock = await parseSafeJsonBody(request, 4 * 1024 * 1024);
       if (!parsedBedrock.ok) {
         return new Response(
           JSON.stringify({ error: "Bad Request", message: parsedBedrock.error, request_id: requestId }),
@@ -2174,11 +2162,22 @@ async function handleDynamicRoute(
       }
       const rawBody = parsedBedrock.data;
 
-      const endpoint = env.BEDROCK_MANTLE_ENDPOINT || "https://bedrock-mantle.us-east-1.api.aws/v1";
-      const targetModel = rawBody.model ?? "deepseek.v3.2";
-      if (typeof targetModel !== "string" || !/^[a-zA-Z0-9._:-]{1,120}$/.test(targetModel)) {
+      const requestedModel = rawBody.model ?? "global.amazon.ergo-1.0";
+      if (typeof requestedModel !== "string" || !/^[a-zA-Z0-9._:-]{1,120}$/.test(requestedModel)) {
         return new Response(
           JSON.stringify({ error: "Bad Request", message: "Invalid Bedrock model identifier", request_id: requestId }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const bedrockSpec = resolveAllowedBedrockModel(requestedModel);
+      if (!bedrockSpec) {
+        return new Response(
+          JSON.stringify({
+            error: "Bad Request",
+            code: "MODEL_NOT_ALLOWED",
+            message: `Bedrock model '${requestedModel}' is not in the approved Aegis clinical allowlist.`,
+            request_id: requestId,
+          }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
@@ -2230,17 +2229,70 @@ async function handleDynamicRoute(
         : 0.2;
       const rawMaxTokens = rawBody.max_tokens ?? rawBody.maxTokens;
       const clampedMaxTokens = typeof rawMaxTokens === "number" && Number.isFinite(rawMaxTokens)
-        ? Math.max(1, Math.min(16384, Math.floor(rawMaxTokens)))
-        : 2048;
+        ? Math.max(1, Math.min(bedrockSpec.maxTokens, Math.floor(rawMaxTokens)))
+        : Math.min(2048, bedrockSpec.maxTokens);
 
-      // Normalize OpenAI format with allowlisted keys
+      // Primary Path: Native AWS Bedrock Converse API in ap-south-1 Mumbai (zero SigV4 overhead)
+      if (bedrockConverseKey) {
+        const bedrockRegion = env.BEDROCK_REGION || bedrockSpec.region || DEFAULT_BEDROCK_CONVERSE_REGION;
+        const converseBuilt = buildConverseRequestBody({
+          rawMessages: messages,
+          systemPrompt: typeof rawBody.systemPrompt === "string" ? rawBody.systemPrompt : undefined,
+          temperature: rawTemp,
+          maxTokens: clampedMaxTokens,
+          modelSpec: bedrockSpec,
+        });
+        if (!converseBuilt.ok) {
+          return new Response(
+            JSON.stringify({ error: "Bad Request", message: converseBuilt.error, request_id: requestId }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+
+        const converseResult = await invokeBedrockConverse({
+          modelSpec: bedrockSpec,
+          body: converseBuilt.body,
+          apiKey: bedrockConverseKey,
+          region: bedrockRegion,
+          signal: clientSignal,
+        });
+        if (!converseResult.ok) {
+          return new Response(converseResult.errorBody || JSON.stringify({ error: "Bedrock Converse Error", request_id: requestId }), {
+            status: converseResult.status,
+            headers: {
+              ...corsHeaders,
+              "Content-Type": "application/json",
+              "X-Request-Id": requestId,
+              "X-Provider": "aws-bedrock-converse",
+              "X-Bedrock-Region": bedrockRegion,
+              "X-Model-Used": bedrockSpec.id,
+            },
+          });
+        }
+
+        return new Response(JSON.stringify(converseResult.data), {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "X-Request-Id": requestId,
+            "X-Provider": "aws-bedrock-converse",
+            "X-Bedrock-Region": bedrockRegion,
+            "X-Model-Used": bedrockSpec.id,
+          },
+        });
+      }
+
+      // Secondary Fallback Path: OpenAI-compatible Bedrock Mantle endpoint
+      const endpoint = env.BEDROCK_MANTLE_ENDPOINT || "https://bedrock-mantle.us-east-1.api.aws/v1";
       const upstreamPayload: Record<string, unknown> = {
-        model: targetModel,
+        model: bedrockSpec.id,
         messages,
-        temperature: rawTemp,
         max_tokens: clampedMaxTokens,
       };
-
+      if (bedrockSpec.supportsTemperature) {
+        upstreamPayload.temperature = rawTemp;
+      }
       if (typeof rawBody.stream === "boolean") {
         upstreamPayload.stream = rawBody.stream;
       }
@@ -2250,8 +2302,8 @@ async function handleDynamicRoute(
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
-          "Authorization": `Bearer ${bedrockKey}`,
-          "User-Agent": "AegisHealthAI-Edge/2.0",
+          "Authorization": `Bearer ${bedrockMantleKey}`,
+          "User-Agent": "AegisHealthAI-Edge/2.1",
         },
         body: JSON.stringify(upstreamPayload),
         signal: clientSignal,
@@ -2265,7 +2317,7 @@ async function handleDynamicRoute(
           "Content-Type": "application/json",
           "X-Request-Id": requestId,
           "X-Provider": "aws-bedrock-mantle",
-          "X-Model-Used": targetModel,
+          "X-Model-Used": bedrockSpec.id,
         },
       });
     }

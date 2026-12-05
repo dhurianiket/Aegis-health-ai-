@@ -23,13 +23,13 @@ In a clinical health application, failures must **fail safely, preserve patient 
 
 ## 3. HTTP & Edge Worker API Error Taxonomy (`workers/aegishealthai-edge`)
 
-All Edge Worker error responses return structured JSON (`{ error, code?, requestId? }`) with zero upstream stack traces or secret echoes:
+All Edge Worker error responses return structured JSON (`{ error, message?, code?, request_id }`) with zero upstream stack traces or secret echoes:
 
 | HTTP Status | Meaning | Typical Trigger | Client Behavior |
 | --- | --- | --- | --- |
-| **`400`** | Validation / Safety Block | Invalid JSON, oversized payload, prototype-pollution key (`__proto__`/`constructor`/`prototype`), or `MODEL_ARMOR_BLOCKED` prompt firewall match | Show actionable inline validation/rephrasing guidance; do not retry blindly |
-| **`401`** | Authentication Required | Missing, malformed, or expired Firebase RS256 JWT (`Authorization: Bearer <idToken>`) | Refresh Firebase ID token via `authTokenProvider.ts`; prompt sign-in if session expired |
-| **`403`** | Permission / Bot Verification Denied | Disallowed CORS origin, invalid/missing `X-Turnstile-Token` (when enforced), invalid HMAC lab webhook signature, or Firestore rule denial | Display clear permission/verification error; never bypass client-side |
+| **`400`** | Validation / Safety Block | Invalid JSON, prototype-pollution key (`__proto__`/`constructor`/`prototype`), invalid parameters, or `MODEL_ARMOR_BLOCKED` prompt firewall match | Show actionable inline validation/rephrasing guidance; do not retry blindly |
+| **`401`** | Authentication Required | Missing, malformed, or expired Firebase RS256 JWT (`Authorization: Bearer <idToken>`), or invalid HMAC lab webhook signature (`index.ts:2307`) | Refresh Firebase ID token via `authTokenProvider.ts`; prompt sign-in if session expired |
+| **`403`** | Permission / Bot Verification Denied | Invalid/missing `X-Turnstile-Token` (when `TURNSTILE_ENFORCE === "true"`), upstream Vertex AI model permission denial, or Firestore Security Rules denial *(note: non-allowlisted CORS origins do not return HTTP 403 — Worker falls back `Access-Control-Allow-Origin` to `https://aegishealthai.co.in`, enforced by the browser)* | Display clear permission/verification error; never bypass client-side |
 | **`404`** | Route or Model Not Found | Unknown Edge path or unavailable upstream model ID | `geminiClient.ts` triggers bidirectional Hydrogen ↔ Argon failover on model `404` |
 | **`413`** | Payload Too Large | Request body exceeds Edge cap or Storage file exceeds `25 MiB` | Prompt user to compress/split file (client canvas auto-compresses photos `> 4 MB`) |
 | **`429`** | Rate Limit Exceeded | Per-IP or per-UID Edge rate limit reached | Surface calm cooldown message with retry guidance |
@@ -46,7 +46,7 @@ All Edge Worker error responses return structured JSON (`{ error, code?, request
 3. **Provider Failover (Edge):** Primary Vertex AI (`us`/`global` via Cloudflare AI Gateway `aegishealthai`) fails over automatically to Google AI Studio (`v1beta`) on `403`/`404`/`5xx`.
 4. **Bidirectional Model Fallback (Client):** `generateWithFallback()` swaps `gemini-4-hydrogen` ↔ `gemini-4-argon` on `502`/`503`/`504`/`404`.
 5. **Model Armor Fail-Open (`3.5s` Timeout):** If Google Cloud Model Armor (`asia-south1`) times out beyond `3.5s`, Edge fails open so patient care workflows aren't paralyzed while preserving downstream Dosing Guard and client safety checks.
-6. **Multi-Model Quorum Degradation:** If optional NVIDIA NIM or AWS Bedrock Mantle is unconfigured or schema-mismatched, `consensusExtractionService.ts` degrades cleanly to primary Gemini extraction.
+6. **Multi-Model Quorum Degradation:** If optional NVIDIA NIM or AWS Bedrock Mantle is unconfigured or returns a transient upstream error, `consensusExtractionService.ts` degrades cleanly to primary Gemini extraction.
 
 ### 4.2 Clinical Safety Failure Handling
 - **Pre-LLM Emergency Triage:** Acute symptoms (EN/HI/Hinglish) short-circuit LLM calls immediately, display `112` / `108` emergency instructions, and exclude the message from RAG memory.
@@ -70,10 +70,9 @@ All Edge Worker error responses return structured JSON (`{ error, code?, request
 
 | Symptom | Verified Root Cause | Remediation |
 | --- | --- | --- |
-| `DELETE /api/fhir/records` fails with browser CORS error | `workers/aegishealthai-edge/src/index.ts:465` `Access-Control-Allow-Methods` lists `"POST, GET, OPTIONS"` without `DELETE` | Add `DELETE` to `Access-Control-Allow-Methods` and redeploy Worker |
+| `DELETE /api/fhir/records` fails with browser CORS error | Outdated Edge Worker deployment missing `DELETE` in `Access-Control-Allow-Methods` (fixed in source at `workers/aegishealthai-edge/src/index.ts:465`) | Redeploy Worker via `cd workers/aegishealthai-edge && npx wrangler deploy` |
 | Updated 3D anatomy GLB serves stale mesh | `firebase.json` serves `*.glb` with `max-age=31536000, immutable` | Bump `.vN.glb` & `.vN.raw.glb` filenames and update `src/lib/three/anatomy.ts` |
-| QR Share link opens Landing Page for signed-out clinician | `qrCodeService.ts:33` emits `${origin}?share=...&uid=...` (root `/`) and `firestore.rules` restricts `users/{uid}/shares/*` to owner/admin | Route share URLs to `/dashboard?share=...&uid=...` and add scoped share-read rule/Cloud Function |
+| Signed-out clinician gets permission denied on `/dashboard?share=&uid=` | `src/services/export/qrCodeService.ts:33` now routes to `/dashboard?share=&uid=`, but `firestore.rules:155-158` restricts `users/{uid}/shares/*` reads to owner/admin | Add a token-scoped share-read Cloud Function (tracked in `ROADMAP.md` & `SECURITY.md` §7) |
 | `npm run test:rules` skips tests | `FIRESTORE_EMULATOR_HOST` unset when running raw `vitest` | Always run via `npm run test:rules` |
 | `POST /api/ai/generate` returns `400 MODEL_ARMOR_BLOCKED` | Prompt matched Model Armor `pi_and_jailbreak` or `malicious_uris` filter | Rephrase benign clinical query or inspect `aegis-clinical-guard` template in GCP `asia-south1` (never log PHI) |
-| `converseBedrock` returns empty text in Tri-Model Consensus | `bedrockService.ts:148` sends Converse shape to Worker's OpenAI Mantle handler | Consensus degrades to Gemini/NIM; align payload with `generateBedrockChat` OpenAI schema |
 | Google Forms iframe cookie error (`expected pattern` / `atob`) | Browser third-party cookie sandboxing | Catch exception and offer "Open in new tab" breakout action |

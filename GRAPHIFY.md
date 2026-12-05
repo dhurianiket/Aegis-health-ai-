@@ -360,7 +360,7 @@
   - *Imports*: `../../services/ai/entityExtractorService`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../types/medical...`
 - **[`src/components/Upload/UploadCenter.tsx`](./src/components/Upload/UploadCenter.tsx)**
   - *Exports*: `generateSuggestedTags`, `UploadCenter`, `default`
-  - *Imports*: `../../services/ai/gemini`, `../../services/ai/consensusExtractionService`, `../../services/billing/usageService`, `../../lib/firebase/firestore`, `./NoteAnalyzer...`
+  - *Imports*: `../../services/ai/gemini`, `../../services/ai/consensusExtractionService`, `../../services/cacheService`, `../../services/billing/usageService`, `../../lib/firebase/firestore...`
 
 ### ⚙️ Services & API Providers
 - **[`src/lib/firebase/config.ts`](./src/lib/firebase/config.ts)**
@@ -371,7 +371,7 @@
   - *Imports*: `./config`, `../../utils/dateUtils`, `../../services/lounge/loungeMessageModel`, `../../types/medical`, `../../types/wearables`
 - **[`src/services/ai/bedrockService.ts`](./src/services/ai/bedrockService.ts)**
   - *Exports*: `BEDROCK_MODELS`, `BedrockModelKey`, `BEDROCK_MANTLE_MODELS`, `BedrockMantleModelKey`, `DEFAULT_MANTLE_MODEL`, `DEFAULT_BEDROCK_REGION`, `DEFAULT_EXTRACTION_MODEL`, `DEFAULT_REASONING_MODEL`, `BedrockMessageContent`, `BedrockMessage`, `BedrockInferenceConfig`, `BedrockConverseParams`, `BedrockConverseResponse`, `BedrockError`, `__setBedrockFetchForTests`, `BedrockChatMessage`, `BedrockChatParams`, `BedrockChatResponse`, `AvailableBedrockModel`, `ClinicalConsensusParams`, `ClinicalConsensusResponse`, `UnifiedAIParams`, `UnifiedAIResponse`
-  - *Imports*: `../../lib/geminiClient`, `./promptFramework`, `../../lib/authTokenProvider`
+  - *Imports*: `../../lib/geminiClient`, `./promptFramework`, `../../lib/authTokenProvider`, `./modelRegistry`
 - **[`src/services/ai/biochemicalClashService.ts`](./src/services/ai/biochemicalClashService.ts)**
   - *Exports*: `CytochromeP450Clash`, `PharmacodynamicSynergy`, `BiochemicalClashAnalysis`, `calculateHeuristicClash`
   - *Imports*: `./nvidiaNimService`, `../../utils/aiUtils`
@@ -381,8 +381,8 @@
   - *Exports*: `COACH_SYSTEM_INSTRUCTION`, `buildCoachPromptAugmentation`, `CoachResponse`, `getCoachResponse`
   - *Imports*: `../../lib/geminiClient`, `../../types/ai`, `./contextService`, `./safetyGuardrail`, `./promptFramework...`
 - **[`src/services/ai/consensusExtractionService.ts`](./src/services/ai/consensusExtractionService.ts)**
-  - *Exports*: `ConsensusStatus`, `ConsensusObservation`, `ConsensusPrescription`, `DualModelConsensusReport`, `normalizeMarkerName`, `valuesMatch`
-  - *Imports*: `./bedrockService`, `./nvidiaNimService`, `./promptFramework`, `../../utils/aiUtils`
+  - *Exports*: `resetProviderReadinessCacheForTests`, `ConsensusStatus`, `ConsensusObservation`, `ConsensusPrescription`, `DualModelConsensusReport`, `normalizeMarkerName`, `valuesMatch`
+  - *Imports*: `./bedrockService`, `./nvidiaNimService`, `./promptFramework`, `../../utils/aiUtils`, `../../lib/geminiClient`
 - **[`src/services/ai/contextService.ts`](./src/services/ai/contextService.ts)**
   - *Exports*: `getPatientContext`, `FormatContextOptions`, `formatContextForPrompt`
   - *Imports*: `../../lib/firebase/firestore`, `../clinical/alertService`, `../../types/ai`, `../../types/medical`, `../../utils/dateUtils...`
@@ -398,9 +398,11 @@
 - **[`src/services/ai/indicAmbientScribeService.ts`](./src/services/ai/indicAmbientScribeService.ts)**
   - *Exports*: `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, `generateHeuristicScribe`
   - *Imports*: `./nvidiaNimService`, `../../utils/aiUtils`
+- **[`src/services/ai/modelRegistry.ts`](./src/services/ai/modelRegistry.ts)**
+  - *Exports*: `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature`
 - **[`src/services/ai/nvidiaNimService.ts`](./src/services/ai/nvidiaNimService.ts)**
-  - *Exports*: `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, `NimChatMessage`, `NimCompletionParams`, `NimUsage`, `NimCompletionResponse`, `NimError`, `__setNimFetchForTests`
-  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
+  - *Exports*: `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, `NimMessageContentPart`, `NimChatMessage`, `NimCompletionParams`, `NimUsage`, `NimCompletionResponse`, `NimError`, `__setNimFetchForTests`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`, `./modelRegistry`
 - **[`src/services/ai/promptFramework.ts`](./src/services/ai/promptFramework.ts)**
   - *Exports*: `CORE_SYSTEM_PROMPT`, `OUTPUT_FORMAT_JSON`, `LabExtractionSchema`, `LabExtraction`, `LAB_EXTRACTION_RESPONSE_SCHEMA`, `normalizeObservation`, `GeminiQuotaError`, `GeminiInputError`, `GeminiTimeoutError`, `UnifiedLabValueSchema`, `UnifiedPrescriptionSchema`, `UnifiedExtractionResultSchema`, `UnifiedLabValue`, `UnifiedPrescription`, `UnifiedExtractionResult`
   - *Imports*: `../../lib/geminiClient`, `../../utils/aiUtils`, `../../lib/firebase/config`, `../billing/usageService`, `../cacheService`
@@ -586,7 +588,7 @@
   - *Imports*: `../types/health`, `../types/alerts`, `../lib/firebase/config`
 - **[`src/services/uploadPipeline.ts`](./src/services/uploadPipeline.ts)**
   - *Exports*: `UploadPipelineResult`, `executeFullUploadPipeline`
-  - *Imports*: `./ai/promptFramework`, `../lib/firebase/firestore`, `../utils/trendAnalysis`, `./clinical/alertService`, `../types/medical...`
+  - *Imports*: `./ai/promptFramework`, `./cacheService`, `../lib/firebase/firestore`, `../utils/trendAnalysis`, `./clinical/alertService...`
 
 ### 🔄 React Context Providers
 - **[`src/context/AlertsContext.tsx`](./src/context/AlertsContext.tsx)**

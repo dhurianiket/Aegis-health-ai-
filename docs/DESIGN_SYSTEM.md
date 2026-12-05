@@ -63,14 +63,14 @@ Global WCAG AA overrides protect readability across light and dark modes, with t
 
 ## 4. Typography
 
-- **Primary Font Stack (`--font-sans`):** `"Satoshi", "Inter", sans-serif` (Satoshi loaded via Fontshare in `index.html`; Inter as fallback; Space Grotesk for marketing/brand wordmarks).
-- **Optical & Layout Rules (`src/index.css:115-168`):**
+- **Primary Font Stack (`--font-sans`):** `"Satoshi", "Inter", sans-serif` (only `Satoshi` is loaded as a webfont via Fontshare in `index.html:67-70`; `Inter` is a system/fallback entry in `--font-sans`, and `"Space Grotesk"` is used only as a Pretext canvas measurement font string in `MasonryLabCards.tsx:20-21`).
+- **Optical & Layout Rules (`src/index.css:115-168, 402-417`):**
   - Headings (`h1`–`h6`, `.section-title`): `text-wrap: balance`.
-  - Paragraphs (`p`, `label`): `text-wrap: pretty`, `line-height: 1.5`.
+  - Paragraphs (`p`): `text-wrap: pretty` (`L119-121`); `p, label`: `line-height: 1.5` (`L161-163`).
   - Form inputs (`input`, `textarea`, `select`): `font-size: 16px` minimum to prevent iOS Safari auto-zoom.
-  - Numeric telemetry (`.hero-number`): `font-size: clamp(2.5rem, 5vw, 4rem)`, `font-weight: 700`, `font-variant-numeric: tabular-nums`.
-  - Section titles (`.section-title`): `font-size: clamp(1.125rem, 2vw, 1.5rem)`, bold, tight tracking.
-  - Uppercase labels (`.label-caps`): `0.75rem`, uppercase, `tracking-widest`, `font-semibold`, `var(--color-text-muted)`.
+  - Numeric telemetry (`.hero-number`, `L402-406`): `font-size: clamp(2.5rem, 5vw, 4rem)`, `font-weight: 700`, `font-variant-numeric: tabular-nums`.
+  - Section titles (`.section-title`, `L408-411`): `font-size: clamp(1.125rem, 2vw, 1.5rem)`, bold, tight tracking.
+  - Uppercase labels (`.label-caps`, `L413-417`): `0.75rem`, uppercase, `tracking-widest`, `font-semibold`, `var(--color-text-muted)`.
 - **Aurora Gradient Text:** `.text-glow-gradient` and `.aegis-aurora-text` (`#2dd4bf` → `#38bdf8` → `#818cf8` → `#c084fc`).
 
 ---

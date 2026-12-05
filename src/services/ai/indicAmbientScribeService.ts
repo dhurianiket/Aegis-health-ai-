@@ -206,7 +206,7 @@ export async function transcribeAndScribeAmbientOpd(params: {
 
   try {
     const nimResponse = await converseNim({
-      model: NVIDIA_MODELS.NEMOTRON_BOLT || NVIDIA_MODELS.NEMOTRON_70B,
+      model: NVIDIA_MODELS.NEMOTRON_LIGHTNING,
       messages: [
         { role: "system", content: INDIC_SCRIBE_SYSTEM_PROMPT },
         {

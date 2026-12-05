@@ -76,18 +76,18 @@ Enable individuals and families to ingest medical records in seconds, understand
 
 ### Feature 1 — Multimodal Medical Report Ingestion & Quorum Extraction
 - **Purpose:** Upload PDFs or capture/compress photos (`> 4 MB` client canvas compression) of lab reports, prescriptions, and clinical notes; extract structured biomarkers and medications using Zod-validated Gemini 4 schemas (`UnifiedExtractionResultSchema`), with optional 2-of-3 quorum verification (`consensusExtractionService.ts`: Gemini + NVIDIA NIM + AWS Bedrock).
-- **Inputs:** PDF, PNG, JPEG (`<= 25 MiB`, SVG forbidden).
-- **Outputs:** Normalized `MedicalDocument` record in `users/{uid}/documents`, extracted biomarkers/medications, and Storage blob in `users/{uid}/uploads/`.
+- **Inputs:** PDF, JPEG, PNG, WebP, HEIC, HEIF (`<= 4 MB` client post-compression cap; `< 25 MiB` in `storage.rules`; SVG forbidden).
+- **Outputs:** Normalized `MedicalDocument` record in `users/{uid}/documents`, extracted biomarkers/medications, and Firebase Storage blob in `users/{uid}/documents/{stableId}_{sanitizedFileName}` (`UploadCenter.tsx:862`).
 - **Acceptance Criteria:**
-  - Rejects SVG and oversized files (`> 25 MiB`) both client-side and in `storage.rules`.
-  - Runs reCAPTCHA/Turnstile verification and sanitizes all extracted display text.
+  - Rejects SVG and oversized files both client-side and in `storage.rules`.
+  - Acquires client reCAPTCHA (`upload`) and Cloudflare Turnstile (`ai_generate`, verified server-side at the Edge Worker) tokens and sanitizes all extracted display text. *(Wiring `verifyRecaptcha` Cloud Function into `UploadCenter.tsx` is tracked in `ROADMAP.md`.)*
   - Updates `useClinicalContext` in real time via Firestore `onSnapshot`.
 - **Edge Cases:** Blurry handwritten notes, multi-page lab PDFs, missing reference ranges, duplicate uploads, offline network interruption.
 
 ### Feature 2 — Interactive 3D Digital Twin & 6-Organ Health Engine
-- **Purpose:** Render real-time Three.js WebGL Male and Female NIH HRA v3 anatomical models (`public/models/nih-human-anatomy-{male|female}.v3.glb` + `.raw.glb` fallback) mapped to 10 organ meshes and 6 deterministic organ scores (`organHealthService.ts`).
+- **Purpose:** Render real-time Three.js WebGL Male and Female NIH HRA v3 anatomical models (`public/models/nih-human-anatomy-{male|female}.v3.glb` + `.v3.raw.glb` fallback) mapped to 10 organ meshes and 6 deterministic organ scores (`organHealthService.ts`).
 - **Acceptance Criteria:**
-  - Renders live 3D anatomy on all WebGL devices (including iPhone/iOS Safari with WASM-blocked `.raw.glb` fallback).
+  - Renders live 3D anatomy on all WebGL devices (including iPhone/iOS Safari with WASM-blocked `.v3.raw.glb` fallback).
   - Auto-pauses `requestAnimationFrame` offscreen/hidden (`IntersectionObserver` + `visibilitychange`).
   - Highlights warning/critical organs with semantic emissive alerts and supports `coronal-slice` 2D toggle inside Dashboard.
 
@@ -148,7 +148,7 @@ The following are intentionally **NOT** part of Aegis Health AI:
 - Diagnostic Lab Booking (`labBookingService.ts` — static 6-package catalog; inbound `/api/integrations/lab/webhook` stubbed)
 - Apple Health / Google Health one-click cloud sync buttons (file import is real; OAuth cloud sync is simulated)
 - Razorpay Checkout & Quota Metering (`usageService.ts` currently open under Early Access Beta; server-side Razorpay Orders + HMAC verification tracked in [`ROADMAP.md`](ROADMAP.md))
-- DPDP 72-Hour Erasure backend execution job (receipt stored client-side; scheduled server purge tracked in [`ROADMAP.md`](ROADMAP.md))
+- DPDP 72-Hour Erasure automated scheduler (`requestDpdpErasure` Gen 2 callable now persists tamper-proof receipts in `users/{uid}/erasureRequests/{receiptId}` and executes immediate cascading Firestore + Storage purge when `immediate: true`; periodic 72h Cloud Scheduler sweeper + Cloud Healthcare FHIR purge tracked in [`ROADMAP.md`](ROADMAP.md))
 
 ---
 

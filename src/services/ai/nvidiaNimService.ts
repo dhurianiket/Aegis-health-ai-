@@ -1,36 +1,35 @@
 /**
  * NVIDIA NIM (Inference Microservice) Service for Aegis Health AI
  * 
- * Provides direct and edge-proxied access to NVIDIA NIM frontier models hosted on build.nvidia.com:
- * - nvidia/llama-3.1-nemotron-70b-instruct (Clinical reasoning, mathematical verification, factuality)
- * - nvidia/llama-3.1-nemotron-ultra-253b-v1 (Deep clinical audit)
- * - nvidia/llama-3.1-nemotron-safety-guard-8b-v3 (Clinical safety & contraindication guard)
- * - nvidia/mistral-nemo-minitron-8b-8k-instruct (Sub-200ms rapid verification)
+ * Provides direct and edge-proxied access to live-verified NVIDIA NIM models (build.nvidia.com):
+ * - nvidia/nemotron-3.5-super-vl-120b-a12b (120B Vision-Language OCR & scan verification)
+ * - nvidia/nemotron-3.5-lightning-30b-a3b (High-accuracy clinical reasoning & safety audit)
+ * - nvidia/nemotron-3.5-bolt-e4b (Sub-second rapid verification)
+ * - nvidia/nemotron-3.5-content-safety & llama-3.1-nemotron-safety-guard-8b-v3 (Clinical safety guardrails)
+ * - fastino/gliner2-pii (Fast PII/PHI entity scrubber)
  * 
- * In production SPA, calls route via Cloudflare Worker `POST /api/ai/nim` with Firebase JWT authentication,
- * ensuring zero client-side API key exposure.
+ * In production SPA, calls route via Cloudflare Edge Worker `POST /api/ai/nim` with Firebase JWT auth
+ * and strict server-side model allowlist enforcement.
  */
 
 import { getAuthToken } from "../../lib/authTokenProvider";
 import { getEdgeApiBaseUrl } from "../../lib/geminiClient";
+import { NIM_VERIFIED_MODELS } from "./modelRegistry";
 
-export const NVIDIA_MODELS = {
-  NEMOTRON_BOLT: "nvidia/nemotron-3.5-bolt-e4b",
-  NEMOTRON_70B: "nvidia/llama-3.1-nemotron-70b-instruct",
-  NEMOTRON_253B: "nvidia/llama-3.1-nemotron-ultra-253b-v1",
-  NEMO_GUARD: "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
-  MINITRON_8B: "nvidia/mistral-nemo-minitron-8b-8k-instruct",
-  MISTRAL_LARGE: "mistralai/mistral-large-2-instruct",
-} as const;
+export const NVIDIA_MODELS = NIM_VERIFIED_MODELS;
 
 export type NvidiaModelKey = keyof typeof NVIDIA_MODELS;
 
-export const DEFAULT_NIM_MODEL = NVIDIA_MODELS.NEMOTRON_BOLT;
+export const DEFAULT_NIM_MODEL = NVIDIA_MODELS.NEMOTRON_LIGHTNING;
 export const DEFAULT_NIM_GATEWAY = "https://integrate.api.nvidia.com/v1/chat/completions";
+
+export type NimMessageContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
 
 export interface NimChatMessage {
   role: "system" | "user" | "assistant";
-  content: string;
+  content: string | NimMessageContentPart[];
 }
 
 export interface NimCompletionParams {

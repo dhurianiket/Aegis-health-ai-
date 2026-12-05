@@ -2,22 +2,71 @@
  * Tri-Model Consensus Engine for Lab Report & Prescription Extraction
  * 
  * Pairs Google Gemini 4 Hydrogen & Gemini 4 Argon (Primary Ingestion & OCR)
- * with Anthropic Claude 3.7 Sonnet v1 / 3.5 Sonnet v2 via AWS Bedrock (Mumbai ap-south-1)
- * and NVIDIA Llama-3.1-Nemotron-70B-Instruct via NVIDIA NIM
+ * with AWS Bedrock Mumbai ap-south-1 (Amazon Ergo 1.0 / Qwen3-VL 235B)
+ * and NVIDIA NIM (Nemotron 3.5 Super VL 120B / Nemotron 3.5 Lightning 30B)
  * to achieve near-zero hallucination rates on complex blood panels, decimal precision, and prescriptions.
  * 
  * Verifications performed:
  * - 2-of-3 Quorum Voting & Automatic Decimal Shift Reconciliation (e.g., 14.0 vs 140)
+ * - Independent Multimodal Visual Re-Read when raw image pages are available
  * - Canonical unit normalization and equivalence matching
  * - Flag validation against biological reference bounds
  * - Sound-alike medication verification for prescriptions
  * - Zero-downtime graceful fallback: Tri-Model -> Dual-Model -> Single-Model
  */
 
-import { converseBedrock, BEDROCK_MODELS } from "./bedrockService";
-import { converseNim, NVIDIA_MODELS } from "./nvidiaNimService";
+import { converseBedrock, BEDROCK_MODELS, type BedrockMessageContent } from "./bedrockService";
+import { converseNim, NVIDIA_MODELS, type NimChatMessage } from "./nvidiaNimService";
 import { normalizeObservation } from "./promptFramework";
 import { safeJsonParse } from "../../utils/aiUtils";
+import { getEdgeApiBaseUrl } from "../../lib/geminiClient";
+
+interface EdgeProviderReadiness {
+  bedrockConfigured: boolean;
+  nimConfigured: boolean;
+  checkedAt: number;
+}
+
+let cachedProviderReadiness: EdgeProviderReadiness | null = null;
+const READINESS_TTL_MS = 5 * 60 * 1000;
+
+export function resetProviderReadinessCacheForTests(): void {
+  cachedProviderReadiness = null;
+}
+
+async function getEdgeProviderReadiness(): Promise<{ bedrockConfigured: boolean; nimConfigured: boolean }> {
+  // In Node / Vitest environments, never probe live network for readiness flags
+  if (typeof window === "undefined" || (typeof import.meta !== "undefined" && (import.meta as any).env?.MODE === "test")) {
+    return { bedrockConfigured: true, nimConfigured: true };
+  }
+  if (cachedProviderReadiness && Date.now() - cachedProviderReadiness.checkedAt < READINESS_TTL_MS) {
+    return cachedProviderReadiness;
+  }
+  try {
+    const res = await fetch(`${getEdgeApiBaseUrl()}/api/health`, { method: "GET" });
+    if (res.ok) {
+      const json = (await res.json()) as Record<string, unknown>;
+      cachedProviderReadiness = {
+        bedrockConfigured: json.bedrockConfigured !== false,
+        nimConfigured: json.nimConfigured !== false,
+        checkedAt: Date.now(),
+      };
+      return cachedProviderReadiness;
+    }
+  } catch {
+    // Fail open to let actual call decide
+  }
+  return { bedrockConfigured: true, nimConfigured: true };
+}
+
+function normalizeBedrockImageFormat(mimeType: string): "png" | "jpeg" | "gif" | "webp" | null {
+  const lower = mimeType.trim().toLowerCase();
+  if (lower === "image/png") return "png";
+  if (lower === "image/jpeg" || lower === "image/jpg") return "jpeg";
+  if (lower === "image/webp") return "webp";
+  if (lower === "image/gif") return "gif";
+  return null;
+}
 
 export type ConsensusStatus = "VERIFIED" | "AMENDED" | "DISCREPANCY" | "SINGLE_MODEL_FALLBACK";
 
@@ -228,31 +277,80 @@ OUTPUT RULES:
 
   const auditPrompt = `Audit the following extracted clinical findings. Validate each marker for decimal shifts (e.g., 14.0 vs 140), canonical units, and reference range consistency:\n\n${JSON.stringify(auditPayload, null, 2)}`;
 
-  // Parallel Invocations: AWS Bedrock + NVIDIA NIM
+  // Check cached Edge provider readiness once per session in browser mode
+  const readiness = await getEdgeProviderReadiness();
+  const skipBedrockEffective = Boolean(options?.skipBedrock) || !readiness.bedrockConfigured;
+  const skipNimEffective = Boolean(options?.skipNim) || !readiness.nimConfigured;
+
+  if (skipBedrockEffective && skipNimEffective) {
+    return createFallbackReport("Consensus auditors not configured on edge.");
+  }
+
+  // Upgrade to independent multimodal visual verification when an image file is present (<= 2.5MB base64)
+  const firstVisionImage = (options?.rawFiles || []).find((file) => {
+    const fmt = normalizeBedrockImageFormat(file.mimeType);
+    return fmt !== null && typeof file.base64Data === "string" && file.base64Data.length > 0 && file.base64Data.length <= 2_500_000;
+  });
+
+  const bedrockModelId = firstVisionImage
+    ? BEDROCK_MODELS.QWEN3_VL_235B
+    : BEDROCK_MODELS.AMAZON_ERGO;
+
+  const bedrockUserContent: BedrockMessageContent[] = [{ text: auditPrompt }];
+  if (firstVisionImage) {
+    const fmt = normalizeBedrockImageFormat(firstVisionImage.mimeType);
+    if (fmt) {
+      bedrockUserContent.push({
+        image: {
+          format: fmt,
+          source: { bytes: firstVisionImage.base64Data },
+        },
+      });
+    }
+  }
+
+  const nimModelId = firstVisionImage
+    ? NVIDIA_MODELS.NEMOTRON_SUPER_VL
+    : NVIDIA_MODELS.NEMOTRON_LIGHTNING;
+
+  const nimUserMessage: NimChatMessage = firstVisionImage
+    ? {
+        role: "user",
+        content: [
+          { type: "text", text: auditPrompt },
+          {
+            type: "image_url",
+            image_url: { url: `data:${firstVisionImage.mimeType};base64,${firstVisionImage.base64Data}` },
+          },
+        ],
+      }
+    : { role: "user", content: auditPrompt };
+
+  // Parallel Invocations: AWS Bedrock Mumbai (Ergo-1.0 / Qwen3-VL-235B) + NVIDIA NIM (Super-VL / Lightning)
   const promises: [Promise<any> | null, Promise<any> | null] = [
-    options?.skipBedrock
+    skipBedrockEffective
       ? null
       : converseBedrock({
-          modelId: BEDROCK_MODELS.CLAUDE_3_7_SONNET || BEDROCK_MODELS.CLAUDE_3_5_SONNET,
+          modelId: bedrockModelId,
           systemPrompt: verificationSystemPrompt,
           messages: [
             {
               role: "user",
-              content: [{ text: auditPrompt }],
+              content: bedrockUserContent,
             },
           ],
           inferenceConfig: {
             maxTokens: 4096,
-            temperature: 0.05,
+            ...(bedrockModelId === BEDROCK_MODELS.AMAZON_ERGO ? {} : { temperature: 0.05 }),
           },
         }),
-    options?.skipNim
+    skipNimEffective
       ? null
       : converseNim({
-          model: NVIDIA_MODELS.NEMOTRON_BOLT || NVIDIA_MODELS.NEMOTRON_70B,
+          model: nimModelId,
           messages: [
             { role: "system", content: verificationSystemPrompt },
-            { role: "user", content: auditPrompt },
+            nimUserMessage,
           ],
           temperature: 0.05,
           max_tokens: 4096,
@@ -456,13 +554,15 @@ OUTPUT RULES:
       ? "FULL_CONSENSUS"
       : "HIGH_CONSENSUS";
 
+  const bedrockLabel = firstVisionImage ? "AWS Qwen3-VL 235B (Mumbai)" : "AWS Amazon Ergo 1.0 (Mumbai)";
+  const nimLabel = firstVisionImage ? "NVIDIA Nemotron 3.5 Super VL 120B" : "NVIDIA Nemotron 3.5 Lightning 30B";
   let engineLabel = "Gemini 4 Hydrogen & Gemini 4 Argon Dual-Tier Verification (Google Cloud Vertex AI)";
   if (hasBedrock && hasNim) {
-    engineLabel = "Tri-Model Consensus: Gemini 4 Hydrogen + Claude 3.7 Sonnet + NVIDIA Nemotron-70B";
+    engineLabel = `Tri-Model Consensus: Gemini 4 + ${bedrockLabel} + ${nimLabel}`;
   } else if (hasBedrock) {
-    engineLabel = "Dual-Model Consensus: Gemini 4 Hydrogen + AWS Bedrock Claude";
+    engineLabel = `Dual-Model Consensus: Gemini 4 + ${bedrockLabel}`;
   } else if (hasNim) {
-    engineLabel = "Dual-Model Consensus: Gemini 4 Hydrogen + NVIDIA Nemotron-70B";
+    engineLabel = `Dual-Model Consensus: Gemini 4 + ${nimLabel}`;
   }
 
   return {

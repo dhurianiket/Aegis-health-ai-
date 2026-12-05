@@ -81,7 +81,7 @@ describe("Tri-Model Consensus Extraction Engine", () => {
         ok: true,
         status: 200,
         json: async () => ({
-          model: "nvidia/llama-3.1-nemotron-70b-instruct",
+          model: "nvidia/nemotron-3.5-lightning-30b-a3b",
           choices: [
             {
               message: {
@@ -227,7 +227,7 @@ describe("Tri-Model Consensus Extraction Engine", () => {
 
       const result = await reconcileDualModelConsensus(primaryGeminiExtraction);
 
-      expect(result.consensusSummary.engine).toContain("Dual-Model Consensus: Gemini 4 Hydrogen + AWS Bedrock Claude");
+      expect(result.consensusSummary.engine).toContain("Dual-Model Consensus: Gemini 4 + AWS Amazon Ergo 1.0");
       expect(result.observations[0].consensusStatus).toBe("VERIFIED");
       expect(result.observations[0].modelsAgreed).toContain("gemini");
       expect(result.observations[0].modelsAgreed).toContain("claude");
@@ -279,6 +279,67 @@ describe("Tri-Model Consensus Extraction Engine", () => {
 
       expect(result.consensusSummary.overallConsensus).toBe("SINGLE_MODEL_FALLBACK");
       expect(result.observations[0].discrepancyNote).toContain("skipped by configuration");
+    });
+
+    it("should route raw image scans to multimodal vision auditors (Qwen3-VL 235B + Nemotron 3.5 Super VL 120B)", async () => {
+      const mockAudit = {
+        verifiedMarkers: [
+          {
+            testName: "Hemoglobin",
+            agrees: true,
+            verifiedValue: 13.8,
+            verifiedUnit: "g/dL",
+            verifiedFlag: "NORMAL",
+            discrepancyNote: null,
+          },
+        ],
+        verifiedPrescriptions: [],
+        overallConfidence: 0.99,
+      };
+
+      const mockBedrockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          output: { message: { content: [{ text: JSON.stringify(mockAudit) }] } },
+        }),
+      } as unknown as Response);
+
+      const mockNimFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          choices: [{ message: { content: JSON.stringify(mockAudit) } }],
+        }),
+      } as unknown as Response);
+
+      __setBedrockFetchForTests(mockBedrockFetch);
+      __setNimFetchForTests(mockNimFetch);
+
+      const result = await reconcileDualModelConsensus(
+        {
+          documentType: "lab_report",
+          observations: [{ testName: "Hemoglobin", value: 13.8, unit: "g/dL", flag: "NORMAL" }],
+        },
+        {
+          rawFiles: [{ base64Data: "iVBORw0KGgo=", mimeType: "image/png" }],
+        },
+      );
+
+      expect(result.consensusSummary.overallConsensus).toBe("FULL_CONSENSUS");
+      expect(result.consensusSummary.engine).toContain("Qwen3-VL 235B");
+      expect(result.consensusSummary.engine).toContain("Nemotron 3.5 Super VL 120B");
+
+      const [bedrockUrl, bedrockInit] = mockBedrockFetch.mock.calls[0];
+      expect(bedrockUrl).toContain(encodeURIComponent("qwen.qwen3-vl-235b-a22b"));
+      const bedrockBody = JSON.parse(bedrockInit.body as string);
+      expect(bedrockBody.messages[0].content[1].image.format).toBe("png");
+
+      const [, nimInit] = mockNimFetch.mock.calls[0];
+      const nimBody = JSON.parse(nimInit.body as string);
+      expect(nimBody.model).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
+      expect(nimBody.messages[1].content[1].type).toBe("image_url");
     });
   });
 });

@@ -26,8 +26,8 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`ARCHITECTURE
 | Constants & Env Vars | `UPPER_SNAKE_CASE` | `WORKSPACE_HASHES`, `VITE_EDGE_API_URL`, `SAFETY_CORE` |
 | Functions & Variables | `camelCase` | `evaluateDrugLabContraindications`, `resolvePrimaryProfileId` |
 | Firestore Collections & Fields | `camelCase` | `users/{uid}/specialistChats`, `profileId`, `expireAt`, `createdAt` |
-| Edge Worker API Routes | `kebab-case` / RESTful lowercase | `/api/ai/generate`, `/api/fhir/sync`, `/api/search/clinical` |
-| Unit / Component Test Files | Co-located `__tests__/*.test.ts(x)` or sibling `*.test.ts(x)` | `src/services/__tests__/drugLabEngine.test.ts` |
+| Edge Worker API Routes | `kebab-case` / RESTful lowercase | `/api/ai/generate`, `/api/fhir/sync`, `/api/ai/clinical-search` |
+| Unit / Component Test Files | Co-located `__tests__/*.test.ts(x)` or sibling `*.test.ts(x)` | `src/services/__tests__/drugInteractionService.test.ts`, `src/services/clinical/biometricDiagnosticEngine.test.ts` |
 | Integration / Rules / E2E Tests | `tests/**/*.spec.ts(x)` or `tests/rules/*.test.ts` | `tests/e2e/smoke.spec.ts`, `tests/rules/firestore.rules.test.ts` |
 
 ---
@@ -40,7 +40,7 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`ARCHITECTURE
 - **`src/lib/`:** Core infrastructure singletons and browser/cloud adapters (`firebase/`, `geminiClient.ts`, `three/`, `pretext.ts`, `validation.ts`, `logger.ts`, `auditLogger.ts`, `pwa.ts`).
 - **`src/services/`:** Domain-grouped business logic and engines: `ai/` (multi-model AI, 10 specialists, Coach, safety), `billing/` (Razorpay, coupons, usage), `clinical/` (biomarkers, organ health, drug/lab/food safety, FHIR R4, SNOMED, wearables), `export/` (SBAR, OPD/Phlebotomy PDFs, QR, CSV/FHIR), `integrations/` (ABDM, lab booking, Google Forms, email, GA4 MP), `lounge/` (Lounge v2 storage, consent, pseudonymisation), `privacy/` (DPDP paediatric, zero-knowledge crypto, audit logs), plus 3 cross-cutting workflow modules (`cacheService.ts`, `reminderService.ts`, `uploadPipeline.ts`).
 - **`src/types/`:** Shared TypeScript interfaces & schemas (`medical.ts`, `health.ts`, `ai.ts`, `fhir.ts`, `wearables.ts`, `abdm.ts`, `alerts.ts`, `api.ts`, `ui.ts`).
-- **`src/utils/`:** Pure, side-effect-free helper utilities (`dateUtils.ts`, `calculateBMI.ts`, `trendAnalysis.ts`, `reportComparison.ts`, `security.ts`, `analytics.ts`).
+- **`src/utils/`:** Stateless helpers (`dateUtils.ts`, `calculateBMI.ts`, `trendAnalysis.ts`, `reportComparison.ts`, `security.ts`, `aiUtils.ts`) plus browser/SDK utility adapters (`analytics.ts`, `recaptcha.ts`, `turnstile.ts`; Phase 2 pure-vs-adapter consolidation tracked in `ROADMAP.md`).
 - **`workers/aegishealthai-edge/src/`:** Stateless Cloudflare Edge Worker modules (zero DOM/React imports).
 - **`functions/src/`:** Firebase Cloud Functions v2 (Node 22 TypeScript; explicit parameter types required, zero implicit `any`).
 

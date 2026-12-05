@@ -57,11 +57,14 @@ npm --prefix functions run build
 <!-- AUTO-SYNC:START:env-inventory -->
 | Variable / Secret / Binding | Scope | Primary Declaration |
 | --- | --- | --- |
+| `BEDROCK_API_KEY` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `BEDROCK_MANTLE_API_KEY` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `BEDROCK_MANTLE_ENDPOINT` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
+| `BEDROCK_REGION` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `CF_AI_GATEWAY_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `CF_AIG_TOKEN` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
+| `DISABLE_HMR` | Build / Local Server Env | `vite.config.ts` |
 | `DISCOVERY_ENGINE_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `DISCOVERY_ENGINE_LOCATION` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `FIREBASE_PROJECT_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
@@ -80,15 +83,19 @@ npm --prefix functions run build
 | `HEALTHCARE_FHIR_STORE_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `HEALTHCARE_LOCATION` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `HERMES_COORDINATOR_WEBHOOK` | Cloud Functions Runtime Env | `functions/src/paperclipJulesCoordinator.ts` |
+| `HOST` | Build / Local Server Env | `server.ts` |
+| `IP_RATE_LIMITER` | Cloudflare Worker Binding (Optional) | `workers/aegishealthai-edge/src/index.ts` |
 | `JULES_AUTH_TOKEN` | Cloud Functions Runtime Env | `functions/src/julesWebhook.ts` |
 | `LAB_WEBHOOK_SECRET` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `MODEL_ARMOR_LOCATION` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `MODEL_ARMOR_TEMPLATE_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
+| `NODE_ENV` | Build / Local Server Env | `server.ts` |
 | `NVIDIA_NIM_API_KEY` | Server / Build | `.env.example` |
 | `RECAPTCHA_SECRET_KEY` | GCP Secret Manager (Cloud Functions) | `functions/src/index.ts` |
-| `RESEND_API_KEY` | Cloud Functions Runtime Env | `functions/src/emailService.ts` |
+| `RESEND_API_KEY` | GCP Secret Manager (Cloud Functions) | `functions/src/index.ts` |
 | `TURNSTILE_ENFORCE` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `TURNSTILE_SECRET` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `USER_RATE_LIMITER` | Cloudflare Worker Binding (Optional) | `workers/aegishealthai-edge/src/index.ts` |
 | `VITE_ADMIN_FEEDBACK_FORM_ID` | Public Client (`VITE_*`) | `.env.example` |
 | `VITE_EDGE_API_URL` | Public Client (`VITE_*`) | `.env.example` |
 | `VITE_FEEDBACK_FORM_ID` | Public Client (`VITE_*`) | `.env.example` |
@@ -115,7 +122,7 @@ npm --prefix functions run build
 
 1. **`VITE_GOOGLE_MAPS_PLATFORM_KEY`:** Restricted in GCP strictly to Google Maps JavaScript/Routes/Places APIs for Care Map (`src/components/CareMap/CareMap.tsx`); also mapped via `vite.config.ts` `define`.
 2. **`VITE_FIREBASE_API_KEY`:** Public Firebase web identifier; MUST be locked via GCP API Scope restrictions (Identity Toolkit, Firestore, Storage, Token Service) and NEVER via HTTP Referrer restrictions (see [`AGENTS.md`](AGENTS.md#42-authentication-login-resilience--zero-blank-screen-invariants)).
-3. **`VITE_TURNSTILE_SITE_KEY`:** Public Cloudflare Turnstile widget site key; `.github/workflows/deploy.yml` currently omits passing it explicitly, so CI production builds fall back to the public site key in `src/hooks/useTurnstile.ts:52`.
+3. **`VITE_TURNSTILE_SITE_KEY`:** Public Cloudflare Turnstile widget site key; passed explicitly during CI builds by `.github/workflows/deploy.yml:59` (`secrets.VITE_TURNSTILE_SITE_KEY`), with fallback to the public site key in `src/hooks/useTurnstile.ts:51-53` when unset.
 4. **`VITE_NVIDIA_NIM_API_KEY` Note:** Referenced defensively in `src/services/ai/nvidiaNimService.ts` only for legacy fallback checks; production NIM traffic routes through `POST /api/ai/nim` using the Worker-only secret `NVIDIA_NIM_API_KEY`. Never populate `VITE_NVIDIA_NIM_API_KEY` in production `.env` or CI.
 5. **Cloudflare Rate Limiter Bindings:** `IP_RATE_LIMITER` and `USER_RATE_LIMITER` are optional bindings declared in `workers/aegishealthai-edge/src/index.ts`; when absent in `wrangler.json`, the Worker falls back to per-isolate memory Maps.
 6. **Adding a New Variable:** Always document it in `.env.example` (with a safe non-secret placeholder), verify `npm run check:secrets` passes, and run `npm run docs:sync` so this matrix updates automatically.

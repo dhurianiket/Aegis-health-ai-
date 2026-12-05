@@ -97,7 +97,19 @@ function extractExports(source) {
 
 function lineCount(source) {
   if (!source) return 0;
-  return source.split(/\r?\n/).length;
+  return source.replace(/\r?\n$/, '').split(/\r?\n/).length;
+}
+
+function collectCloudFunctionTriggers() {
+  const fnExports = [];
+  const triggerRe = /^export\s+const\s+([A-Za-z0-9_]+)\s*=\s*(onCall|onRequest|beforeUserCreated|beforeUserSignedIn|onSchedule|onDocumentCreated|onDocumentUpdated|onDocumentDeleted|onDocumentWritten)\b/gm;
+  for (const rel of walkFiles('functions/src', { extRegex: /\.ts$/, excludeTests: true })) {
+    const text = readText(rel);
+    for (const m of text.matchAll(triggerRe)) {
+      fnExports.push([`\`${m[1]}\``, `\`${m[2]}\``, `\`${rel}\``]);
+    }
+  }
+  return fnExports;
 }
 
 function buildMetaSnapshot() {
@@ -112,6 +124,7 @@ function buildMetaSnapshot() {
   const services = walkFiles('src/services', { extRegex: /\.(ts|tsx)$/, excludeTests: true });
   const workerSrc = walkFiles('workers/aegishealthai-edge/src', { extRegex: /\.ts$/, excludeTests: true });
   const fnSrc = walkFiles('functions/src', { extRegex: /\.ts$/, excludeTests: true });
+  const fnTriggers = collectCloudFunctionTriggers();
   const unitTests = [
     ...walkFiles('src', { extRegex: /\.(test|spec)\.(ts|tsx)$/ }),
     ...walkFiles('workers/aegishealthai-edge/src', { extRegex: /\.(test|spec)\.ts$/ }),
@@ -126,7 +139,7 @@ function buildMetaSnapshot() {
       ['Core Frontend Stack', `React \`${pkg.dependencies?.react}\` · Vite \`${pkg.dependencies?.vite}\` · Router \`${pkg.dependencies?.['react-router-dom']}\` · Tailwind \`${pkg.dependencies?.['@tailwindcss/vite']}\` · Three.js \`${pkg.dependencies?.three}\` · Firebase \`${pkg.dependencies?.firebase}\``],
       ['Edge Worker (`wrangler.json`)', `\`${wrangler.name}\` (compat \`${wrangler.compatibility_date}\`, placement \`${wrangler.placement?.mode}\`, AI Gateway \`${wrangler.vars?.CF_AI_GATEWAY_ID}\`)`],
       ['Frontend Modules (`src/`)', `${components.length} components · ${contexts.length} contexts · ${hooks.length} hooks · ${services.length} services`],
-      ['Backend & Edge Modules', `1 Express shell (\`server.ts\`) · ${workerSrc.length} Edge Worker modules · ${fnSrc.length} Cloud Functions modules`],
+      ['Backend & Edge Modules', `1 Express shell (\`server.ts\`) · ${workerSrc.length} Edge Worker modules · ${fnSrc.length} Cloud Functions modules (${fnTriggers.length} Gen 2 triggers)`],
       ['Automated Test Files', `${unitTests.length} Vitest/Playwright test suites across \`src/\`, \`workers/\`, and \`tests/\``],
       ['CI/CD Workflows (`.github/workflows/`)', `${workflows.length} active workflow files`],
     ]
@@ -273,25 +286,19 @@ function buildFirestoreRulesMatrix() {
 function buildApiRoutesMatrix() {
   const wrangler = readJson('workers/aegishealthai-edge/wrangler.json');
   const workerIndex = readText('workers/aegishealthai-edge/src/index.ts');
-  const fnIndex = readText('functions/src/index.ts');
-  const julesTs = readText('functions/src/julesWebhook.ts');
 
   const routePatterns = (wrangler.routes || []).map((r) => `\`${r.pattern}\` (zone \`${r.zone_name}\`)`).join(', ');
   const corsMatch = workerIndex.match(/const\s+ALLOWED_ORIGINS\s*=\s*new\s+Set\(\[([\s\S]*?)\]\)/);
   const origins = corsMatch ? Array.from(corsMatch[1].matchAll(/"([^"]+)"/g)).map((m) => `\`${m[1]}\``) : [];
+  const allowMethodsMatch = workerIndex.match(/"Access-Control-Allow-Methods":\s*"([^"]+)"/);
+  const allowMethods = allowMethodsMatch ? `\`${allowMethodsMatch[1]}\`` : '_not parsed_';
 
   const workerPaths = new Set();
   for (const m of workerIndex.matchAll(/pathname\s*===\s*"([^"]+)"/g)) {
     workerPaths.add(m[1]);
   }
 
-  const fnExports = [];
-  for (const m of fnIndex.matchAll(/^export\s+const\s+([A-Za-z0-9_]+)\s*=\s*(onCall|onRequest|beforeUserCreated)\b/gm)) {
-    fnExports.push([`\`${m[1]}\``, `\`${m[2]}\``, '`functions/src/index.ts`']);
-  }
-  for (const m of julesTs.matchAll(/^export\s+const\s+([A-Za-z0-9_]+)\s*=\s*(onCall|onRequest)\b/gm)) {
-    fnExports.push([`\`${m[1]}\``, `\`${m[2]}\``, '`functions/src/julesWebhook.ts`']);
-  }
+  const fnExports = collectCloudFunctionTriggers();
 
   const workerVarRows = Object.entries(wrangler.vars || {}).map(([k, v]) => [`\`${k}\``, `\`${v}\``]);
 
@@ -305,6 +312,7 @@ function buildApiRoutesMatrix() {
         ['`workers_dev` / `preview_urls`', `\`${String(wrangler.workers_dev)}\` / \`${String(wrangler.preview_urls)}\``],
         ['Smart Placement & Compat', `\`${wrangler.placement?.mode}\` · \`${wrangler.compatibility_date}\` · ${(wrangler.compatibility_flags || []).map((f) => `\`${f}\``).join(', ')}`],
         ['CORS `ALLOWED_ORIGINS`', origins.join(', ') || '_not parsed_'],
+        ['CORS `Access-Control-Allow-Methods`', allowMethods],
         ['Detected Worker Path Literals', Array.from(workerPaths).sort().map((p) => `\`${p}\``).join(', ')],
       ]
     ),
@@ -374,14 +382,14 @@ function buildEnvInventory() {
     }
   }
   const workerIndex = readText('workers/aegishealthai-edge/src/index.ts');
-  const envIface = workerIndex.match(/export\s+interface\s+Env\s*\{([\s\S]*?)\}/);
+  const envIface = workerIndex.match(/export\s+interface\s+Env\s*\{([\s\S]*?)\n\}/);
   if (envIface) {
     for (const m of envIface[1].matchAll(/^\s*([A-Z0-9_]+)\??:\s*([^;]+);/gm)) {
       const k = m[1];
       const t = m[2].trim();
       if (!seen.has(k)) {
         seen.add(k);
-        const scope = t.includes('RateLimit')
+        const scope = t.includes('RateLimit') || t.includes('limit(') || /_RATE_LIMITER$/.test(k)
           ? 'Cloudflare Worker Binding (Optional)'
           : 'Cloudflare Worker Secret / Env (Server-Only)';
         rows.push([`\`${k}\``, scope, '`workers/aegishealthai-edge/src/index.ts`']);
@@ -389,8 +397,9 @@ function buildEnvInventory() {
     }
   }
 
-  // 4. Cloud Functions secrets & process.env
-  for (const rel of walkFiles('functions/src', { extRegex: /\.ts$/ })) {
+  // 4. Cloud Functions secrets (pass 1: Secret Manager declarations) & runtime process.env (pass 2)
+  const fnFiles = walkFiles('functions/src', { extRegex: /\.ts$/ });
+  for (const rel of fnFiles) {
     const text = readText(rel);
     for (const m of text.matchAll(/secrets:\s*\[([^\]]+)\]/g)) {
       for (const sm of m[1].matchAll(/["']([A-Z0-9_]+)["']/g)) {
@@ -401,11 +410,26 @@ function buildEnvInventory() {
         }
       }
     }
+  }
+  for (const rel of fnFiles) {
+    const text = readText(rel);
     for (const m of text.matchAll(/process\.env\.([A-Z0-9_]+)/g)) {
       const k = m[1];
       if (!seen.has(k)) {
         seen.add(k);
         rows.push([`\`${k}\``, 'Cloud Functions Runtime Env', `\`${rel}\``]);
+      }
+    }
+  }
+
+  // 4b. Root build/dev tooling env vars (vite.config.ts, server.ts)
+  for (const rel of ['vite.config.ts', 'server.ts']) {
+    const text = readText(rel);
+    for (const m of text.matchAll(/process\.env\.([A-Z0-9_]+)/g)) {
+      const k = m[1];
+      if (!seen.has(k)) {
+        seen.add(k);
+        rows.push([`\`${k}\``, 'Build / Local Server Env', `\`${rel}\``]);
       }
     }
   }

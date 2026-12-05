@@ -9,7 +9,7 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`SECURITY.md`
 Aegis Health AI exposes **three distinct backend runtimes** plus direct public clinical/payment APIs from the browser:
 
 1. **Cloudflare Edge Worker (`workers/aegishealthai-edge` at `https://api.aegishealthai.co.in`):** Production API gateway handling all AI inference, Model Armor, Dosing Guard, Cloud Healthcare FHIR R4, Vertex Clinical Search, Cloud TTS, Air Quality, Turnstile verification, NVIDIA NIM, AWS Bedrock Mantle, and HMAC Lab Webhooks (16 routes total).
-2. **Firebase Cloud Functions Gen 2 (`functions/src/`, default `us-central1`):** 6 deployed triggers handling Auth Blocking (`beforeUserCreated`), Resend transactional/login emails, reCAPTCHA v3 verification, founder phone linking, and GitHub -> Jules webhooks.
+2. **Firebase Cloud Functions Gen 2 (`functions/src/`, default `us-central1`):** **7** deployed triggers handling Auth Blocking (`beforeUserCreated`), Resend transactional/login emails, reCAPTCHA v3 verification, founder phone linking, DPDP Act 2023 Sec 12 server-side erasure (`requestDpdpErasure`), and GitHub -> Jules webhooks.
 3. **Local Express Shell (`server.ts`, `127.0.0.1:3000`):** Minimal Node 22 dev/static host (`GET /api/health` + Vite middleware / `dist/` static fallback). Contains **zero** AI, FHIR, or business logic.
 
 ---
@@ -55,8 +55,7 @@ sequenceDiagram
 ## 3. Cloudflare Edge Worker API (`workers/aegishealthai-edge`)
 
 ### 3.1 Cross-Cutting Edge Controls
-- **CORS Allowlist (`workers/aegishealthai-edge/src/index.ts:88-95`):** `https://aegishealthai.co.in`, `https://www.aegishealthai.co.in`, `https://aegis-health-app-90697.web.app`, `https://aegis-health-app-90697.firebaseapp.com`, `http://localhost:5173`, `http://localhost:4173`. Unknown origins fall back to `https://aegishealthai.co.in` (never reflects arbitrary origins).
-  - **Known CORS Bug (`index.ts:465`):** `Access-Control-Allow-Methods` currently declares `"POST, GET, OPTIONS"` and **omits `DELETE`**, which blocks cross-origin browser preflights to `DELETE /api/fhir/records`.
+- **CORS Allowlist (`workers/aegishealthai-edge/src/index.ts:88-95, 465`):** `https://aegishealthai.co.in`, `https://www.aegishealthai.co.in`, `https://aegis-health-app-90697.web.app`, `https://aegis-health-app-90697.firebaseapp.com`, `http://localhost:5173`, `http://localhost:4173`. Unknown origins fall back to `https://aegishealthai.co.in` (never reflects arbitrary origins). `Access-Control-Allow-Methods` allows `"POST, GET, DELETE, OPTIONS"` (enabling browser preflights for `DELETE /api/fhir/records`).
 - **Authentication (`index.ts:98-238`):** Strictly Firebase RS256 ID Tokens verified via native WebCrypto against `https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com` (cached 6h). Zero static shared secret fallback. *(Note: `X-Firebase-AppCheck` is listed in CORS headers, but is not read or verified in Worker code.)*
 - **Payload Protection (`payloadSecurity.ts`):** Rejects `__proto__`, `constructor`, and `prototype` recursively (depth 20) with `400`, and enforces per-route payload caps (`413`).
 - **Rate Limiting (`index.ts:352-457`):** Uses `CF-Connecting-IP` (ignores spoofable `X-Forwarded-For`). Invokes optional `IP_RATE_LIMITER`/`USER_RATE_LIMITER` bindings (currently unbound in `wrangler.json`) and always enforces isolate-local 60s sliding maps (max 10,000 entries), returning `429` + `Retry-After`.
@@ -71,7 +70,7 @@ sequenceDiagram
 | 3 | `ANY /api/health`, `/health` | None | None | N/A | Readiness flags: `vertexAiConfigured`, `clinicalSearchConfigured`, `fhirStoreConfigured`, `fhirRegion`, `modelArmorConfigured`, `cloudTtsConfigured`, `airQualityConfigured` | `200 JSON` |
 | 4 | `POST /api/fhir/sync` | Firebase RS256 JWT | IP 30 / UID 20 | 2 MB | Sanitizes FHIR R4 Bundle (max 150 entries; 7 allowed types), pins tenant prefix `u-<16hex(SHA256(uid))>`, executes idempotent `PUT` transaction on Cloud Healthcare FHIR (`asia-south1`) | `200`, `X-AI-Provider: cloud-healthcare-fhir`; `400/401/413/429/499/502/503` |
 | 5 | `GET /api/fhir/status` | Firebase RS256 JWT | IP 30 / UID 20 | N/A | Checks `Patient/{prefix}-self` + parallel `_summary=count` for `Observation`, `DiagnosticReport`, `DocumentReference` | `200 { configured, synced, counts }`; `401/429/499/502/503` |
-| 6 | `DELETE /api/fhir/records` | Firebase RS256 JWT | IP 30 / UID 20 | N/A | Searches up to 100 resources/type, verifies `id.startsWith(prefix + "-")`, executes cascading FHIR transaction `DELETE` (children then `Patient`) | `200 { status: "deleted", deletedCount }`; *(missing `DELETE` in CORS Allow-Methods)* |
+| 6 | `DELETE /api/fhir/records` | Firebase RS256 JWT | IP 30 / UID 20 | N/A | Searches up to 100 resources/type, verifies `id.startsWith(prefix + "-")`, executes cascading FHIR transaction `DELETE` (children then `Patient`) | `200 { status: "deleted", deletedCount }`; `401/429/499/502/503` |
 | 7 | `POST /api/audio/synthesize` | Firebase RS256 JWT | IP 30 / UID 20 | 16 KB | Strips markdown, caps 3,000 chars, clamps `speakingRate [0.75, 1.75]`, 10 Indic languages -> `texttospeech.googleapis.com/v1/text:synthesize` (`MP3`) | `200 { audioContent, contentType: "audio/mpeg", provider }`; `X-AI-Provider: google-cloud-tts` |
 | 8 | `POST /api/environment/air-quality` | Firebase RS256 JWT | IP 30 / UID 20 | 4 KB | Validates `latitude [-90,90]`, `longitude [-180,180]` -> `airquality.googleapis.com/v1/currentConditions:lookup` | `200 { aqi, category, dominantPollutant, pm25, pm10, healthAdvice }`; `X-AI-Provider: google-air-quality` |
 | 9 | `POST /api/turnstile/verify` | None | IP 30 | 8 KB | Verifies `body.token` or `X-Turnstile-Token` via `challenges.cloudflare.com/turnstile/v0/siteverify` + hostname allowlist | `200 { success: true }`, `400`, `413`, `429`, `500` |
@@ -91,11 +90,12 @@ All Gen 2 Cloud Functions deploy to default region **`us-central1`** (Node 22 ru
 
 | Export | Trigger Type | Auth / Verification | Secrets / Env | Behavior & Contract |
 | --- | --- | --- | --- | --- |
-| `verifyRecaptcha` (`functions/src/index.ts:73-94`) | `onCall` | Unauthenticated; proto-guarded plain object | `RECAPTCHA_SECRET_KEY` | Calls Google `recaptcha/api/siteverify` (URL-encoded); requires `success && score >= 0.5`. Returns `{ verified: true }`. *(Currently unused by `UploadCenter.tsx`.)* |
-| `linkFounderPhoneNumber` (`index.ts:101-153`) | `onCall` | Firebase Auth + `email === "dhurianiket@gmail.com"` + `email_verified === true` | None | Deletes any orphaned UID holding `+919969330257` and updates founder UID's `phoneNumber`. |
-| `beforeCreate` (`index.ts:162-226`) | `beforeUserCreated` Auth Blocking | Identity Platform hook | None | Blocks password/email signups with malformed addresses, reserved TLDs (`.invalid`, `.test`, `.example`, `.localhost`), and 16 disposable email domains (OWASP A07:2025). |
-| `sendClinicalEmail` (`index.ts:231-284`) | `onCall` | Firebase Auth + **`request.auth.token.admin === true`** | `RESEND_API_KEY` | Accepts `{ to, subject, text }` (explicitly rejects raw `html`), escapes HTML, wraps in `renderEmailLayout`, sends via Resend (`care@aegishealthai.co.in`). |
-| `notifyLogin` (`index.ts:286-318`) | `onCall` | Firebase Auth + `token.email` | `RESEND_API_KEY` | Sends login notification email strictly to caller's verified `token.email` with `{ deviceType?, userAgent? }`. |
+| `verifyRecaptcha` (`functions/src/index.ts:76-97`) | `onCall` | Unauthenticated; proto-guarded plain object | `RECAPTCHA_SECRET_KEY` | Calls Google `recaptcha/api/siteverify` (URL-encoded); requires `success && score >= 0.5`. Returns `{ verified: true }`. *(Currently unused by `UploadCenter.tsx`.)* |
+| `linkFounderPhoneNumber` (`index.ts:104-156`) | `onCall` | Firebase Auth + `email === "dhurianiket@gmail.com"` + `email_verified === true` | None | Deletes any orphaned UID holding `+919969330257` and updates founder UID's `phoneNumber`. |
+| `beforeCreate` (`index.ts:165-233`) | `beforeUserCreated` Auth Blocking | Identity Platform hook | None | Blocks password/email signups with malformed addresses, RFC 2606 reserved domains (`example.com`, `example.org`, `example.net`), reserved TLDs (`.invalid`, `.test`, `.example`, `.localhost`), and 16 disposable email domains (OWASP A07:2025). |
+| `sendClinicalEmail` (`index.ts:238-291`) | `onCall` | Firebase Auth + **`request.auth.token.admin === true`** | `RESEND_API_KEY` | Accepts `{ to, subject, text }` (explicitly rejects raw `html`), escapes HTML, wraps in `renderEmailLayout`, sends via Resend (`care@aegishealthai.co.in`). |
+| `notifyLogin` (`index.ts:293-325`) | `onCall` | Firebase Auth + `token.email` | `RESEND_API_KEY` | Sends login notification email strictly to caller's verified `token.email` with `{ deviceType?, userAgent? }`. |
+| `requestDpdpErasure` (`index.ts:333-428`) | `onCall` | Firebase Auth (`request.auth.uid`) + proto-guarded plain object + validated `profileId` / `receiptId` | None | Persists tamper-proof DPDP Act 2023 Sec 12 erasure receipt to `users/{uid}/erasureRequests/{receiptId}` (72h SLA). When `immediate: true`, deletes profile-scoped Firestore records (`documents`, `labResults`, `medications`, `summaries`, `wearableTelemetry`), owned Firebase Storage blobs (`users/{uid}/...`), and recursively deletes `users/{uid}/profiles/{profileId}`, updating status to `COMPLETED`. |
 | `handleGitHubWebhook` (`julesWebhook.ts:42-202`) | `onRequest` HTTP | Constant-time HMAC-SHA256 on `req.rawBody` (`x-github-signature-256`) | `GITHUB_WEBHOOK_SECRET`, `GEMINI_API_KEY` (+ runtime `GCP_PROJECT_ID`, `JULES_AUTH_TOKEN`/`GOOGLE_ADC_TOKEN`) | On GitHub `issues` `labeled` (`jules-fix` \| `jules-feature`), fails closed `503` if Jules token missing; otherwise creates a Jules session and logs to `users/developer_agent_jules/julesSessions/{sessionId}`. |
 
 ### Non-Trigger Modules Exported from `functions/src/`
@@ -125,6 +125,7 @@ All Gen 2 Cloud Functions deploy to default region **`us-central1`** (Node 22 ru
 | `workers_dev` / `preview_urls` | `false` / `false` |
 | Smart Placement & Compat | `smart` · `2026-09-20` · `nodejs_compat`, `enable_request_signal` |
 | CORS `ALLOWED_ORIGINS` | `https://aegishealthai.co.in`, `https://www.aegishealthai.co.in`, `https://aegis-health-app-90697.web.app`, `https://aegis-health-app-90697.firebaseapp.com`, `http://localhost:5173`, `http://localhost:4173` |
+| CORS `Access-Control-Allow-Methods` | `POST, GET, DELETE, OPTIONS` |
 | Detected Worker Path Literals | `/.well-known/security.txt`, `/api/ai/bedrock`, `/api/ai/bedrock/models`, `/api/ai/clinical-search`, `/api/ai/generate`, `/api/ai/nim`, `/api/audio/synthesize`, `/api/bedrock/converse`, `/api/environment/air-quality`, `/api/fhir/records`, `/api/fhir/status`, `/api/fhir/sync`, `/api/health`, `/api/integrations/lab/webhook`, `/api/turnstile/verify`, `/health`, `/security.txt` |
 
 ### Worker Plaintext `vars` (`wrangler.json`)
@@ -133,6 +134,7 @@ All Gen 2 Cloud Functions deploy to default region **`us-central1`** (Node 22 ru
 | `FIREBASE_PROJECT_ID` | `aegis-health-app-90697` |
 | `CLOUDFLARE_ACCOUNT_ID` | `ca163e8753d019d7dfa1937535d7ea57` |
 | `CF_AI_GATEWAY_ID` | `aegishealthai` |
+| `BEDROCK_REGION` | `ap-south-1` |
 | `BEDROCK_MANTLE_ENDPOINT` | `https://bedrock-mantle.us-east-1.api.aws/v1` |
 | `GCP_VERTEX_LOCATION` | `global` |
 | `DISCOVERY_ENGINE_ID` | `aegis-clinical-search` |
@@ -162,9 +164,10 @@ All Gen 2 Cloud Functions deploy to default region **`us-central1`** (Node 22 ru
 ### Standard Error Response Shape (Edge Worker)
 ```json
 {
-  "error": "Human-readable safe summary (zero stack traces or PHI)",
+  "error": "Prompt Rejected by Security Policy",
+  "message": "Human-readable safe summary (zero stack traces or PHI)",
   "code": "MODEL_ARMOR_BLOCKED",
-  "requestId": "cf-ray-or-trace-id"
+  "request_id": "cf-ray-or-trace-id"
 }
 ```
 

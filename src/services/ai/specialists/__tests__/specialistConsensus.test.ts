@@ -27,7 +27,7 @@ describe("Specialist Consensus & Clinical Safety Co-Pilot", () => {
         ok: true,
         status: 200,
         json: async () => ({
-          model: "nvidia/llama-3.1-nemotron-70b-instruct",
+          model: "nvidia/nemotron-3.5-lightning-30b-a3b",
           choices: [{ message: { content: JSON.stringify(mockNimAudit) } }],
         }),
       } as unknown as Response),
@@ -42,7 +42,7 @@ describe("Specialist Consensus & Clinical Safety Co-Pilot", () => {
     expect(result.safetyPassed).toBe(true);
     expect(result.redFlagDetected).toBe(false);
     expect(result.guidelineAdherence).toBe(true);
-    expect(result.auditorModel).toBe("nvidia/llama-3.1-nemotron-70b-instruct");
+    expect(result.auditorModel).toBe("nvidia/nemotron-3.5-lightning-30b-a3b");
   });
 
   it("should flag red-flag emergency when user reports acute chest pain symptoms", async () => {
@@ -61,7 +61,7 @@ describe("Specialist Consensus & Clinical Safety Co-Pilot", () => {
         ok: true,
         status: 200,
         json: async () => ({
-          model: "nvidia/llama-3.1-nemotron-70b-instruct",
+          model: "nvidia/nemotron-3.5-lightning-30b-a3b",
           choices: [{ message: { content: JSON.stringify(mockNimAudit) } }],
         }),
       } as unknown as Response),

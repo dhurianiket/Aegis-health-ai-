@@ -76,7 +76,7 @@ Update the corresponding `/docs/*.md` file whenever behavior changes:
 - **Dual-Mode OAuth & Redirect Settling (`src/context/AuthContext.tsx`):**
   - `initializeAuth()` MUST await `getRedirectResult(auth)` (with 20s safety timeout) before settling `authLoading = false`.
   - Never let an initial transient `null` from `onAuthStateChanged` redirect away while a redirect exchange is in flight.
-  - On mobile/popup-blocked flows using `signInWithRedirect`, return early without calling `navigate('/dashboard')`.
+  - On embedded-iframe or popup-blocked flows using `signInWithRedirect`, return early without calling `navigate('/dashboard')`.
   - Use Firebase Authentication (`browserLocalPersistence`) as the sole identity provider; navigate post-login with React Router `<Navigate to="/dashboard" replace />` rather than `window.location.replace()`.
 - **No HTTP Referrer Restrictions on Firebase Browser Key:** Enforce security via GCP API Target/Scope restrictions (Identity Toolkit, Firestore, Storage, Token Service) — never HTTP Referrer restrictions (which break mobile WebViews, OAuth redirects, and Service Workers with `API_KEY_HTTP_REFERRER_BLOCKED`).
 - **Viewport Render Guarantee (`src/App.tsx`, `src/MainApp.tsx`):** Never create a state where an authenticated user hits neither `<ConsentScreen>` nor the active dashboard. Exempt admin/reviewer accounts (`dhurianiket@gmail.com`, `reviewer@aegishealthai.co.in`) must always resolve deterministically with auto-granted consent.

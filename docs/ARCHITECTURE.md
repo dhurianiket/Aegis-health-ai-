@@ -26,17 +26,17 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`DECISIONS.md
 | `/blog-cbc`, `/blog-cbc.html` | `BlogCBC` | Lazy | Public + prerendered SEO HTML |
 | `/engineering-playbook`, `/engineering-playbook.html` | `EngineeringPlaybook` | Lazy | Public + prerendered SEO HTML |
 | `/privacy-policy`, `/terms-of-service` | `PrivacyPolicy`, `TermsOfService` | Lazy | Public + prerendered SEO HTML |
-| `/dashboard?share=<id>&uid=<uid>` (or `/demo?...`, `*`) | `SharedProfile` (short-circuit inside `MainApp.tsx:292-298`) | Lazy | **No `/share/:id` route exists.** `qrCodeService.ts:33` emits `${origin}?share=...&uid=...` (root path `/`), which hits `PublicLandingPageRoute` if unauthenticated unless navigated to `/dashboard?share=...&uid=...`. |
+| `/dashboard?share=<id>&uid=<uid>` (or `/demo?...`, `*`) | `SharedProfile` (short-circuit inside `MainApp.tsx:292-298`) | Lazy | **No `/share/:id` route exists.** `src/services/export/qrCodeService.ts:33` emits `${baseUrl}/dashboard?share=...&uid=...` so `MainApp`'s `SharedProfile` handler mounts directly even when unauthenticated. (External reads of `users/{uid}/shares/*` remain intentionally owner/admin-only in `firestore.rules:155-158` until a token-scoped share-read Cloud Function is added.) |
 
 ### 1.3 Workspace Tabs, Navigation & Error Boundaries
 - **13 Workspace Tabs (`src/MainApp.tsx:89-103`):** `home`, `upload`, `reports`, `trends`, `sbar`, `specialist`, `medications`, `settings`, `profile`, `admin`, `family`, `caremap`, `calendar` (synced to URL hash `#tab` and initial `?tab=`).
   - `admin` tab is gated in UI to `normalizeEmail(user?.email) === "dhurianiket@gmail.com"` (and enforced in Firestore via custom claim `request.auth.token.admin == true`).
   - Authenticated non-reviewer users with `isConsentGranted === false || null` are gated by `ConsentScreen` (`reviewer@aegishealthai.co.in` and `dhurianiket@gmail.com` bypass).
-  - Global shortcuts: `Cmd+K` / `Ctrl+K` toggles `ClinicalProtocolSearchModal`; `Escape` closes active modals.
-  - Note: Selecting `sbar` renders `<ClinicalHandover />` in main content and also triggers `<SBARPreview isOpen={true} />` (`MainApp.tsx:793`).
+  - Global shortcuts: `Cmd+K` / `Ctrl+K` toggles `ClinicalProtocolSearchModal`; `Escape` closes active workspace modals (`MainApp.tsx:237-257`), and `ClinicalProtocolSearchModal.tsx:219-233` handles two-step `Escape` (collapses an open protocol detail drawer first, then closes the Spotlight modal).
+  - Note: Selecting `sbar` renders `<ClinicalHandover />` in main content and also triggers `<SBARPreview isOpen={true} />` (`MainApp.tsx:793`). `SBARPreview.tsx:52-91` exports `normalizeSbarInput()` so it seamlessly accepts both raw markdown SBAR strings and structured `SBARStructuredInput` objects (such as Guest Demo Mode's `DEMO_SBAR`).
 - **Desktop Sidebar vs Mobile Dock (`src/components/Header/AppNav.tsx`):**
   - Desktop (`md:flex w-64`): All workspace tabs + `Aura AI` chat modal trigger + NVIDIA Inception footer badge.
-  - Mobile Bottom Dock: 6 buttons (`Home`, `Reports`, FAB `Upload`, `Trends`, `Aura AI`, `More` with incomplete-profile red dot) + `More` BottomSheet (note: `Family Hub` is currently desktop-sidebar only).
+  - Mobile Bottom Dock: 6 buttons (`Home`, `Reports`, FAB `Upload`, `Trends`, `Aura AI`, `More` with incomplete-profile red dot) + `More` BottomSheet (includes `Family Hub` at `AppNav.tsx:300-308`).
 - **4-Tier Error Boundary Hierarchy:**
   1. `GlobalErrorBoundary` (`src/main.tsx:13-30`) — root fallback with manual reload.
   2. `ErrorBoundary` (`src/components/ErrorBoundary.tsx`) — wraps tab container in `MainApp`, auto-reloads once on dynamic chunk error via `sessionStorage["aegis_reloaded_from_chunk_error"]`.
@@ -66,7 +66,7 @@ flowchart TD
   - `scopeInteractionsToMedications` requires **both** `rxcuiA` and `rxcuiB` to belong to the active profile's scoped medications.
   - Evaluates `evaluateDrugLabContraindications(medications, labBiomarkers)`, fetches optional Google Form intake answers, computes BMI, and exports deduplicated `supplementaryContext` for Specialist Lounge.
 - **`useWearableTelemetry.ts` (Zero-Fake-Vitals Invariant):** Subscribes to `users/{uid}/wearableTelemetry` and strips/deletes synthetic `telemetry-*`/`mock-*`/`demo-*` records or disconnected provider docs so unconnected users see `null` (`--`).
-- **`useCoach.ts`:** Loads RAG `getPatientContext`, detects summary trigger phrases, streams `getCoachResponse`, and runs post-stream `runSafetyCheck`.
+- **`useCoach.ts`:** Loads RAG `getPatientContext`, detects summary trigger phrases, streams `getCoachResponse`, and runs post-stream `runSafetyCheck(assistantContent, { isMinor })` (`useCoach.ts:90-91`, enforcing DPDP Act 2023 Sec 9 paediatric notices and India `112`/`108` emergency disclaimers).
 - **`useGraphicsTier.ts`:** Returns `Tier 0` (no WebGL), `Tier 1` (WebGL with reduced motion / `saveData` / slow network / `<=4` cores / `<=4GB` RAM), or `Tier 2` (full 3D IBL + particles). Never downgrades WebGL devices to 2D.
 - **`useTurnstile.ts`:** Lazily loads `challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` and registers the global token provider consumed by `geminiClient.ts`.
 - **Theme Contrast Opt-Outs (`src/index.css:789-868`):**
@@ -154,7 +154,7 @@ Every guide carries the `(AI)` suffix (India Telemedicine Practice Guidelines 20
 ### 4.3 Provider Wiring Notes (Verified in Code)
 - **Vertex AI + AI Studio Fallback:** Live primary/secondary inference path for extraction, SBAR, Aura Coach, Specialist Lounge, entity extraction, and shared genetic risk analysis.
 - **NVIDIA NIM (`nvidiaNimService.ts`):** Live when `NVIDIA_NIM_API_KEY` is configured on the Edge Worker (used by `consensusExtractionService` and `biochemicalClashService`). Note: `specialistConsensus.ts` and `indicAmbientScribeService.ts` are implemented and unit-tested, but currently have zero UI callers.
-- **AWS Bedrock Mantle (`bedrockService.ts`):** Optional when `BEDROCK_MANTLE_API_KEY` is set. **Known Contract Mismatch:** `converseBedrock()` (used by `consensusExtractionService`) sends a Bedrock Converse request shape to `/api/bedrock/converse`, whereas the Worker forwards OpenAI `chat/completions` format (returning `choices[0].message.content`, which `extractBedrockText()` does not parse), causing consensus to degrade cleanly to Gemini/NIM. `generateBedrockChat()` matches the Worker OpenAI contract properly but currently has no UI caller.
+- **AWS Bedrock Mantle (`bedrockService.ts`):** Optional when `BEDROCK_MANTLE_API_KEY` is set. Browser calls from `converseBedrock()` (`bedrockService.ts:232-248`) map directly to the Edge Worker's OpenAI-compatible Mantle contract (`{ model, messages, temperature, max_tokens }`), and `extractBedrockText()` (`L132-148`) parses both OpenAI `choices[0].message.content` and native Bedrock Converse response shapes. `generateBedrockChat()` is invoked by `evaluateClinicalConsensus()` (`L531`).
 
 ---
 
@@ -167,7 +167,7 @@ Every guide carries the `(AI)` suffix (India Telemedicine Practice Guidelines 20
 | **Deterministic Clinical Engines** | `biometricDiagnosticEngine.ts`, `organHealthService.ts`, `biomarkerTrajectoryService.ts`, `drugLabEngine.ts`, `foodInteractionService.ts`, `fhirService.ts`, `snomedService.ts`, `sourceGroundedService.ts` | 100% deterministic client-side computation: 6-organ scoring, OLS+EMA +30/+60/+90d trajectories, 6 drug-lab contraindication rules across 7 drug classes, 6 Indian-diet food-drug rules, 60+ LOINC + 14 SNOMED FHIR R4 bundle exporter, and 24 clinical guidelines. |
 | **PDF & Document Exporters** | `pdfExportService.ts`, `opdConsultationPdfService.ts`, `phlebotomyRequisitionPdfService.ts`, `sbarGenerationService.ts` | Client-side `jsPDF` + `html-to-image` (DOMPurify/native `setHTML` sanitized OPD cards with ABDM Scan & Share QR; vector phlebotomy slips; Firestore-cached SBAR `v2.1`). |
 | **Hybrid (Real Parser + Simulated Sync)** | `wearableService.ts`, `healthSyncService.ts` | **Real:** Web Bluetooth GATT (`heart_rate`, `health_thermometer`, `battery_service`) + bounded 512 KB ReDoS-safe Apple Health XML/JSON & Google Health JSON file parsers persisted to Firestore. **Simulated:** `syncAppleHealth()` / `syncGoogleHealth()` cloud buttons generate local in-range readings (no HealthKit/Health Connect OAuth SDK). |
-| **Client-Side Sandbox / Simulated** | `abdmService.ts`, `integrations/labBookingService.ts` | **ABDM (`abdmService.ts`):** Simulated M1/M2/M3 flows persisted in `sessionStorage`/`localStorage` (zero live NHA calls). **Lab Booking (`labBookingService.ts`):** Static 6-package catalog + local WebCrypto booking IDs (no live partner dispatch API yet; inbound `/api/integrations/lab/webhook` exists as a signed stub on the Edge Worker). |
+| **Client-Side Sandbox / Simulated** | `abdmService.ts`, `labBookingService.ts` | **ABDM (`integrations/abdmService.ts`):** Simulated M1/M2/M3 flows persisted in `sessionStorage`/`localStorage` (zero live NHA calls). **Lab Booking (`integrations/labBookingService.ts`):** Static 6-package catalog + local WebCrypto booking IDs (no live partner dispatch API yet; inbound `/api/integrations/lab/webhook` exists as a signed stub on the Edge Worker). |
 | **Billing & Beta Quota** | `razorpayService.ts`, `couponService.ts`, `usageService.ts` | Loads live `checkout.razorpay.com/v1/checkout.js` (note: `PricingModal.tsx:72` creates client-side `orderId` without server Razorpay Orders API or server-side HMAC verification). `usageService.ts` currently grants `allowed: true, limit: Infinity` under Early Access Beta. |
 
 ---
@@ -190,7 +190,7 @@ flowchart LR
 - **Versioned NIH HRA (CC BY 4.0) Assets (`src/lib/three/anatomy.ts`, `public/models/`):**
   - Male: `nih-human-anatomy-male.v3.glb` (221 KB) + `nih-human-anatomy-male.v3.raw.glb` (801 KB).
   - Female: `nih-human-anatomy-female.v3.glb` (231 KB) + `nih-human-anatomy-female.v3.raw.glb` (838 KB).
-  - `*.glb` is served with `max-age=31536000, immutable` (`firebase.json:85-92`) and bypassed by `/sw.js:59`, so every geometry change must bump the `.vN` filename suffix.
+  - `*.glb` is served with `max-age=31536000, immutable` (`firebase.json:75-83`) and bypassed by `/sw.js:59`, so every geometry change must bump the `.vN` filename suffix.
 - **10 Interactive Organ Meshes (`ANATOMICAL_ORGAN_MAP`):** `brain` (hematology/B12), `heart` (cardiovascular), `lungs` (pulmonary), `liver` (hepatic), `pancreas` (metabolic), `kidney_left` & `kidney_right` (renal), `spleen` (hematology), `uterus` (metabolic, female GLB), `vasculature` (hematology) + `body_shell` custom GLSL Fresnel X-Ray Aurora shader.
 - **Dashboard (`ThreeBodyScanner3D.tsx`) vs Landing (`BodyAtlas3D.tsx`):**
   - Dashboard supports `3d-webgl` (default, keyed `<canvas key="scanner-canvas-${anatomySex}">` to prevent WebKit context reuse failures, Twin Pro studio IBL on non-touch desktop, rose/amber emissive alerts for critical/warning organs) and `coronal-slice` 2D interactive SVG toggle.
@@ -213,7 +213,7 @@ Aegis-health-ai-/
 │   ├── utils/                  # Pure stateless helpers (dates, BMI, trends, analytics, security)
 │   └── data/                   # Guest Demo profiles & avatar assets
 ├── workers/aegishealthai-edge/ # Cloudflare Edge Worker API gateway (16 routes, 7 test suites)
-├── functions/src/              # Firebase Cloud Functions Gen 2 (Node 22, 6 triggers)
+├── functions/src/              # Firebase Cloud Functions Gen 2 (Node 22, 7 triggers)
 ├── public/                     # Static PWA assets, sw.js v4, NIH HRA v3 GLBs, landing audio
 ├── tests/                      # Integration specs, Firestore Emulator rules & Playwright E2E
 ├── scripts/                    # Core engineering scripts + scripts/marketing/ media/social tools
@@ -242,108 +242,109 @@ Aegis-health-ai-/
 <!-- AUTO-SYNC:START:services-inventory -->
 | Module Path | Lines | Primary Exported Symbols |
 | --- | --- | --- |
-| `src/context/AlertsContext.tsx` | 124 | `AlertsProvider`, `useAlerts` |
-| `src/context/AuthContext.tsx` | 334 | `getAccessToken`, `AuthContext`, `AuthProvider`, `useAuth` |
-| `src/context/ProfileContext.tsx` | 276 | `Profile`, `ProfileContext`, `ProfileProvider`, `useProfile` |
-| `src/context/RemindersContext.tsx` | 58 | `RemindersProvider`, `useReminders` |
-| `src/context/ThemeContext.tsx` | 109 | `Theme`, `ThemeProvider`, `useTheme` |
-| `src/context/ToastContext.tsx` | 73 | `ToastProvider`, `useToast` |
-| `src/hooks/clinicalContextScope.ts` | 207 | `ProfileScopedRecord`, `ProfileLike`, `ScopedMedication`, `ClinicalDocumentData`, +8 more |
-| `src/hooks/useClinicalContext.ts` | 252 | `useClinicalContext` |
-| `src/hooks/useCoach.ts` | 119 | `useCoach` |
-| `src/hooks/useGraphicsTier.ts` | 103 | `GraphicsTier`, `GraphicsEnvironment`, `detectGraphicsTier`, `useGraphicsTier` |
-| `src/hooks/useTurnstile.ts` | 218 | `UseTurnstileOptions`, `UseTurnstileReturn`, `useTurnstile` |
-| `src/hooks/useWearableTelemetry.ts` | 175 | `UseWearableTelemetryResult`, `useWearableTelemetry` |
-| `src/lib/auditLogger.ts` | 26 | `logAuditEvent` |
-| `src/lib/authTokenProvider.ts` | 21 | `TokenProvider`, `setAuthTokenProvider`, `hasAuthTokenProvider`, `getAuthToken` |
-| `src/lib/firebase/config.ts` | 94 | `appCheck`, `auth`, `db`, `storage`, +2 more |
-| `src/lib/firebase/firestore.ts` | 843 | `saveDocument`, `getDocuments`, `getLabHistory`, `getMedications`, +25 more |
-| `src/lib/geminiClient.ts` | 634 | `GeminiGenerateConfig`, `GeminiGenerateParams`, `GeminiGenerateResponse`, `isAbortError`, +17 more |
-| `src/lib/geminiUtils.ts` | 37 | `Type`, `streamGenerate` |
-| `src/lib/landingAnalytics.ts` | 29 | `LandingAnalyticsEvent`, `trackLandingEvent` |
-| `src/lib/logger.ts` | 28 | `logger` |
-| `src/lib/medicationInteractionDB.ts` | 96 | `InteractionRule`, `DRUG_INTERACTIONS`, `isDuplicateClass`, `MED_CATEGORIES`, +1 more |
-| `src/lib/pretext.ts` | 75 | `PretextPrepared`, `prepareText`, `measureHeight`, `measureWidth`, +1 more |
-| `src/lib/pwa.ts` | 68 | `registerServiceWorker`, `isStandalone`, `isIOS`, `isAndroid` |
-| `src/lib/three/anatomy.ts` | 260 | `AnatomySex`, `NIH_ANATOMY_GLB_PATH`, `NIH_ANATOMY_GLB_FALLBACK_PATH`, `NIH_ANATOMY_MODELS`, +9 more |
-| `src/lib/three/atlasEffects.ts` | 314 | `computeCardiacPulse`, `computeBreathScale`, `ProjectedPoint2D`, `projectWorldToScreen`, +5 more |
-| `src/lib/turnstileTokenProvider.ts` | 38 | `TurnstileTokenProvider`, `setTurnstileTokenProvider`, `setCachedTurnstileToken`, `hasTurnstileTokenProvider`, +1 more |
-| `src/lib/utils.ts` | 17 | `cn`, `formatHealthScore` |
-| `src/lib/validation.ts` | 39 | `isRequired`, `isAlphanumeric`, `validateProfileName` |
-| `src/services/ai/bedrockService.ts` | 740 | `BEDROCK_MODELS`, `BedrockModelKey`, `BEDROCK_MANTLE_MODELS`, `BedrockMantleModelKey`, +24 more |
-| `src/services/ai/biochemicalClashService.ts` | 240 | `CytochromeP450Clash`, `PharmacodynamicSynergy`, `BiochemicalClashAnalysis`, `calculateHeuristicClash`, +1 more |
-| `src/services/ai/coachService.ts` | 286 | `COACH_SYSTEM_INSTRUCTION`, `buildCoachPromptAugmentation`, `CoachResponse`, `getCoachResponse` |
-| `src/services/ai/consensusExtractionService.ts` | 486 | `ConsensusStatus`, `ConsensusObservation`, `ConsensusPrescription`, `DualModelConsensusReport`, +3 more |
-| `src/services/ai/contextService.ts` | 418 | `getPatientContext`, `FormatContextOptions`, `formatContextForPrompt` |
-| `src/services/ai/entityExtractorService.ts` | 76 | `ExtractedClinicalEntities`, `extractClinicalEntities` |
+| `src/context/AlertsContext.tsx` | 123 | `AlertsProvider`, `useAlerts` |
+| `src/context/AuthContext.tsx` | 333 | `getAccessToken`, `AuthContext`, `AuthProvider`, `useAuth` |
+| `src/context/ProfileContext.tsx` | 275 | `Profile`, `ProfileContext`, `ProfileProvider`, `useProfile` |
+| `src/context/RemindersContext.tsx` | 57 | `RemindersProvider`, `useReminders` |
+| `src/context/ThemeContext.tsx` | 108 | `Theme`, `ThemeProvider`, `useTheme` |
+| `src/context/ToastContext.tsx` | 72 | `ToastProvider`, `useToast` |
+| `src/hooks/clinicalContextScope.ts` | 206 | `ProfileScopedRecord`, `ProfileLike`, `ScopedMedication`, `ClinicalDocumentData`, +8 more |
+| `src/hooks/useClinicalContext.ts` | 251 | `useClinicalContext` |
+| `src/hooks/useCoach.ts` | 118 | `useCoach` |
+| `src/hooks/useGraphicsTier.ts` | 102 | `GraphicsTier`, `GraphicsEnvironment`, `detectGraphicsTier`, `useGraphicsTier` |
+| `src/hooks/useTurnstile.ts` | 217 | `UseTurnstileOptions`, `UseTurnstileReturn`, `useTurnstile` |
+| `src/hooks/useWearableTelemetry.ts` | 174 | `UseWearableTelemetryResult`, `useWearableTelemetry` |
+| `src/lib/auditLogger.ts` | 25 | `logAuditEvent` |
+| `src/lib/authTokenProvider.ts` | 20 | `TokenProvider`, `setAuthTokenProvider`, `hasAuthTokenProvider`, `getAuthToken` |
+| `src/lib/firebase/config.ts` | 93 | `appCheck`, `auth`, `db`, `storage`, +2 more |
+| `src/lib/firebase/firestore.ts` | 842 | `saveDocument`, `getDocuments`, `getLabHistory`, `getMedications`, +25 more |
+| `src/lib/geminiClient.ts` | 633 | `GeminiGenerateConfig`, `GeminiGenerateParams`, `GeminiGenerateResponse`, `isAbortError`, +17 more |
+| `src/lib/geminiUtils.ts` | 36 | `Type`, `streamGenerate` |
+| `src/lib/landingAnalytics.ts` | 28 | `LandingAnalyticsEvent`, `trackLandingEvent` |
+| `src/lib/logger.ts` | 27 | `logger` |
+| `src/lib/medicationInteractionDB.ts` | 95 | `InteractionRule`, `DRUG_INTERACTIONS`, `isDuplicateClass`, `MED_CATEGORIES`, +1 more |
+| `src/lib/pretext.ts` | 74 | `PretextPrepared`, `prepareText`, `measureHeight`, `measureWidth`, +1 more |
+| `src/lib/pwa.ts` | 67 | `registerServiceWorker`, `isStandalone`, `isIOS`, `isAndroid` |
+| `src/lib/three/anatomy.ts` | 259 | `AnatomySex`, `NIH_ANATOMY_GLB_PATH`, `NIH_ANATOMY_GLB_FALLBACK_PATH`, `NIH_ANATOMY_MODELS`, +9 more |
+| `src/lib/three/atlasEffects.ts` | 313 | `computeCardiacPulse`, `computeBreathScale`, `ProjectedPoint2D`, `projectWorldToScreen`, +5 more |
+| `src/lib/turnstileTokenProvider.ts` | 37 | `TurnstileTokenProvider`, `setTurnstileTokenProvider`, `setCachedTurnstileToken`, `hasTurnstileTokenProvider`, +1 more |
+| `src/lib/utils.ts` | 16 | `cn`, `formatHealthScore` |
+| `src/lib/validation.ts` | 38 | `isRequired`, `isAlphanumeric`, `validateProfileName` |
+| `src/services/ai/bedrockService.ts` | 738 | `BEDROCK_MODELS`, `BedrockModelKey`, `BEDROCK_MANTLE_MODELS`, `BedrockMantleModelKey`, +24 more |
+| `src/services/ai/biochemicalClashService.ts` | 239 | `CytochromeP450Clash`, `PharmacodynamicSynergy`, `BiochemicalClashAnalysis`, `calculateHeuristicClash`, +1 more |
+| `src/services/ai/coachService.ts` | 285 | `COACH_SYSTEM_INSTRUCTION`, `buildCoachPromptAugmentation`, `CoachResponse`, `getCoachResponse` |
+| `src/services/ai/consensusExtractionService.ts` | 585 | `resetProviderReadinessCacheForTests`, `ConsensusStatus`, `ConsensusObservation`, `ConsensusPrescription`, +4 more |
+| `src/services/ai/contextService.ts` | 417 | `getPatientContext`, `FormatContextOptions`, `formatContextForPrompt` |
+| `src/services/ai/entityExtractorService.ts` | 75 | `ExtractedClinicalEntities`, `extractClinicalEntities` |
 | `src/services/ai/gemini.ts` | 724 | `SpecialistAnalysisResponse`, `analyzeWithSpecialist`, `generateClinicalSummary`, `ExtractedReportResponse`, +1 more |
-| `src/services/ai/geneticService.ts` | 73 | `GeneticRiskAnalysis`, `analyzeSharedRisks` |
-| `src/services/ai/indicAmbientScribeService.ts` | 255 | `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, +2 more |
-| `src/services/ai/nvidiaNimService.ts` | 204 | `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, +7 more |
-| `src/services/ai/promptFramework.ts` | 661 | `CORE_SYSTEM_PROMPT`, `OUTPUT_FORMAT_JSON`, `LabExtractionSchema`, `LabExtraction`, +16 more |
-| `src/services/ai/regionalVoiceService.ts` | 268 | `AudioPlaybackSource`, `IndianLanguageOption`, `INDIAN_LANGUAGES`, `SpeechState`, +1 more |
-| `src/services/ai/safety/triage.ts` | 416 | `TriageCategory`, `TriageResult`, `Helpline`, `EMERGENCY_HELPLINES`, +6 more |
-| `src/services/ai/safetyGuardrail.ts` | 93 | `SafetyCheckResult`, `SafetyCheckOptions`, `runSafetyCheck` |
-| `src/services/ai/specialists/cardiologist.ts` | 38 | `getCardiologistPrompt` |
-| `src/services/ai/specialists/dermatologist.ts` | 35 | `getDermatologistPrompt` |
-| `src/services/ai/specialists/endocrinologist.ts` | 42 | `getEndocrinologistPrompt` |
-| `src/services/ai/specialists/gastroenterologist.ts` | 35 | `getGastroenterologistPrompt` |
-| `src/services/ai/specialists/index.ts` | 13 | _default / internal_ |
-| `src/services/ai/specialists/loungeHistory.ts` | 52 | `LoungeMessage`, `GeminiHistoryItem`, `getTriageMessageIndexes`, `buildLoungeGeminiHistory` |
-| `src/services/ai/specialists/loungeModelConfig.ts` | 66 | `LOUNGE_CHAT_MODEL`, `LOUNGE_SUMMARY_MODEL`, `LOUNGE_FALLBACK_MODEL`, `LOUNGE_CHAT_MAX_OUTPUT_TOKENS`, +9 more |
-| `src/services/ai/specialists/loungePrompt.ts` | 116 | `LOUNGE_PROMPT_VERSION`, `IncomingReferralNote`, `LoungeSystemInstructionInput`, `LoungePatientDataInput`, +5 more |
-| `src/services/ai/specialists/nephrologist.ts` | 38 | `getNephrologistPrompt` |
-| `src/services/ai/specialists/neurologist.ts` | 39 | `getNeurologistPrompt` |
-| `src/services/ai/specialists/oncologist.ts` | 35 | `getOncologistPrompt` |
-| `src/services/ai/specialists/orthopedist.ts` | 37 | `getOrthopedistPrompt` |
-| `src/services/ai/specialists/psychiatrist.ts` | 36 | `getPsychiatristPrompt` |
-| `src/services/ai/specialists/pulmonologist.ts` | 36 | `getPulmonologistPrompt` |
-| `src/services/ai/specialists/referrals.ts` | 57 | `ReferralSuggestion`, `MAX_REFERRAL_REASON_LENGTH`, `stripReferralTags`, `parseReferralSuggestions` |
-| `src/services/ai/specialists/safetyCore.ts` | 40 | `PATIENT_DATA_TAG`, `PATIENT_DATA_OPEN`, `PATIENT_DATA_CLOSE`, `SAFETY_CORE`, +1 more |
-| `src/services/ai/specialists/specialistConsensus.ts` | 121 | `SpecialistAuditResult`, `auditSpecialistResponse` |
-| `src/services/ai/specialists/specialistFactory.ts` | 132 | `SPECIALISTS`, `getSpecialist`, `getSpecialistSystemPrompt` |
-| `src/services/ai/voiceService.ts` | 66 | `VoiceServiceOptions`, `VoiceService` |
-| `src/services/billing/couponService.ts` | 160 | `CouponData`, `RedeemCouponResult`, `redeemCoupon` |
-| `src/services/billing/razorpayService.ts` | 107 | `PaymentOrder`, `PaymentSuccessResult`, `loadRazorpayScript`, `initiateRazorpayPayment` |
-| `src/services/billing/usageService.ts` | 635 | `UsageData`, `SubscriptionPlanId`, `UserSubscription`, `getUserSubscription`, +9 more |
-| `src/services/cacheService.ts` | 96 | `CachedReport`, `generateSourceHash`, `getCachedReport`, `saveCachedReport` |
-| `src/services/clinical/alertService.ts` | 105 | `checkLabResultForAlerts`, `getConsolidatedAlerts` |
-| `src/services/clinical/biomarkerTrajectoryService.ts` | 253 | `HistoricalPoint`, `TrajectoryDirection`, `TrajectoryRiskLevel`, `ForecastWindow`, +3 more |
-| `src/services/clinical/biometricDiagnosticEngine.ts` | 334 | `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, +2 more |
-| `src/services/clinical/clinicalSearchService.ts` | 138 | `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`, +1 more |
-| `src/services/clinical/cloudFhirService.ts` | 164 | `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`, +3 more |
-| `src/services/clinical/drugInteractionService.ts` | 827 | `RxCuiMatch`, `AdverseEventReaction`, `BlackBoxWarning`, `ClinicalCitation`, +9 more |
-| `src/services/clinical/drugLabEngine.ts` | 331 | `LabBiomarker`, `DrugLabContraindication`, `BioRegimenSafetySummary`, `isMedInCategory`, +3 more |
-| `src/services/clinical/environmentHealthService.ts` | 89 | `AirQualityContext`, `AirQualityRequestOptions`, `fetchLocalAirQuality` |
-| `src/services/clinical/fhirService.ts` | 946 | `FHIRResource`, `FHIRBundle`, `LoincMapping`, `LOINC_DICTIONARY`, +12 more |
-| `src/services/clinical/foodInteractionService.ts` | 152 | `FoodSeverity`, `FoodContraindicationRule`, `DetectedFoodInteraction`, `FOOD_RULES`, +1 more |
-| `src/services/clinical/healthSyncService.ts` | 469 | `HealthProvider`, `HealthProviderConfig`, `HealthSyncState`, `SyncResult`, +10 more |
-| `src/services/clinical/medicationCheckService.ts` | 65 | `checkMedicationInteractions` |
-| `src/services/clinical/medicationService.ts` | 122 | `lookupRxCUI`, `checkInteractions`, `getActiveMedications`, `getInteractions`, +1 more |
-| `src/services/clinical/organHealthService.ts` | 251 | `OrganSystemKey`, `OrganHealthStatus`, `OrganSystemScore`, `OrganHealthOverview`, +2 more |
-| `src/services/clinical/snomedService.ts` | 66 | `SnomedConcept`, `SNOMED_DICTIONARY`, `getSnomedCoding`, `mapToSnomedCodeableConcepts` |
-| `src/services/clinical/sourceGroundedService.ts` | 675 | `MedicalSource`, `getSourceForMarker`, `UrgencyInfo`, `getUrgencyAndNextStep`, +4 more |
-| `src/services/clinical/wearableService.ts` | 459 | `CLINICAL_BOUNDS`, `calculateSleepScore`, `generateMockTelemetry`, `parseRawTelemetryStream`, +6 more |
-| `src/services/export/integrationService.ts` | 54 | `exportToCSV`, `exportToFHIR` |
-| `src/services/export/opdConsultationPdfService.ts` | 338 | `OpdPdfInputData`, `exportOpdConsultationPdf` |
-| `src/services/export/pdfExportService.ts` | 467 | `exportToPDF`, `generateTrendNarrative`, `SBAROutput`, `TrendSummary`, +2 more |
-| `src/services/export/phlebotomyRequisitionPdfService.ts` | 260 | `PhlebotomySlipOptions`, `generatePhlebotomyRequisitionPdf`, `downloadPhlebotomyRequisitionPdf` |
-| `src/services/export/qrCodeService.ts` | 39 | `ShareOptions`, `generateShareLink` |
-| `src/services/export/sbarGenerationService.ts` | 163 | `generateSBAR` |
-| `src/services/integrations/abdmService.ts` | 745 | `generateScanAndShareQrPayload`, `DEFAULT_CARE_CONTEXTS`, `DEFAULT_CONSENT_REQUESTS`, `getAbdmProfile`, +23 more |
-| `src/services/integrations/emailNotificationService.ts` | 33 | `sendLoginSecurityAlert` |
-| `src/services/integrations/googleFormsService.ts` | 59 | `FormResponse`, `FormMetadata`, `getForm`, `getFormResponses` |
-| `src/services/integrations/labBookingService.ts` | 371 | `LabPartnerId`, `LabPartnerInfo`, `LAB_PARTNERS`, `LabPackage`, +7 more |
-| `src/services/integrations/measurementProtocolService.ts` | 102 | `GA_MEASUREMENT_ID`, `getGaApiSecret`, `GA_API_SECRET`, `MeasurementProtocolEvent`, +3 more |
-| `src/services/lounge/loungeConsent.ts` | 75 | `LOUNGE_CONSENT_PURPOSE`, `LOUNGE_CONSENT_VERSION`, `LOUNGE_CONSENT_DISCLOSURES`, `LoungeConsentRecord`, +4 more |
-| `src/services/lounge/loungeMessageModel.ts` | 176 | `LOUNGE_SCHEMA_VERSION`, `LOUNGE_MESSAGE_TTL_DAYS`, `LOUNGE_MESSAGE_MAX_CHARS`, `LOUNGE_MESSAGE_LOAD_LIMIT`, +10 more |
-| `src/services/lounge/loungeStorage.ts` | 250 | `LOUNGE_SUMMARY_CACHE_PREFIX`, `appendLoungeMessages`, `LoungeLoadSource`, `LoungeLoadResult`, +4 more |
-| `src/services/lounge/pseudonymise.ts` | 152 | `REDACTION`, `redactIdentifiers`, `firstNameOnly`, `pseudonymiseName`, +1 more |
-| `src/services/privacy/auditLogService.ts` | 182 | `AuditActionType`, `SecurityAuditRecord`, `logSecurityEvent`, `verifyAuditChain`, +2 more |
-| `src/services/privacy/dpdpPaediatricService.ts` | 216 | `calculateAge`, `isMinor`, `createPaediatricConsent`, `validatePaediatricConsent`, +2 more |
-| `src/services/privacy/zeroKnowledgeCryptoService.ts` | 142 | `EncryptedPayload`, `encryptZeroKnowledge`, `decryptZeroKnowledge`, `hashPassphrase` |
-| `src/services/reminderService.ts` | 133 | `checkAppointmentsForReminders`, `createReminder`, `getUpcomingReminders`, `updateReminderStatus`, +1 more |
-| `src/services/uploadPipeline.ts` | 217 | `UploadPipelineResult`, `executeFullUploadPipeline` |
+| `src/services/ai/geneticService.ts` | 72 | `GeneticRiskAnalysis`, `analyzeSharedRisks` |
+| `src/services/ai/indicAmbientScribeService.ts` | 254 | `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, +2 more |
+| `src/services/ai/modelRegistry.ts` | 65 | `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature` |
+| `src/services/ai/nvidiaNimService.ts` | 202 | `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, +8 more |
+| `src/services/ai/promptFramework.ts` | 660 | `CORE_SYSTEM_PROMPT`, `OUTPUT_FORMAT_JSON`, `LabExtractionSchema`, `LabExtraction`, +16 more |
+| `src/services/ai/regionalVoiceService.ts` | 267 | `AudioPlaybackSource`, `IndianLanguageOption`, `INDIAN_LANGUAGES`, `SpeechState`, +1 more |
+| `src/services/ai/safety/triage.ts` | 415 | `TriageCategory`, `TriageResult`, `Helpline`, `EMERGENCY_HELPLINES`, +6 more |
+| `src/services/ai/safetyGuardrail.ts` | 92 | `SafetyCheckResult`, `SafetyCheckOptions`, `runSafetyCheck` |
+| `src/services/ai/specialists/cardiologist.ts` | 37 | `getCardiologistPrompt` |
+| `src/services/ai/specialists/dermatologist.ts` | 34 | `getDermatologistPrompt` |
+| `src/services/ai/specialists/endocrinologist.ts` | 41 | `getEndocrinologistPrompt` |
+| `src/services/ai/specialists/gastroenterologist.ts` | 34 | `getGastroenterologistPrompt` |
+| `src/services/ai/specialists/index.ts` | 12 | _default / internal_ |
+| `src/services/ai/specialists/loungeHistory.ts` | 51 | `LoungeMessage`, `GeminiHistoryItem`, `getTriageMessageIndexes`, `buildLoungeGeminiHistory` |
+| `src/services/ai/specialists/loungeModelConfig.ts` | 65 | `LOUNGE_CHAT_MODEL`, `LOUNGE_SUMMARY_MODEL`, `LOUNGE_FALLBACK_MODEL`, `LOUNGE_CHAT_MAX_OUTPUT_TOKENS`, +9 more |
+| `src/services/ai/specialists/loungePrompt.ts` | 115 | `LOUNGE_PROMPT_VERSION`, `IncomingReferralNote`, `LoungeSystemInstructionInput`, `LoungePatientDataInput`, +5 more |
+| `src/services/ai/specialists/nephrologist.ts` | 37 | `getNephrologistPrompt` |
+| `src/services/ai/specialists/neurologist.ts` | 38 | `getNeurologistPrompt` |
+| `src/services/ai/specialists/oncologist.ts` | 34 | `getOncologistPrompt` |
+| `src/services/ai/specialists/orthopedist.ts` | 36 | `getOrthopedistPrompt` |
+| `src/services/ai/specialists/psychiatrist.ts` | 35 | `getPsychiatristPrompt` |
+| `src/services/ai/specialists/pulmonologist.ts` | 35 | `getPulmonologistPrompt` |
+| `src/services/ai/specialists/referrals.ts` | 56 | `ReferralSuggestion`, `MAX_REFERRAL_REASON_LENGTH`, `stripReferralTags`, `parseReferralSuggestions` |
+| `src/services/ai/specialists/safetyCore.ts` | 39 | `PATIENT_DATA_TAG`, `PATIENT_DATA_OPEN`, `PATIENT_DATA_CLOSE`, `SAFETY_CORE`, +1 more |
+| `src/services/ai/specialists/specialistConsensus.ts` | 120 | `SpecialistAuditResult`, `auditSpecialistResponse` |
+| `src/services/ai/specialists/specialistFactory.ts` | 131 | `SPECIALISTS`, `getSpecialist`, `getSpecialistSystemPrompt` |
+| `src/services/ai/voiceService.ts` | 65 | `VoiceServiceOptions`, `VoiceService` |
+| `src/services/billing/couponService.ts` | 159 | `CouponData`, `RedeemCouponResult`, `redeemCoupon` |
+| `src/services/billing/razorpayService.ts` | 106 | `PaymentOrder`, `PaymentSuccessResult`, `loadRazorpayScript`, `initiateRazorpayPayment` |
+| `src/services/billing/usageService.ts` | 634 | `UsageData`, `SubscriptionPlanId`, `UserSubscription`, `getUserSubscription`, +9 more |
+| `src/services/cacheService.ts` | 95 | `CachedReport`, `generateSourceHash`, `getCachedReport`, `saveCachedReport` |
+| `src/services/clinical/alertService.ts` | 104 | `checkLabResultForAlerts`, `getConsolidatedAlerts` |
+| `src/services/clinical/biomarkerTrajectoryService.ts` | 252 | `HistoricalPoint`, `TrajectoryDirection`, `TrajectoryRiskLevel`, `ForecastWindow`, +3 more |
+| `src/services/clinical/biometricDiagnosticEngine.ts` | 333 | `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, +2 more |
+| `src/services/clinical/clinicalSearchService.ts` | 137 | `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`, +1 more |
+| `src/services/clinical/cloudFhirService.ts` | 163 | `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`, +3 more |
+| `src/services/clinical/drugInteractionService.ts` | 826 | `RxCuiMatch`, `AdverseEventReaction`, `BlackBoxWarning`, `ClinicalCitation`, +9 more |
+| `src/services/clinical/drugLabEngine.ts` | 330 | `LabBiomarker`, `DrugLabContraindication`, `BioRegimenSafetySummary`, `isMedInCategory`, +3 more |
+| `src/services/clinical/environmentHealthService.ts` | 88 | `AirQualityContext`, `AirQualityRequestOptions`, `fetchLocalAirQuality` |
+| `src/services/clinical/fhirService.ts` | 945 | `FHIRResource`, `FHIRBundle`, `LoincMapping`, `LOINC_DICTIONARY`, +12 more |
+| `src/services/clinical/foodInteractionService.ts` | 151 | `FoodSeverity`, `FoodContraindicationRule`, `DetectedFoodInteraction`, `FOOD_RULES`, +1 more |
+| `src/services/clinical/healthSyncService.ts` | 468 | `HealthProvider`, `HealthProviderConfig`, `HealthSyncState`, `SyncResult`, +10 more |
+| `src/services/clinical/medicationCheckService.ts` | 64 | `checkMedicationInteractions` |
+| `src/services/clinical/medicationService.ts` | 121 | `lookupRxCUI`, `checkInteractions`, `getActiveMedications`, `getInteractions`, +1 more |
+| `src/services/clinical/organHealthService.ts` | 250 | `OrganSystemKey`, `OrganHealthStatus`, `OrganSystemScore`, `OrganHealthOverview`, +2 more |
+| `src/services/clinical/snomedService.ts` | 65 | `SnomedConcept`, `SNOMED_DICTIONARY`, `getSnomedCoding`, `mapToSnomedCodeableConcepts` |
+| `src/services/clinical/sourceGroundedService.ts` | 674 | `MedicalSource`, `getSourceForMarker`, `UrgencyInfo`, `getUrgencyAndNextStep`, +4 more |
+| `src/services/clinical/wearableService.ts` | 458 | `CLINICAL_BOUNDS`, `calculateSleepScore`, `generateMockTelemetry`, `parseRawTelemetryStream`, +6 more |
+| `src/services/export/integrationService.ts` | 53 | `exportToCSV`, `exportToFHIR` |
+| `src/services/export/opdConsultationPdfService.ts` | 337 | `OpdPdfInputData`, `exportOpdConsultationPdf` |
+| `src/services/export/pdfExportService.ts` | 466 | `exportToPDF`, `generateTrendNarrative`, `SBAROutput`, `TrendSummary`, +2 more |
+| `src/services/export/phlebotomyRequisitionPdfService.ts` | 259 | `PhlebotomySlipOptions`, `generatePhlebotomyRequisitionPdf`, `downloadPhlebotomyRequisitionPdf` |
+| `src/services/export/qrCodeService.ts` | 38 | `ShareOptions`, `generateShareLink` |
+| `src/services/export/sbarGenerationService.ts` | 162 | `generateSBAR` |
+| `src/services/integrations/abdmService.ts` | 744 | `generateScanAndShareQrPayload`, `DEFAULT_CARE_CONTEXTS`, `DEFAULT_CONSENT_REQUESTS`, `getAbdmProfile`, +23 more |
+| `src/services/integrations/emailNotificationService.ts` | 32 | `sendLoginSecurityAlert` |
+| `src/services/integrations/googleFormsService.ts` | 58 | `FormResponse`, `FormMetadata`, `getForm`, `getFormResponses` |
+| `src/services/integrations/labBookingService.ts` | 370 | `LabPartnerId`, `LabPartnerInfo`, `LAB_PARTNERS`, `LabPackage`, +7 more |
+| `src/services/integrations/measurementProtocolService.ts` | 101 | `GA_MEASUREMENT_ID`, `getGaApiSecret`, `GA_API_SECRET`, `MeasurementProtocolEvent`, +3 more |
+| `src/services/lounge/loungeConsent.ts` | 74 | `LOUNGE_CONSENT_PURPOSE`, `LOUNGE_CONSENT_VERSION`, `LOUNGE_CONSENT_DISCLOSURES`, `LoungeConsentRecord`, +4 more |
+| `src/services/lounge/loungeMessageModel.ts` | 175 | `LOUNGE_SCHEMA_VERSION`, `LOUNGE_MESSAGE_TTL_DAYS`, `LOUNGE_MESSAGE_MAX_CHARS`, `LOUNGE_MESSAGE_LOAD_LIMIT`, +10 more |
+| `src/services/lounge/loungeStorage.ts` | 249 | `LOUNGE_SUMMARY_CACHE_PREFIX`, `appendLoungeMessages`, `LoungeLoadSource`, `LoungeLoadResult`, +4 more |
+| `src/services/lounge/pseudonymise.ts` | 151 | `REDACTION`, `redactIdentifiers`, `firstNameOnly`, `pseudonymiseName`, +1 more |
+| `src/services/privacy/auditLogService.ts` | 181 | `AuditActionType`, `SecurityAuditRecord`, `logSecurityEvent`, `verifyAuditChain`, +2 more |
+| `src/services/privacy/dpdpPaediatricService.ts` | 215 | `calculateAge`, `isMinor`, `createPaediatricConsent`, `validatePaediatricConsent`, +2 more |
+| `src/services/privacy/zeroKnowledgeCryptoService.ts` | 141 | `EncryptedPayload`, `encryptZeroKnowledge`, `decryptZeroKnowledge`, `hashPassphrase` |
+| `src/services/reminderService.ts` | 132 | `checkAppointmentsForReminders`, `createReminder`, `getUpcomingReminders`, `updateReminderStatus`, +1 more |
+| `src/services/uploadPipeline.ts` | 259 | `UploadPipelineResult`, `executeFullUploadPipeline` |
 <!-- AUTO-SYNC:END:services-inventory -->
 
 ### Package Scripts (Root & Functions)

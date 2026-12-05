@@ -32,6 +32,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { extractMedicalReports } from "../../services/ai/gemini";
 import { reconcileDualModelConsensus } from "../../services/ai/consensusExtractionService";
+import { generateSourceHash, getCachedReport, saveCachedReport } from "../../services/cacheService";
 import { trackStorageUsage, checkCanUploadReport } from "../../services/billing/usageService";
 import {
   saveDocument,
@@ -878,51 +879,90 @@ export default function UploadCenter({
             // Step 3: Read file as base64 for Gemini inline data
             fileData = await readFileAsSafeBase64(item.file);
 
-            // Step 4: Call extractMedicalReports (which uses safeGeminiCall under the hood)
-            extraction = await extractMedicalReports([fileData], contextString);
+            // Step 3b: Same-file SHA-256 dedup cache (0 AI calls when exact same report is re-uploaded)
+            const extractionCacheVersion = "v2_tri_model_consensus";
+            const fileContentHash = await generateSourceHash(fileData.base64Data);
+            const cacheProfileKey = activeProfile?.id || "default";
+            const cacheReportType = `LAB_EXTRACTION_${fileContentHash.slice(0, 16)}`;
+            let extractionCacheHit = false;
 
-            if (!extraction || Object.keys(extraction).length === 0) {
-              throw new Error(
-                "Could not extract data from this document. " +
-                "Please ensure it is a clear medical report and try again."
-              );
-            }
-
-            // Step 4b: Dual-Model Consensus Verification (Gemini + Claude 3.5 Sonnet v2 via AWS Bedrock Mumbai)
             try {
-              const consensus = await reconcileDualModelConsensus(extraction, {
-                rawFiles: [fileData],
-                clinicalContext: contextString,
-              });
-              if (consensus) {
-                extraction.consensus = consensus.consensusSummary;
-                if (consensus.observations?.length) {
-                  extraction.lab_values = consensus.observations.map((obs: any) => ({
-                    marker: obs.testName,
-                    value: obs.display_value || (obs.valueCanonical !== null && obs.valueCanonical !== undefined ? String(obs.valueCanonical) : String(obs.valueOriginal ?? "")),
-                    unit: obs.unitCanonical || obs.unitOriginal || "",
-                    reference_range: `${obs.referenceLow ?? ""} - ${obs.referenceHigh ?? ""}`.trim(),
-                    status: obs.flag || "NORMAL",
-                    consensusStatus: obs.consensusStatus,
-                    consensusConfidence: obs.consensusConfidence,
-                    discrepancyNote: obs.discrepancyNote,
-                    claudeValue: obs.claudeValue,
-                    nimValue: obs.nimValue,
-                  }));
-                }
-                if (consensus.prescriptions?.length && extraction.medications) {
-                  extraction.medications = consensus.prescriptions.map((p: any) => ({
-                    name: p.medicationName,
-                    dosage: p.dosage,
-                    frequency: p.frequency,
-                    instructions: p.instructions,
-                    consensusStatus: p.consensusStatus,
-                    discrepancyNote: p.discrepancyNote,
-                  }));
+              const cachedJson = await getCachedReport(
+                user.uid,
+                cacheProfileKey,
+                cacheReportType,
+                fileContentHash,
+                extractionCacheVersion,
+              );
+              if (cachedJson) {
+                const parsedCached = JSON.parse(cachedJson);
+                if (parsedCached && typeof parsedCached === "object" && Object.keys(parsedCached).length > 0) {
+                  extraction = parsedCached;
+                  extractionCacheHit = true;
                 }
               }
-            } catch (consensusErr) {
-              console.warn("[UploadCenter] Dual-model consensus check deferred to single-model:", consensusErr);
+            } catch {
+              // Cache miss or parse failure — proceed with fresh extraction
+            }
+
+            if (!extractionCacheHit) {
+              // Step 4: Call extractMedicalReports (which uses safeGeminiCall under the hood)
+              extraction = await extractMedicalReports([fileData], contextString);
+
+              if (!extraction || Object.keys(extraction).length === 0) {
+                throw new Error(
+                  "Could not extract data from this document. " +
+                  "Please ensure it is a clear medical report and try again."
+                );
+              }
+
+              // Step 4b: Tri-Model Accuracy Consensus (Gemini 4 + AWS Mumbai Ergo-1.0/Qwen3-VL + NVIDIA Nemotron 3.5)
+              try {
+                const consensus = await reconcileDualModelConsensus(extraction, {
+                  rawFiles: [fileData],
+                  clinicalContext: contextString,
+                });
+                if (consensus) {
+                  extraction.consensus = consensus.consensusSummary;
+                  if (consensus.observations?.length) {
+                    extraction.lab_values = consensus.observations.map((obs: any) => ({
+                      marker: obs.testName,
+                      value: obs.display_value || (obs.valueCanonical !== null && obs.valueCanonical !== undefined ? String(obs.valueCanonical) : String(obs.valueOriginal ?? "")),
+                      unit: obs.unitCanonical || obs.unitOriginal || "",
+                      reference_range: `${obs.referenceLow ?? ""} - ${obs.referenceHigh ?? ""}`.trim(),
+                      status: obs.flag || "NORMAL",
+                      consensusStatus: obs.consensusStatus,
+                      consensusConfidence: obs.consensusConfidence,
+                      discrepancyNote: obs.discrepancyNote,
+                      claudeValue: obs.claudeValue,
+                      nimValue: obs.nimValue,
+                    }));
+                  }
+                  if (consensus.prescriptions?.length && extraction.medications) {
+                    extraction.medications = consensus.prescriptions.map((p: any) => ({
+                      name: p.medicationName,
+                      dosage: p.dosage,
+                      frequency: p.frequency,
+                      instructions: p.instructions,
+                      consensusStatus: p.consensusStatus,
+                      discrepancyNote: p.discrepancyNote,
+                    }));
+                  }
+                }
+              } catch (consensusErr) {
+                console.warn("[UploadCenter] Tri-model consensus check deferred to single-model:", consensusErr);
+              }
+
+              // Persist verified extraction in dedup cache (best-effort, non-blocking)
+              saveCachedReport(user.uid, {
+                patientId: cacheProfileKey,
+                reportType: cacheReportType,
+                sourceHash: fileContentHash,
+                content: JSON.stringify(extraction),
+                modelUsed: extraction.consensus?.engine || "gemini-4-hydrogen",
+                promptVersion: extractionCacheVersion,
+                status: "verified",
+              }).catch(() => {});
             }
           } catch (extractErr: any) {
             console.error("Extraction failed:", extractErr);

@@ -18,7 +18,7 @@ describe("NVIDIA NIM Service", () => {
   it("should successfully invoke an NVIDIA NIM chat completion model and parse response", async () => {
     const mockApiResponse = {
       id: "chatcmpl-test-123",
-      model: NVIDIA_MODELS.NEMOTRON_70B,
+      model: NVIDIA_MODELS.NEMOTRON_LIGHTNING,
       choices: [
         {
           index: 0,
@@ -45,7 +45,7 @@ describe("NVIDIA NIM Service", () => {
     __setNimFetchForTests(mockFetch);
 
     const result = await converseNim({
-      model: NVIDIA_MODELS.NEMOTRON_70B,
+      model: NVIDIA_MODELS.NEMOTRON_LIGHTNING,
       messages: [
         { role: "system", content: "You are a clinical evaluator." },
         { role: "user", content: "Verify potassium level: 4.2 mEq/L" },
@@ -55,7 +55,7 @@ describe("NVIDIA NIM Service", () => {
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(result.provider).toBe("nvidia_nim");
-    expect(result.model).toBe(NVIDIA_MODELS.NEMOTRON_70B);
+    expect(result.model).toBe(NVIDIA_MODELS.NEMOTRON_LIGHTNING);
     expect(result.text).toContain('"verified":true');
     expect(result.usage?.total_tokens).toBe(180);
     expect(result.latencyMs).toBeGreaterThanOrEqual(0);

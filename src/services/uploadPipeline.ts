@@ -1,4 +1,5 @@
 import { classifyDocument, extractLabData, generateSBAR } from "./ai/promptFramework";
+import { generateSourceHash, getCachedReport, saveCachedReport } from "./cacheService";
 import { saveDocument, saveLabResult, getLabHistory, saveReportHistory } from "../lib/firebase/firestore";
 import { computeAllTrends, formatTrendForPrompt } from "../utils/trendAnalysis";
 import { getConsolidatedAlerts } from "./clinical/alertService";
@@ -43,31 +44,73 @@ export const executeFullUploadPipeline = async (
       };
     }
 
-    // 1. Classify
-    const classification = await classifyDocument(rawFiles);
+    // 0. Same-file SHA-256 dedup cache (avoids duplicate AI spend on repeat uploads)
+    const pipelineCacheVersion = "v2_pipeline_consensus";
+    const filesSignature = rawFiles.map((f) => `${f.mimeType}:${f.base64Data}`).join("|");
+    const sourceHash = await generateSourceHash(filesSignature);
+    const cacheProfileKey = profileId || "default";
+    const cacheReportType = `PIPELINE_EXTRACT_${sourceHash.slice(0, 16)}`;
 
-    if (!classification.extractionRecommended || classification.confidence < 0.7) {
-      await logAuditEvent(userId, "UPLOAD_REJECTED", "classifier_gate");
-      return {
-        success: false,
-        error: `Document type "${classification.documentType}" is not supported. Please upload a lab report PDF or image.`,
-        documentType: classification.documentType,
-      };
+    let classification: Awaited<ReturnType<typeof classifyDocument>> | null = null;
+    let extraction: Awaited<ReturnType<typeof extractLabData>> | null = null;
+
+    try {
+      const cachedRaw = await getCachedReport(
+        userId,
+        cacheProfileKey,
+        cacheReportType,
+        sourceHash,
+        pipelineCacheVersion,
+      );
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (parsed?.extraction && parsed?.classification) {
+          classification = parsed.classification;
+          extraction = parsed.extraction;
+        }
+      }
+    } catch {
+      // Cache miss — proceed with live AI pipeline
     }
 
-    // 2. Extract & Normalize
-    const extraction = await extractLabData(rawFiles);
+    if (!classification || !extraction) {
+      // 1. Classify
+      classification = await classifyDocument(rawFiles);
 
-    // 2b. Dual-Model Consensus Verification (Gemini + Claude 3.5 Sonnet v2 - AWS Bedrock Mumbai)
-    try {
-      const { reconcileDualModelConsensus } = await import("./ai/consensusExtractionService");
-      const consensus = await reconcileDualModelConsensus(extraction, { rawFiles });
-      if (consensus?.observations?.length) {
-        extraction.observations = consensus.observations as any;
-        (extraction as any).consensus = consensus.consensusSummary;
+      if (!classification.extractionRecommended || classification.confidence < 0.7) {
+        await logAuditEvent(userId, "UPLOAD_REJECTED", "classifier_gate");
+        return {
+          success: false,
+          error: `Document type "${classification.documentType}" is not supported. Please upload a lab report PDF or image.`,
+          documentType: classification.documentType,
+        };
       }
-    } catch (consensusErr) {
-      console.warn("[UploadPipeline] Dual-model consensus check deferred to single-model:", consensusErr);
+
+      // 2. Extract & Normalize
+      extraction = await extractLabData(rawFiles);
+
+      // 2b. Tri-Model Consensus Verification (Gemini 4 + AWS Mumbai Ergo-1.0/Qwen3-VL + NVIDIA Nemotron 3.5)
+      try {
+        const { reconcileDualModelConsensus } = await import("./ai/consensusExtractionService");
+        const consensus = await reconcileDualModelConsensus(extraction, { rawFiles });
+        if (consensus?.observations?.length) {
+          extraction.observations = consensus.observations as any;
+          (extraction as any).consensus = consensus.consensusSummary;
+        }
+      } catch (consensusErr) {
+        console.warn("[UploadPipeline] Tri-model consensus check deferred to single-model:", consensusErr);
+      }
+
+      // Save verified extraction to dedup cache (best-effort)
+      saveCachedReport(userId, {
+        patientId: cacheProfileKey,
+        reportType: cacheReportType,
+        sourceHash,
+        content: JSON.stringify({ classification, extraction }),
+        modelUsed: (extraction as any).consensus?.engine || "gemini-4-hydrogen",
+        promptVersion: pipelineCacheVersion,
+        status: "verified",
+      }).catch(() => {});
     }
 
     // 3. Write to Firestore

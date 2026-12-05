@@ -9,7 +9,7 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Deep-dive Lounge v2 spe
 - **Project & Bucket:** `aegis-health-app-90697` / `aegis-health-app-90697.firebasestorage.app`.
 - **Offline Multi-Tab Cache (`src/lib/firebase/config.ts:79-89`):**
   - `initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }), experimentalAutoDetectLongPolling: true })`, with fallback to `getFirestore(app)`.
-- **Write Sanitization (`src/lib/firebase/firestore.ts:99-101`):** `sanitizeData()` strips `undefined` values to `null` before writes.
+- **Write Sanitization (`src/lib/firebase/firestore.ts:100-102`):** `sanitizeData()` strips `undefined` values to `null` before writes.
 - **In-Memory Sorting Pattern:** Queries filtered by `profileId` in `src/lib/firebase/firestore.ts` and `LabReportsSection.tsx` omit Firestore `orderBy()` and sort in memory via Schwartzian transforms to avoid composite index dependency failures on client reads.
 
 ---
@@ -34,7 +34,8 @@ erDiagram
     users ||--o{ familyRelations : "users/{uid}/familyRelations/{id}"
     users ||--o{ shares : "users/{uid}/shares/{shareId}"
     users ||--o{ userConsents : "users/{uid}/consents/{id}"
-    users ||--o{ auditLogs : "users/{uid}/auditLogs/{id}"
+    users ||--o{ auditLogs : "users/{uid}/auditLogs/{id} (append-only, immutable)"
+    users ||--o{ erasureRequests : "users/{uid}/erasureRequests/{id} (DPDP Sec 12)"
     users ||--o{ userFeedback : "users/{uid}/feedback/{id}"
     users ||--|| subscription : "users/{uid}/subscription/main"
     users ||--|| usageStats : "users/{uid}/usage/stats"
@@ -54,24 +55,24 @@ erDiagram
 ### 3.1 Root Collections (5 Paths)
 | Collection / Doc Path | Doc ID | Key Fields / TS Interface | Readers / Writers | Rules Status (`firestore.rules`) |
 | --- | --- | --- | --- | --- |
-| `users/{userId}` | Firebase UID | `email`, `displayName`, `photoURL`, `lastActive`, `role` (`"admin" \| "user"`) | W: `usageService.ts`; R: `AdminDashboard.tsx`, `usageService.ts` | Owner/Admin read & delete; non-admin blocked from setting/mutating `role` (`L44-48`) |
-| `analytics/globalStats` | `globalStats` | Platform user/doc/storage/token/cost aggregates | R/W: `usageService.ts`, `AdminDashboard.tsx` | **Admin only** (`L75-77`); non-admin client writes fail and are caught silently |
-| `globalStats/{statId}` | Arbitrary | Legacy global metrics | None active | **Admin only** (`L90-92`) |
+| `users/{userId}` | Firebase UID | `email`, `displayName`, `photoURL`, `lastActive`, `role` (`"admin" \| "user"`) | W: `usageService.ts`; R: `AdminDashboard.tsx`, `usageService.ts` | Owner/Admin read & delete; non-admin blocked from setting/mutating `role` (`L114-118`) |
+| `analytics/globalStats` | `globalStats` | Platform user/doc/storage/token/cost aggregates | R/W: `usageService.ts`, `AdminDashboard.tsx` | **Admin only** (`L162-164`); non-admin client writes fail and are caught silently |
+| `globalStats/{statId}` | Arbitrary | Legacy global metrics | None active | **Admin only** (`L177-179`) |
 | `feedback/{feedbackId}` | Auto-ID | `userId`, `userEmail`, `rating`, `category`, `message`, `pageUrl`, `userAgent`, `createdAt` | W: `FeedbackWidget.tsx:44` | **Rules Mismatch (Denied):** No match block; falls back to `localStorage["aegis_pending_feedback"]` |
 | `coupons/{normalizedCode}` | Uppercase code (`AEGIS100`, `LAUNCH100`, `FREE100`) | `CouponData` (`code`, `discountType`, `durationMonths`, `maxRedemptions`, `currentRedemptions`, `expiresAt`, `active`) | R/W: `couponService.ts:94-118` | **Rules Mismatch (Denied):** No match block; caught and swallowed while client still writes `users/{uid}/subscription/main` |
 
 ### 3.2 User-Scoped Clinical, Profile & Operational Subcollections (`users/{uid}/...`)
 | Subcollection Path | Doc ID Format | Key Fields / Interface | Rules Coverage |
 | --- | --- | --- | --- |
-| `profiles/{profileId}` | Auto-ID | `UserProfile` (`fullName`, `dob`, `gender`, `bloodType`, `height`, `weight`, `bmi`, `chronicConditions[]`, `allergies[]`, `reproductiveProfile?`, `paediatricConsent?`, `avatarConfig?`) | Owner/Admin wildcard (`L68-71`) |
-| `profiles/{pid}/specialistChats/{chatId}` | `SpecialistId` (10 known IDs) | v2 metadata only (`specialistId`, `profileId`, `userId`, `schemaVersion: 2`, `updatedAt`, `migratedAt?`; legacy v1 `messages[]` lazily migrated & deleted) | Owner/Admin wildcard (`L68-71`) |
-| `profiles/{pid}/specialistChats/{chatId}/messages/{messageId}` | `<13d epoch>-<3d seq>-<6ch rand>` or `legacy-<5d idx>` | `LoungeMessageRecord` (`role: 'user'\|'assistant'`, `content <= 20000`, `createdAt`, `expireAt` [+180d, rule max 400d], `seq` 0..99999, `schemaVersion: 2`, optional `kind: 'triage'`) | **Strict Rule (`L53-57`)**: Owner/Admin R/D; Owner-only Create with `isValidLoungeMessage`; **Update = `false` (immutable)** |
-| `profiles/{pid}/consents/{purpose}` | `specialist_lounge_ai` | `LoungeConsentRecord` (`purpose`, `version: "2026-09-27.v1"`, `accepted: true`, `isMinorProfile`, `guardianConfirmed`, `acceptedAt == request.time`) | **Strict Rule (`L60-63`)**: Owner/Admin R/D; Owner-only C/U enforcing minor guardian check (`L39`) |
+| `profiles/{profileId}` | Auto-ID | `UserProfile` (`fullName`, `dob`, `gender`, `bloodType`, `height`, `weight`, `bmi`, `chronicConditions[]`, `allergies[]`, `reproductiveProfile?`, `paediatricConsent?`, `avatarConfig?`) | Owner/Admin wildcard (`L155-158`) |
+| `profiles/{pid}/specialistChats/{chatId}` | `SpecialistId` (10 known IDs) | v2 metadata only (`specialistId`, `profileId`, `userId`, `schemaVersion: 2`, `updatedAt`, `migratedAt?`; legacy v1 `messages[]` lazily migrated & deleted) | Owner/Admin wildcard (`L155-158`) |
+| `profiles/{pid}/specialistChats/{chatId}/messages/{messageId}` | `<13d epoch>-<3d seq>-<6ch rand>` or `legacy-<5d idx>` | `LoungeMessageRecord` (`role: 'user'\|'assistant'`, `content <= 20000`, `createdAt`, `expireAt` [+180d, rule max 400d], `seq` 0..99999, `schemaVersion: 2`, optional `kind: 'triage'`) | **Strict Rule (`L123-127`)**: Owner/Admin R/D; Owner-only Create with `isValidLoungeMessage`; **Update = `false` (immutable)** |
+| `profiles/{pid}/consents/{purpose}` | `specialist_lounge_ai` | `LoungeConsentRecord` (`purpose`, `version: "2026-09-27.v1"`, `accepted: true`, `isMinorProfile`, `guardianConfirmed`, `acceptedAt == request.time`) | **Strict Rule (`L130-133`)**: Owner/Admin R/D; Owner-only C/U enforcing minor guardian check (`L83`) |
 | `profiles/{pid}/coachChat/session` | `session` | `userId`, `profileId`, `messages[]` (capped at last 50), `updatedAt` | Owner/Admin wildcard |
 | `profiles/{pid}/activeReferrals/{refId}` | Auto-ID | `ClinicalReferral` (`fromAgent`, `toSpecialist`, `reason`, `status`, `timestamp`, `resolvedAt?`) | Owner/Admin wildcard |
 | `profiles/{pid}/cycleLogs/{logId}` | Auto-ID | `CycleLog` (`date`, `eventType`, `symptoms?[]`, `flowIntensity?`, `source: 'manual'`) | Owner/Admin wildcard |
 | `profile/main` | `main` | Legacy profile email fallback (`usageService.ts:490`) | Owner/Admin wildcard |
-| `documents/{docId}` | `doc_${Date.now()}` or deterministic `doc_<b64_32>` | `MedicalDocument` (`profileId`, `type`, `date`, `extractedDate`, `uploadedAt`, `fileName`, `fileUrl`, `storagePath`, `fileSize`, `isProcessed`, `extractedData`, `aiSummary`, `tags[]`) | Owner/Admin wildcard + Admin `collectionGroup("documents")` read (`L85-87`) |
+| `documents/{docId}` | `doc_${Date.now()}` or deterministic `doc_<b64_32>` | `MedicalDocument` (`profileId`, `type`, `date`, `extractedDate`, `uploadedAt`, `fileName`, `fileUrl`, `storagePath`, `fileSize`, `isProcessed`, `extractedData`, `aiSummary`, `tags[]`) | Owner/Admin wildcard + Admin `collectionGroup("documents")` read (`L172-174`) |
 | `labResults/{labId}` | Auto-ID or `${stableId}_lab_${i}` | `LabResult` (`profileId`, `docId`, `markerName`, `value`, `numeric_value`, `display_value`, `unit`, `referenceRange`, `status`) | Owner/Admin wildcard |
 | `medications/{medId}` | Auto-ID or `${stableId}_med_${i}` | `Medication` (`name`/`genericName`, `brandName`, `rxcui`, `dosage`, `frequency`, `startDate`, `endDate`, `profileId`, `addedAt`) | Owner/Admin wildcard |
 | `drugInteractions/{id}` | Auto-ID | `DrugInteraction` (`drugA`, `drugB`, `rxcuiA`, `rxcuiB`, `severity`, `description`, `plainSummary`, `source: 'rxnorm'`) | Owner/Admin wildcard |
@@ -84,12 +85,13 @@ erDiagram
 | `wearableTelemetry/{telemetryId}` | `biometrics.id` | `WearableBiometrics` (`heartRate`, `rhr`, `hrv`, `spo2`, `steps`, `sleep`, `connectionStatus`) | Owner/Admin wildcard |
 | `cachedReports/{cacheId}` | `${patientId}_${reportType}` | `CachedReport` (`sourceHash` SHA-256, `content`, `modelUsed`, `promptVersion`, `status`) | Owner/Admin wildcard |
 | `reminders/{reminderId}` | Auto-ID | `LabReminder` (`testName`, `dueDate`, `reason`, `status`, `sourceReportId`, `snoozedUntil`) | Owner/Admin wildcard |
-| `shares/{shareId}` | Auto-ID | `ShareOptions` + `expiresAt`, `viewCount`, `active` | **Owner/Admin Only (`L68-71`)** — blocks external QR recipients! |
+| `shares/{shareId}` | Auto-ID | `ShareOptions` + `expiresAt`, `viewCount`, `active` | **Owner/Admin Only (`L155-158`)** — external QR readers require a future token-scoped read Cloud Function |
 | `consents/{consentId}` | Auto-ID | Initial onboarding consent (`type: "initial_consent"`, `textVersion: "v2.0"`, `items[]`, `grantedAt`) | Owner/Admin wildcard |
-| `auditLogs/{logId}` | Auto-ID | `action`, `resourceId`, `timestamp`, `actor` (`src/lib/auditLogger.ts:14`) | Owner/Admin wildcard (**not immutable** — owner can update/delete) |
+| `auditLogs/{logId}` | Auto-ID | `action`, `resourceId`, `timestamp` (`== request.time`), `actor` (`== userId`), optional `details`, `sha256Checksum` (64 chars), `previousHash`, `source` (`src/lib/auditLogger.ts` & `src/services/privacy/auditLogService.ts`) | **Strict Rule (`L137-141`)**: Owner/Admin `read`; Owner-only `create` via `isValidAuditLog` (`L87-98`); **`update, delete: false` (append-only immutable)** |
+| `erasureRequests/{requestId}` | `ERASE-DPDP-<6d>-<4hex>` | DPDP Sec 12 erasure receipt (`receiptId`, `profileId`, `requestedAt`, `scheduledEraseAt` `<= +73h`, `status`, optional `mode: 'scheduled_72h'\|'immediate'`; written by `requestDpdpErasure` callable & `dpdpPaediatricService.ts`) | **Strict Rule (`L146-150`)**: Owner/Admin `read`; Owner-only `create` via `isValidErasureRequest` (`L100-111`); **Admin-only `update, delete`** |
 | `feedback/{fbId}` | Auto-ID | User-scoped copy of feedback submission (`FeedbackWidget.tsx:41`) | Owner/Admin wildcard |
 | `subscription/main` | `main` | `UserSubscription` (`planId`, `status`, `scansUsedThisMonth`, `monthlyScanLimit`, `expiresAt`, `paymentId?`) | Owner/Admin wildcard (**owner-writable** — client can self-modify) |
-| `usage/stats` | `stats` | Token counters (`prompt`, `response`, `thinking`), `documentsUploaded`, `totalStorageBytes`, `featureUsage{}`, `monthlyUsage{}` | Owner/Admin wildcard + Admin `collectionGroup("usage")` read (`L80-82`) |
+| `usage/stats` | `stats` | Token counters (`prompt`, `response`, `thinking`), `documentsUploaded`, `totalStorageBytes`, `featureUsage{}`, `monthlyUsage{}` | Owner/Admin wildcard + Admin `collectionGroup("usage")` read (`L167-169`) |
 
 ### 3.3 Cloud Functions Developer Agent Subcollections (Admin SDK)
 Written strictly server-side by `functions/src/julesWebhook.ts` and `functions/src/paperclipJulesCoordinator.ts` (bypassing client rules):
@@ -111,7 +113,7 @@ Written strictly server-side by `functions/src/julesWebhook.ts` and `functions/s
    - Stricter client allowlist: only `pdf`, `jpeg`, `png`, `webp`, `heic`, `heif`; rejects `svg`, `html`, `xml`, `js`.
    - Auto-compresses images > 4 MB via Canvas (`maxDim = 2048px`, JPEG `0.85`); enforces 4 MB post-compression cap (staying under the Edge Worker's 6 MB JSON body limit).
    - Uploads to `users/${uid}/documents/${stableId}_${sanitizedFileName}` via `uploadBytes` -> `getDownloadURL`, runs `extractMedicalReports` + `reconcileDualModelConsensus`, and persists `documents`, `labResults`, `medications`, and `usage/stats`.
-   - **Deletion Caveat (`src/lib/firebase/firestore.ts:328-340`):** `deleteDocumentRecord` deletes only the Firestore doc and skips `deleteObject` in Firebase Storage, leaving orphaned PHI binaries in Storage.
+   - **Cascading Storage Cleanup (`src/lib/firebase/firestore.ts:329-393`):** `deleteDocumentRecord()` inspects the Firestore document first, resolves any owned Storage path (`users/${uid}/...`) via `extractOwnedStoragePath()`, deletes the underlying Firebase Storage blob via `deleteObject()` (ignoring `storage/object-not-found`), and then deletes the Firestore metadata record.
 2. **Programmatic Pipeline (`src/services/uploadPipeline.ts`):**
    - Operates on in-memory base64 payloads (does not upload to Firebase Storage): `classifyDocument` (`confidence >= 0.7`) -> `extractLabData` -> `reconcileDualModelConsensus` -> writes `documents`, `labResults`, `reportHistory` -> computes trends, alerts, 90-day `reminders`, RxNorm DDI -> generates and stores `SBAR` (`aiSummary`).
 
@@ -150,7 +152,7 @@ Written strictly server-side by `functions/src/julesWebhook.ts` and `functions/s
 ### Index & TTL Notes
 - **Firestore TTL Policy (Out-of-Band GCP Config):** Collection group `messages` field `expireAt` must have TTL enabled via `gcloud firestore fields ttls update expireAt --collection-group=messages --enable-ttl` (not declarable inside `firestore.indexes.json`).
 - **Missing Composite Index Candidate:** `src/services/clinical/medicationService.ts:74-78` queries `users/{uid}/medications` with `where('endDate', '==', null)` + `orderBy('addedAt', 'desc')`, which has no matching composite index in `firestore.indexes.json`.
-- **Rules Test Coverage (`tests/rules/firestore.rules.test.ts`):** Run via `npm run test:rules` against the Firestore Emulator; verifies 8 invariants across Lounge message schemas, 400-day TTL cap, immutability, cross-user isolation, and minor guardian consent enforcement.
+- **Rules Test Coverage (`tests/rules/firestore.rules.test.ts`):** Run via `npm run test:rules` against the Firestore Emulator; verifies **10** security invariants across Lounge message schemas, 400-day TTL cap, immutability, cross-user isolation, minor guardian consent enforcement, append-only `auditLogs` anti-spoofing/immutability, and DPDP Sec 12 `erasureRequests` lifecycle rules.
 
 ---
 
@@ -159,17 +161,17 @@ Written strictly server-side by `functions/src/julesWebhook.ts` and `functions/s
 ### 6.1 Naming Conventions
 - **Collections & Subcollections:** `camelCase` (`labResults`, `specialistChats`, `wearableTelemetry`, `drugInteractions`, `auditLogs`).
 - **Document Fields:** `camelCase` (`profileId`, `createdAt`, `updatedAt`, `expireAt`, `isMinor`).
-- **Tenant Isolation Path:** Strictly under `users/{uid}/...` for personal/family PHI; global collections are limited to tightly scoped operational records (`clinicalProtocols`, `coupons`, `feedback`).
+- **Tenant Isolation Path:** Strictly under `users/{uid}/...` for personal/family PHI; global collections are limited to admin-only operational aggregates (`analytics/globalStats`, `globalStats`) plus legacy rule-denied client paths (`coupons`, `feedback`).
 
 ### 6.2 Retention, Soft Delete & TTL Policy
 - **Specialist Lounge Messages:** Immutable per-message documents with mandatory `expireAt` timestamp capped at `<= 400 days` in `firestore.rules` (application default: **180 days**) purged automatically via Firestore TTL policy (`gcloud firestore fields ttls update expireAt --collection-group=messages --enable-ttl`).
-- **Clinical Documents & Storage Cleanup:** Deleting a document record in `users/{uid}/documents` must also plan removal of its paired Storage blob in `users/{uid}/uploads/` (tracked in [`ROADMAP.md`](ROADMAP.md)).
-- **DPDP Act 2023 Paediatric Erasure:** Minor (`< 18`) erasure requests are captured via `dpdpPaediatricService.ts`; automated 72-hour server-side cascading deletion across Firestore, Storage, and Cloud Healthcare FHIR R4 is tracked as a P0 item in [`ROADMAP.md`](ROADMAP.md).
+- **Clinical Documents & Storage Cleanup:** Deleting a document record in `users/{uid}/documents` automatically resolves and removes its paired owned Firebase Storage blob under `users/${uid}/...` (`UploadCenter.tsx:862` writes to `users/${uid}/documents/...`) via `deleteDocumentRecord()` (`src/lib/firebase/firestore.ts:368-393`).
+- **DPDP Act 2023 Paediatric Erasure:** Minor (`< 18`) erasure requests invoke the authenticated Gen 2 callable `requestDpdpErasure` (`functions/src/index.ts:333-428`), persisting tamper-proof receipts under `users/{uid}/erasureRequests/{receiptId}` (with offline direct Firestore fallback) and executing immediate cascading Firestore + Storage deletion when `immediate: true`. Automated Cloud Scheduler sweeping of queued `PENDING_SCHEDULED_PURGE` docs remains tracked in [`ROADMAP.md`](ROADMAP.md).
 
 ### 6.3 Sensitive Data (PHI) & Auditing
 - All lab biomarkers, uploaded PDFs/images, prescriptions, family profiles, and Specialist Lounge chats are classified as Sensitive Personal Health Information (PHI).
 - Client-side pseudonymisation (`src/services/lounge/pseudonymise.ts`) redacts Aadhaar, ABHA, phone numbers, emails, and UHID/MRN before LLM inference.
-- Audit events are written via `src/lib/auditLogger.ts` to `users/{uid}/auditLogs` (hardening to append-only rules is tracked in [`SECURITY.md`](SECURITY.md#7-verified-code-level-security--hardening-backlog)).
+- Append-only immutable audit events are written via `src/lib/auditLogger.ts` and mirrored from SHA-256 hash-chained `src/services/privacy/auditLogService.ts` into `users/{uid}/auditLogs` (enforced `update, delete: false` by `firestore.rules:137-141`).
 
 ### 6.4 Schema Evolution & Migration Rules
 1. Document every new collection, subcollection, or required field in `docs/DATABASE.md`.

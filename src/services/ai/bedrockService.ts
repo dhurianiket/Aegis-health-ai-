@@ -1,65 +1,60 @@
 /**
- * Unified AWS Bedrock Microservice for Aegis Health AI
+ * Unified AWS Bedrock Microservice for Aegis Health AI (Mumbai ap-south-1)
  * 
- * Supports:
- * 1. AWS Bedrock Mantle Multi-Model Endpoint (us-east-1):
- *    - DeepSeek V3.2, Mistral Large 3 (675B), Z.AI GLM-5 & GLM 4.7 Flash,
- *      Moonshot Kimi K2 Thinking, Palmyra Vision 7B, Qwen3 VL 235B, GPT Safeguard 120B.
- * 2. AWS Bedrock Converse in Mumbai (ap-south-1) for DPDP Act 2023 zero-data-egress compliance.
+ * Live-verified highest-accuracy models on AWS Activate credits:
+ * - global.amazon.ergo-1.0 (1.1T / 55B active MoE — clinical reasoning, decimal-shift & prescription audit)
+ * - qwen.qwen3-vl-235b-a22b (235B Vision-Language in Mumbai — independent visual OCR verification)
+ * - mistral.mistral-large-3-675b-instruct (675B Multilingual in Mumbai — Indic clinical synthesis)
+ * - qwen.qwen3-235b-a22b-2507-v1:0 & deepseek.v3.2 (Mumbai clinical reasoning fallbacks)
+ * - openai.gpt-oss-safeguard-120b (Mumbai 120B clinical safety guardrail)
+ * - apac.amazon.nova-pro-v1:0 & global.amazon.nova-2-lite-v1:0 (APAC multimodal backup)
  * 
  * Features:
- * - Direct Converse API invocation with latency and token telemetry
- * - Multi-Model Clinical Consensus (Gemini + Bedrock Mantle dual evaluation)
- * - Automatic bi-directional failover between Google Gemini and AWS Bedrock
- * - Isolated test mock injection for deterministic CI runs
+ * - Native AWS Bedrock Converse via Edge Worker (`/api/ai/bedrock` & `/api/bedrock/converse`)
+ * - Automatic temperature omission for Amazon Ergo 1.0 (`supportsTemperature: false`)
+ * - Multimodal image forwarding for visual second-opinion OCR checks
+ * - Multi-Model Clinical Consensus & automatic bi-directional Gemini <-> Bedrock failover
  */
 
 import { getAI, GeminiGenerateParams } from "../../lib/geminiClient";
 import { safeGeminiCall } from "./promptFramework";
 import { getAuthToken } from "../../lib/authTokenProvider";
+import { BEDROCK_VERIFIED_MODELS, modelSupportsTemperature } from "./modelRegistry";
 
-export const BEDROCK_MODELS = {
-  CLAUDE_3_5_SONNET: "apac.anthropic.claude-3-5-sonnet-20241022-v2:0",
-  CLAUDE_3_7_SONNET: "apac.anthropic.claude-3-7-sonnet-20250219-v1:0",
-  CLAUDE_3_HAIKU: "apac.anthropic.claude-3-haiku-20240307-v1:0",
-  AMAZON_NOVA_PRO: "apac.amazon.nova-pro-v1:0",
-  AMAZON_NOVA_LITE: "apac.amazon.nova-lite-v1:0",
-} as const;
+export const BEDROCK_MODELS = BEDROCK_VERIFIED_MODELS;
 
 export type BedrockModelKey = keyof typeof BEDROCK_MODELS;
 
 /**
- * Verified & Active AWS Bedrock Mantle Models (us-east-1)
+ * Verified & Active AWS Bedrock Models accessible via Edge proxy (primary: ap-south-1 Converse)
  */
 export const BEDROCK_MANTLE_MODELS = {
-  /** Frontier Clinical Reasoning & Differential Diagnosis */
-  DEEPSEEK_V3_2: "deepseek.v3.2",
-  /** Flagship Medical Comprehension (675 Billion parameters) */
-  MISTRAL_LARGE_3: "mistral.mistral-large-3-675b-instruct",
-  /** Advanced Clinical Guidelines & Diagnostic Reasoning */
-  GLM_5: "zai.glm-5",
-  /** Ultra-Fast Conversational Triage & Patient Coaching ($0.07/M tokens) */
-  GLM_4_7_FLASH: "zai.glm-4.7-flash",
-  /** Deep Multi-Step Medical Chain-of-Thought Reasoning */
-  KIMI_K2_THINKING: "moonshotai.kimi-k2-thinking",
-  /** 256K Long-Context Conversational Engine */
-  KIMI_K2_5: "moonshotai.kimi-k2.5",
-  /** Medical Prescription, Doctor Notes & Lab Report OCR */
-  PALMYRA_VISION: "writer.palmyra-vision-7b",
-  /** Massive 235B Vision-Language Model for Scans & Charts */
-  QWEN3_VL: "qwen.qwen3-vl-235b-a22b-instruct",
-  /** OpenAI Clinical Safety & Hallucination Guardrail */
-  GPT_SAFEGUARD_120B: "openai.gpt-oss-safeguard-120b",
-  /** Google Gemma 3 Instruction-Tuned (27B) */
-  GEMMA_3_27B: "google.gemma-3-27b-it",
+  /** Amazon Ergo 1.0 (1.1T / 55B active MoE) — Flagship Clinical Reasoning & Differential Verification */
+  AMAZON_ERGO: BEDROCK_VERIFIED_MODELS.AMAZON_ERGO,
+  /** 235B Vision-Language Model in Mumbai for Scanned Lab Reports & Prescriptions */
+  QWEN3_VL: BEDROCK_VERIFIED_MODELS.QWEN3_VL_235B,
+  /** Flagship Medical Comprehension (675B Multilingual in Mumbai) */
+  MISTRAL_LARGE_3: BEDROCK_VERIFIED_MODELS.MISTRAL_LARGE_3,
+  /** 235B Clinical Reasoning in Mumbai */
+  QWEN3_235B: BEDROCK_VERIFIED_MODELS.QWEN3_235B,
+  /** Frontier Clinical Reasoning & Differential Diagnosis in Mumbai */
+  DEEPSEEK_V3_2: BEDROCK_VERIFIED_MODELS.DEEPSEEK_V3_2,
+  /** OpenAI Clinical Safety & Hallucination Guardrail (120B in Mumbai) */
+  GPT_SAFEGUARD_120B: BEDROCK_VERIFIED_MODELS.GPT_SAFEGUARD_120B,
+  /** APAC Multimodal Vision Backup */
+  AMAZON_NOVA_PRO: BEDROCK_VERIFIED_MODELS.AMAZON_NOVA_PRO,
+  /** Fast Low-Latency Helper */
+  AMAZON_NOVA_2_LITE: BEDROCK_VERIFIED_MODELS.AMAZON_NOVA_2_LITE,
+  /** Google Gemma 3 Instruction-Tuned (27B in Mumbai) */
+  GEMMA_3_27B: BEDROCK_VERIFIED_MODELS.GEMMA_3_27B,
 } as const;
 
 export type BedrockMantleModelKey = keyof typeof BEDROCK_MANTLE_MODELS;
-export const DEFAULT_MANTLE_MODEL = BEDROCK_MANTLE_MODELS.DEEPSEEK_V3_2;
+export const DEFAULT_MANTLE_MODEL = BEDROCK_MANTLE_MODELS.AMAZON_ERGO;
 
 export const DEFAULT_BEDROCK_REGION = "ap-south-1"; // Mumbai, India
-export const DEFAULT_EXTRACTION_MODEL = BEDROCK_MODELS.CLAUDE_3_5_SONNET;
-export const DEFAULT_REASONING_MODEL = BEDROCK_MODELS.CLAUDE_3_7_SONNET;
+export const DEFAULT_EXTRACTION_MODEL = BEDROCK_MODELS.QWEN3_VL_235B;
+export const DEFAULT_REASONING_MODEL = BEDROCK_MODELS.AMAZON_ERGO;
 
 export interface BedrockMessageContent {
   text?: string;
@@ -158,14 +153,18 @@ export async function converseBedrock(
   const region = params.region || DEFAULT_BEDROCK_REGION;
   const startTime = Date.now();
 
+  const inferenceConfig: Record<string, unknown> = {
+    maxTokens: params.inferenceConfig?.maxTokens ?? 4096,
+    ...(params.inferenceConfig?.topP !== undefined ? { topP: params.inferenceConfig.topP } : {}),
+    ...(params.inferenceConfig?.stopSequences ? { stopSequences: params.inferenceConfig.stopSequences } : {}),
+  };
+  if (modelSupportsTemperature(modelId)) {
+    inferenceConfig.temperature = params.inferenceConfig?.temperature ?? 0.1;
+  }
+
   const body: Record<string, any> = {
     messages: params.messages,
-    inferenceConfig: {
-      maxTokens: params.inferenceConfig?.maxTokens ?? 4096,
-      temperature: params.inferenceConfig?.temperature ?? 0.1,
-      ...(params.inferenceConfig?.topP !== undefined ? { topP: params.inferenceConfig.topP } : {}),
-      ...(params.inferenceConfig?.stopSequences ? { stopSequences: params.inferenceConfig.stopSequences } : {}),
-    },
+    inferenceConfig,
   };
 
   if (params.systemPrompt) {
@@ -229,20 +228,32 @@ export async function converseBedrock(
       headers["Authorization"] = `Bearer ${authToken}`;
     }
 
-    // Align browser Edge Worker request payload with Worker's OpenAI Mantle contract
-    const requestPayload = isBrowser
+    // Align browser Edge Worker request payload (preserving multimodal image blocks when present)
+    const requestPayload: Record<string, unknown> = isBrowser
       ? {
           model: modelId,
           messages: [
             ...(params.systemPrompt ? [{ role: "system", content: params.systemPrompt }] : []),
-            ...params.messages.map((m) => ({
-              role: m.role,
-              content: Array.isArray(m.content)
-                ? m.content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n").trim()
-                : String(m.content ?? ""),
-            })),
+            ...params.messages.map((m) => {
+              if (!Array.isArray(m.content)) {
+                return { role: m.role, content: String(m.content ?? "") };
+              }
+              const hasImage = m.content.some((part: any) => Boolean(part?.image));
+              if (hasImage) {
+                return {
+                  role: m.role,
+                  content: m.content.filter((part: any) => typeof part?.text === "string" || Boolean(part?.image)),
+                };
+              }
+              return {
+                role: m.role,
+                content: m.content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n").trim(),
+              };
+            }),
           ],
-          temperature: params.inferenceConfig?.temperature ?? 0.1,
+          ...(modelSupportsTemperature(modelId)
+            ? { temperature: params.inferenceConfig?.temperature ?? 0.1 }
+            : {}),
           max_tokens: params.inferenceConfig?.maxTokens ?? 4096,
         }
       : body;
@@ -327,15 +338,19 @@ export async function generateBedrockChat(
     headers["Authorization"] = `Bearer ${authToken}`;
   }
 
+  const chatPayload: Record<string, unknown> = {
+    model,
+    messages: params.messages,
+    max_tokens: params.maxTokens ?? 2048,
+  };
+  if (modelSupportsTemperature(model)) {
+    chatPayload.temperature = params.temperature ?? 0.2;
+  }
+
   const response = await fetchImpl(url, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      model,
-      messages: params.messages,
-      temperature: params.temperature ?? 0.2,
-      max_tokens: params.maxTokens ?? 2048,
-    }),
+    body: JSON.stringify(chatPayload),
     signal: params.signal,
   });
 
@@ -395,68 +410,52 @@ export async function getAvailableMantleModels(
   } catch {
     return [
       {
+        id: BEDROCK_MANTLE_MODELS.AMAZON_ERGO,
+        name: 'Amazon Ergo 1.0 (1.1T MoE)',
+        tier: 'flagship',
+        provider: 'Amazon',
+        contextWindow: '1M',
+        description: 'Frontier 1.1T/55B-active MoE clinical reasoning and decimal-shift auditor',
+      },
+      {
+        id: BEDROCK_MANTLE_MODELS.QWEN3_VL,
+        name: 'Qwen3 VL (235B Mumbai)',
+        tier: 'vision',
+        provider: 'Qwen',
+        contextWindow: '256K',
+        description: '235B Vision-Language model in ap-south-1 for scanned lab report & Rx verification',
+      },
+      {
+        id: BEDROCK_MANTLE_MODELS.MISTRAL_LARGE_3,
+        name: 'Mistral Large 3 (675B Mumbai)',
+        tier: 'flagship',
+        provider: 'Mistral',
+        contextWindow: '128K',
+        description: '675B multilingual clinical comprehension for Hindi, Marathi, Tamil, Telugu & English',
+      },
+      {
         id: BEDROCK_MANTLE_MODELS.DEEPSEEK_V3_2,
-        name: 'DeepSeek V3.2',
+        name: 'DeepSeek V3.2 (Mumbai)',
         tier: 'reasoning',
         provider: 'DeepSeek',
         contextWindow: '128K',
         description: 'Frontier clinical reasoning, medical second-opinion & differential diagnosis',
       },
       {
-        id: BEDROCK_MANTLE_MODELS.MISTRAL_LARGE_3,
-        name: 'Mistral Large 3 (675B)',
-        tier: 'flagship',
-        provider: 'Mistral',
-        contextWindow: '128K',
-        description: 'Flagship medical comprehension and multi-lingual differential diagnosis',
-      },
-      {
-        id: BEDROCK_MANTLE_MODELS.GLM_5,
-        name: 'GLM-5',
-        tier: 'flagship',
-        provider: 'Z.AI',
-        contextWindow: '200K',
-        description: 'Advanced diagnostic reasoning & treatment guidelines',
-      },
-      {
-        id: BEDROCK_MANTLE_MODELS.GLM_4_7_FLASH,
-        name: 'GLM 4.7 Flash',
-        tier: 'fast',
-        provider: 'Z.AI',
-        contextWindow: '200K',
-        description: 'Ultra-fast triage, patient chat, and high-speed queries (.07/1M tokens)',
-      },
-      {
-        id: BEDROCK_MANTLE_MODELS.KIMI_K2_THINKING,
-        name: 'Kimi K2 Thinking',
-        tier: 'reasoning',
-        provider: 'Moonshot AI',
-        contextWindow: '256K',
-        description: 'Deep chain-of-thought clinical reasoning & multi-step pathology analysis',
-      },
-      {
-        id: BEDROCK_MANTLE_MODELS.PALMYRA_VISION,
-        name: 'Palmyra Vision 7B',
-        tier: 'vision',
-        provider: 'Writer',
-        contextWindow: '4K',
-        description: 'Specialized medical prescription, handwritten notes & lab report OCR',
-      },
-      {
-        id: BEDROCK_MANTLE_MODELS.QWEN3_VL,
-        name: 'Qwen3 VL (235B)',
-        tier: 'vision',
-        provider: 'Qwen',
-        contextWindow: '235K',
-        description: 'Multimodal medical image & chart analysis',
-      },
-      {
         id: BEDROCK_MANTLE_MODELS.GPT_SAFEGUARD_120B,
-        name: 'GPT OSS Safeguard (120B)',
+        name: 'GPT OSS Safeguard (120B Mumbai)',
         tier: 'safety',
         provider: 'OpenAI',
         contextWindow: '128K',
-        description: 'Clinical safety guardrail and hallucination auditor',
+        description: 'Clinical safety guardrail and hallucination auditor in ap-south-1',
+      },
+      {
+        id: BEDROCK_MANTLE_MODELS.AMAZON_NOVA_PRO,
+        name: 'Amazon Nova Pro (APAC)',
+        tier: 'vision',
+        provider: 'Amazon',
+        contextWindow: '300K',
+        description: 'APAC multimodal vision & clinical synthesis fallback',
       },
     ];
   }

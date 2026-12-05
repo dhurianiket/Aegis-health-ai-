@@ -14,7 +14,7 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`PRD.md`](PRD
 - [x] **Orphaned Storage Cleanup:** Updated `deleteDocumentRecord()` (`src/lib/firebase/firestore.ts`) to remove owned Firebase Storage blobs (`users/{uid}/...`) before deleting Firestore metadata.
 - [x] **DPDP Sec 12 Server-Side Erasure:** Added authenticated Gen 2 callable `requestDpdpErasure` (`functions/src/index.ts`) + Firestore rules for `users/{uid}/erasureRequests/{requestId}` + wired `dpdpPaediatricService.ts` to persist requests server-side.
 - [x] **CI Pre-Deploy Quality Gates:** Added `npm run lint`, Cloud Functions build, `npm test`, `npm run docs:check`, `VITE_TURNSTILE_SITE_KEY`, and `firestore:indexes` deploy target to `.github/workflows/deploy.yml`.
-- [x] **Contract, Safety & Parity Fixes:** Aligned `bedrockService.ts` `converseBedrock()` with Worker's OpenAI Mantle schema; routed `qrCodeService.ts` to `/dashboard?share=...&uid=...`; updated `safetyGuardrail.ts` for India `112`/`108` emergencies; wired `{ isMinor }` in `useCoach.ts`; blocked `example.com`/`org`/`net` in `beforeCreate`; fixed `firebase.json` icon `no-cache` header order; aligned `SECURITY.md` contact email (`founder@aegishealthai.co.in`); added `Family Hub` to mobile `AppNav.tsx` BottomSheet.
+- [x] **Contract, Safety & Parity Fixes:** Aligned `bedrockService.ts` `converseBedrock()` with Worker's OpenAI Mantle schema; routed `qrCodeService.ts` to `/dashboard?share=...&uid=...`; updated `safetyGuardrail.ts` for India `112`/`108` emergencies; wired `{ isMinor }` in `useCoach.ts`; blocked `example.com`/`org`/`net` in `beforeCreate`; fixed `firebase.json` icon `no-cache` header order; aligned `SECURITY.md` contact email (`founder@aegishealthai.co.in`); added `Family Hub` to mobile `AppNav.tsx` BottomSheet; normalized structured `DEMO_SBAR` in `SBARPreview.tsx` (`normalizeSbarInput`) and added two-step `Escape` dismissal to `ClinicalProtocolSearchModal.tsx` (`df04696`).
 
 ### Remaining Active Security Backlog
 - **Server-Side Razorpay Orders & Subscription Enforcement:** Provision `RAZORPAY_KEY_SECRET` in GCP Secret Manager, replace client-generated `orderId` (`PricingModal.tsx:72`) with a server-side Razorpay Orders endpoint + HMAC webhook signature verification, and lock `users/{uid}/subscription/main` to server-only writes in `firestore.rules`.
@@ -36,7 +36,6 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`PRD.md`](PRD
 - Wire `src/lib/logger.ts` to PHI-scrubbed remote error monitoring (Sentry / GCP Cloud Error Reporting).
 - Enforce `verifyRecaptcha` server call in `UploadCenter.tsx` and optionally verify `X-Firebase-AppCheck` at the Edge Worker.
 - Add Cloudflare Edge Worker deployment automation (staging + production) via GitHub Actions with `/api/health` smoke validation.
-- Fix `firebase.json` icon `no-cache` rule ordering (`lines 67-74` vs `85-92`) and add `example.com` disposable-domain check to `beforeUserCreated`.
 
 ---
 

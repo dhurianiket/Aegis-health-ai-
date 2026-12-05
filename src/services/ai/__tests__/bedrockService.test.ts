@@ -24,26 +24,28 @@ describe("AWS Bedrock Microservice & Mantle Multi-Model Engine", () => {
   });
 
   describe("BEDROCK_MANTLE_MODELS Registry", () => {
-    it("should export verified active Mantle models", () => {
-      expect(BEDROCK_MANTLE_MODELS.DEEPSEEK_V3_2).toBe("deepseek.v3.2");
+    it("should export live-verified Mumbai Bedrock models including Amazon Ergo 1.0", () => {
+      expect(BEDROCK_MANTLE_MODELS.AMAZON_ERGO).toBe("global.amazon.ergo-1.0");
+      expect(BEDROCK_MANTLE_MODELS.QWEN3_VL).toBe("qwen.qwen3-vl-235b-a22b");
       expect(BEDROCK_MANTLE_MODELS.MISTRAL_LARGE_3).toBe("mistral.mistral-large-3-675b-instruct");
-      expect(BEDROCK_MANTLE_MODELS.GLM_5).toBe("zai.glm-5");
-      expect(BEDROCK_MANTLE_MODELS.GLM_4_7_FLASH).toBe("zai.glm-4.7-flash");
-      expect(BEDROCK_MANTLE_MODELS.KIMI_K2_THINKING).toBe("moonshotai.kimi-k2-thinking");
-      expect(BEDROCK_MANTLE_MODELS.PALMYRA_VISION).toBe("writer.palmyra-vision-7b");
-      expect(BEDROCK_MANTLE_MODELS.QWEN3_VL).toBe("qwen.qwen3-vl-235b-a22b-instruct");
+      expect(BEDROCK_MANTLE_MODELS.QWEN3_235B).toBe("qwen.qwen3-235b-a22b-2507-v1:0");
+      expect(BEDROCK_MANTLE_MODELS.DEEPSEEK_V3_2).toBe("deepseek.v3.2");
       expect(BEDROCK_MANTLE_MODELS.GPT_SAFEGUARD_120B).toBe("openai.gpt-oss-safeguard-120b");
-      expect(DEFAULT_MANTLE_MODEL).toBe(BEDROCK_MANTLE_MODELS.DEEPSEEK_V3_2);
+      expect(BEDROCK_MANTLE_MODELS.AMAZON_NOVA_PRO).toBe("apac.amazon.nova-pro-v1:0");
+      expect(DEFAULT_MANTLE_MODEL).toBe(BEDROCK_MANTLE_MODELS.AMAZON_ERGO);
     });
   });
 
   describe("converseBedrock (ap-south-1 Mumbai)", () => {
-    it("should successfully invoke Bedrock converse endpoint and parse response", async () => {
+    it("should successfully invoke Bedrock converse endpoint and omit temperature for Amazon Ergo 1.0", async () => {
       const mockResponseBody = {
         output: {
           message: {
             role: "assistant",
-            content: [{ text: "Consensus verified: all biomarkers within normal limits." }],
+            content: [
+              { reasoningContent: { redactedContent: "hidden-cot" } },
+              { text: "Consensus verified: all biomarkers within normal limits." },
+            ],
           },
         },
         stopReason: "end_turn",
@@ -66,7 +68,7 @@ describe("AWS Bedrock Microservice & Mantle Multi-Model Engine", () => {
       __setBedrockFetchForTests(mockFetch);
 
       const res = await converseBedrock({
-        modelId: BEDROCK_MODELS.CLAUDE_3_5_SONNET,
+        modelId: BEDROCK_MODELS.AMAZON_ERGO,
         messages: [{ role: "user", content: [{ text: "Verify these markers" }] }],
         systemPrompt: "You are a clinical verification auditor.",
         inferenceConfig: { maxTokens: 1024, temperature: 0.1 },
@@ -75,12 +77,13 @@ describe("AWS Bedrock Microservice & Mantle Multi-Model Engine", () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
       const [url, init] = mockFetch.mock.calls[0];
       expect(url).toContain("bedrock-runtime.ap-south-1.amazonaws.com");
-      expect(url).toContain(encodeURIComponent(BEDROCK_MODELS.CLAUDE_3_5_SONNET));
+      expect(url).toContain(encodeURIComponent(BEDROCK_MODELS.AMAZON_ERGO));
 
       const parsedBody = JSON.parse(init.body as string);
       expect(parsedBody.system[0].text).toBe("You are a clinical verification auditor.");
       expect(parsedBody.messages[0].content[0].text).toBe("Verify these markers");
       expect(parsedBody.inferenceConfig.maxTokens).toBe(1024);
+      expect(parsedBody.inferenceConfig.temperature).toBeUndefined();
 
       expect(res.text).toBe("Consensus verified: all biomarkers within normal limits.");
       expect(res.stopReason).toBe("end_turn");
@@ -101,7 +104,7 @@ describe("AWS Bedrock Microservice & Mantle Multi-Model Engine", () => {
 
       await expect(
         converseBedrock({
-          modelId: BEDROCK_MODELS.CLAUDE_3_5_SONNET,
+          modelId: BEDROCK_MODELS.AMAZON_ERGO,
           messages: [{ role: "user", content: [{ text: "Test prompt" }] }],
         }),
       ).rejects.toThrow(BedrockError);

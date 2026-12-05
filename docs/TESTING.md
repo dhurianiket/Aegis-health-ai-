@@ -21,8 +21,8 @@ Code is **not** done when it merely compiles or renders locally. Because Aegis H
 | **Unit & Component Tests** | Vitest `^4.1.11` + `@testing-library/react` + `jsdom` | `src/**/__tests__/*.test.ts(x)` & `src/**/*.test.ts(x)` | Clinical engines, AI safety & persona guards, hooks, contexts, UI components, 3D anatomy helpers, Lounge pseudonymisation |
 | **Edge Worker Security & Cloud Tests** | Vitest (`@vitest-environment node`) | `workers/aegishealthai-edge/src/__tests__/*.test.ts` | RS256 JWT auth, IP/UID rate limiting, payload proto-pollution guard, Model Armor, Dosing Guard, FHIR tenant isolation, Vertex/Discovery Search, TTS/Air Quality |
 | **Integration & Empirical Stress Tests** | Vitest (`jsdom`) | `tests/*.spec.ts(x)` | Auth-to-Dashboard flow (`auth-dash.spec.tsx`), RAG context assembly (`contextService.spec.ts`), Milestone 3 empirical stress suite (`milestone3_empirical_stress.spec.tsx`) |
-| **Firestore Security Rules Tests** | Firebase Firestore Emulator + `@firebase/rules-unit-testing` + Vitest | `tests/rules/firestore.rules.test.ts` | 8 Specialist Lounge v2 message, TTL, ownership, and minor-consent security invariants |
-| **End-to-End Production Smoke** | Playwright `^1.60.0` (Chromium) | `tests/e2e/smoke.spec.ts` | Live site availability, title, primary CTA (`"GET STARTED"`), zero unhandled `pageerror`s |
+| **Firestore Security Rules Tests** | Firebase Firestore Emulator + `@firebase/rules-unit-testing` + Vitest | `tests/rules/firestore.rules.test.ts` | **10** security invariants: 8 Specialist Lounge v2 message/TTL/ownership/minor-consent rules + append-only `auditLogs` immutability + DPDP Sec 12 `erasureRequests` lifecycle |
+| **End-to-End Production Smoke** | Playwright `^1.60.0` (Chromium) | `tests/e2e/smoke.spec.ts` | Live site availability, title, visible sign-in/upload primary CTA (`/sign in\|get started\|login\|start\|upload/i`), zero unhandled `pageerror`s |
 | **Static, Build & Secret Gates** | `tsc --noEmit`, `check-client-env.mjs`, `sync-docs.mjs`, `ggshield` | Root + `functions/` + `.github/workflows/` | Zero TS errors, zero leaked secrets in `src/` or `dist/`, zero documentation drift |
 
 ---
@@ -32,12 +32,12 @@ Code is **not** done when it merely compiles or renders locally. Because Aegis H
 <!-- AUTO-SYNC:START:test-inventory -->
 | Test Suite Group | Files | Representative Paths |
 | --- | --- | --- |
-| Frontend SPA (`src/`) | 120 | `src/__tests__/App.test.tsx`, `src/__tests__/authSecurityPolicy.test.ts`, `src/__tests__/pwaInstall.test.ts`, +117 more |
-| Cloudflare Edge Worker (`workers/aegishealthai-edge/src/`) | 7 | `workers/aegishealthai-edge/src/__tests__/dosingGuard.test.ts`, `workers/aegishealthai-edge/src/__tests__/workerCloudServices.test.ts`, `workers/aegishealthai-edge/src/__tests__/workerFhirCloud.test.ts`, +4 more |
+| Frontend SPA (`src/`) | 121 | `src/__tests__/App.test.tsx`, `src/__tests__/authSecurityPolicy.test.ts`, `src/__tests__/pwaInstall.test.ts`, +118 more |
+| Cloudflare Edge Worker (`workers/aegishealthai-edge/src/`) | 9 | `workers/aegishealthai-edge/src/__tests__/allowlist.test.ts`, `workers/aegishealthai-edge/src/__tests__/bedrockConverse.test.ts`, `workers/aegishealthai-edge/src/__tests__/dosingGuard.test.ts`, +6 more |
 | Integration & Stress (`tests/*.spec.*`) | 3 | `tests/auth-dash.spec.tsx`, `tests/contextService.spec.ts`, `tests/milestone3_empirical_stress.spec.tsx` |
 | Firestore Rules Emulator (`tests/rules/`) | 1 | `tests/rules/firestore.rules.test.ts` |
 | Playwright E2E Smoke (`tests/e2e/`) | 1 | `tests/e2e/smoke.spec.ts` |
-| **Total Automated Test Suites** | **132** | Run via `npm test`, `npm run test:rules`, and Playwright |
+| **Total Automated Test Suites** | **135** | Run via `npm test`, `npm run test:rules`, and Playwright |
 <!-- AUTO-SYNC:END:test-inventory -->
 
 ---
@@ -52,10 +52,12 @@ Aegis-health-ai-/
 │   ├── context/__tests__/                 # Auth, Profile, Alerts, Theme contexts
 │   ├── hooks/__tests__/                   # Clinical context scoping, Coach, Wearable telemetry
 │   ├── lib/__tests__/ & lib/three/__tests__/ # Gemini client, Pretext, 3D anatomy helpers
-│   ├── services/__tests__/                # Clinical engines, FHIR, Drug-Lab, Organ, Trajectory, PDF
+│   ├── services/__tests__/                # Clinical engines, FHIR, Drug-Lab, Organ, Trajectory, PDF, P0 security hardening
+│   ├── services/clinical/*.test.ts        # Co-located biometric diagnostic & wearable stress/unit tests
+│   ├── services/integrations/__tests__/   # Lab booking service tests
 │   ├── services/ai/**/__tests__/          # Specialist safety, triage, snapshots, NIM/Bedrock quorum
 │   ├── services/lounge/__tests__/         # Lounge v2 storage, consent, pseudonymisation
-│   └── utils/__tests__/                   # Date, BMI, trend, security helpers
+│   └── utils/__tests__/                   # AI utils, analytics, reCAPTCHA, security & Turnstile helpers
 ├── workers/aegishealthai-edge/src/__tests__/ # 7 Node-environment Edge Worker security/API suites
 └── tests/
     ├── auth-dash.spec.tsx                 # Auth -> Dashboard integration spec
@@ -71,7 +73,7 @@ Aegis-health-ai-/
 
 ## 5. Critical User Flows Requiring Verification
 
-1. **Public Landing & 3D Atlas (`/`):** Loads with 0 console/page errors, primary `"GET STARTED"` CTA visible, 3D WebGL anatomy mounts cleanly (including `.raw.glb` fallback path).
+1. **Public Landing & 3D Atlas (`/`):** Loads with 0 console/page errors, primary CTA (`"Upload your report — free"` / `"Sign in"`) visible, 3D WebGL anatomy mounts cleanly (including `.v3.raw.glb` fallback path).
 2. **Guest Demo Mode (`/demo` & `/dashboard` signed-out):** Loads synthetic adult + paediatric demo profiles, 6-organ scores, and `DEMO_SBAR` without requiring login.
 3. **Auth & Consent Determinism:** Redirect settling awaits `getRedirectResult(auth)`; non-exempt users see `ConsentScreen`; exempt accounts enter Dashboard directly — zero blank screens.
 4. **Multi-Profile Fail-Closed Scoping:** Switching between primary and secondary profiles isolates `medications`, `documents`, `interactions`, and `specialistChats`.
@@ -119,7 +121,7 @@ ggshield secret scan pre-commit
 ## 7. Coverage Priorities & Definition of Done
 
 ### High-Priority Coverage Targets
-- **100% pass & strict regression coverage** for: `src/services/ai/safety/`, `src/services/lounge/`, `src/hooks/clinicalContextScope.ts`, `src/services/clinical/drugLabEngine.ts`, and `workers/aegishealthai-edge/src/`.
+- **100% pass & strict regression coverage** for: `src/services/ai/safety/`, `src/services/ai/safetyGuardrail.ts`, `src/services/lounge/`, `src/hooks/clinicalContextScope.ts`, `src/services/clinical/drugLabEngine.ts`, and `workers/aegishealthai-edge/src/`.
 - **Always add regression tests** for every security finding fixed from [`SECURITY.md`](SECURITY.md#7-verified-code-level-security--hardening-backlog) and every production bug fixed.
 
 ### Definition of Done

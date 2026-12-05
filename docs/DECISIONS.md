@@ -36,7 +36,7 @@ Back to [`DEVELOPER_GUIDE.md`](../DEVELOPER_GUIDE.md) · Related: [`ARCHITECTURE
 ## ADR-004 — Vertex AI Gemini 4 Primary (`gemini-4-hydrogen` / `gemini-4-argon`) with AI Studio Failover
 - **Status:** Accepted (Updated Sep–Nov 2026)
 - **Context:** Retiring Gemini 1.5/2.5/3.x identifiers and transient 502/503 capacity spikes threatened OCR extraction and Specialist Lounge uptime.
-- **Decision:** Route all browser AI requests through `src/lib/geminiClient.ts` (normalizing legacy aliases to `gemini-4-hydrogen` and `gemini-4-argon`, retrying up to 3× on Edge PoP 502/504, and swapping bidirectionally on 502/503/504/404) into Edge Worker → Cloudflare AI Gateway (`aegishealthai`, `no-log-payload`, `skip-cache`) → primary Vertex AI with automatic Google AI Studio failover.
+- **Decision:** Route all browser AI requests through `src/lib/geminiClient.ts` (normalizing legacy aliases to `gemini-4-hydrogen` and `gemini-4-argon`, attempting up to 3 Edge PoP tries [1 initial + 2 retries] on 502/504, and swapping bidirectionally on 502/503/504/404) into Edge Worker → Cloudflare AI Gateway (`aegishealthai`, headers `cf-aig-collect-log-payload: "false"` and `cf-aig-skip-cache: "true"`) → primary Vertex AI with automatic Google AI Studio failover.
 - **Alternatives Considered:** Direct single-provider calls without interceptor normalization.
 - **Consequences:** Positive: Seamless model retirement immunity and high uptime. Tradeoff: Streaming currently polyfills via single-chunk edge response (`streamAsSingleChunk`).
 

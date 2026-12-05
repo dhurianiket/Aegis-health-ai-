@@ -20,8 +20,8 @@
 | [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) | **What should it look and feel like?** Brand DNA, live CSS tokens (`src/index.css`), dark/light contrast opt-outs, motion & WCAG AA rules |
 | [`docs/UX_FLOWS.md`](docs/UX_FLOWS.md) | **What does the user do?** End-to-end journeys, Guest Demo Mode, auth/consent flows, 13 workspace tabs, and loading/empty/error states |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | **How does the system work?** React 19 SPA, URL routes, 6 Contexts/Hooks, SW v4, multi-model AI, 10 specialists, NIH HRA v3 3D Twin, dependency rules & auto-synced inventories |
-| [`docs/DATABASE.md`](docs/DATABASE.md) | **What data exists?** Cloud Firestore schema (5 root + 28 subcollections), ER diagram, `firestore.rules`, indexes, `storage.rules`, TTL & governance |
-| [`docs/API.md`](docs/API.md) | **How do runtimes communicate?** Cloudflare Edge Worker (16 routes), Cloud Functions v2 (6 triggers), local Express shell, error envelope & API rules |
+| [`docs/DATABASE.md`](docs/DATABASE.md) | **What data exists?** Cloud Firestore schema (5 root + 28 user-scoped + 3 developer-agent subcollections), ER diagram, strict `firestore.rules` (Lounge, immutable `auditLogs`, DPDP `erasureRequests`), indexes, `storage.rules`, TTL & governance |
+| [`docs/API.md`](docs/API.md) | **How do runtimes communicate?** Cloudflare Edge Worker (16 routes), Cloud Functions v2 (7 triggers), local Express shell, error envelope & API rules |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | **What must be protected?** RS256 JWT, Turnstile, Model Armor, Dosing Guard, 8-layer Clinical AI Safety, DPDP Sec 9/12, CSP headers & verified hardening backlog |
 | [`docs/CODE_STYLE.md`](docs/CODE_STYLE.md) | **How should code be written?** TypeScript strict mode, naming, folder boundaries, React lazy loading, Recharts `h-[300px]` & Pretext rules |
 | [`docs/TESTING.md`](docs/TESTING.md) | **How do we prove it works?** Testing pyramid, auto-synced test suite inventory, Firestore Emulator rules, Playwright E2E & DoD |
@@ -53,9 +53,9 @@
 | Node Runtime & Package | Node `22` (`.nvmrc`) · Root v`2.0.0` · Functions runtime `nodejs22` |
 | Core Frontend Stack | React `^19.0.1` · Vite `^6.4.5` · Router `^7.18.5` · Tailwind `^4.1.14` · Three.js `^0.186.1` · Firebase `^12.13.0` |
 | Edge Worker (`wrangler.json`) | `aegishealthai-edge` (compat `2026-09-20`, placement `smart`, AI Gateway `aegishealthai`) |
-| Frontend Modules (`src/`) | 126 components · 6 contexts · 6 hooks · 74 services |
-| Backend & Edge Modules | 1 Express shell (`server.ts`) · 7 Edge Worker modules · 5 Cloud Functions modules |
-| Automated Test Files | 132 Vitest/Playwright test suites across `src/`, `workers/`, and `tests/` |
+| Frontend Modules (`src/`) | 126 components · 6 contexts · 6 hooks · 75 services |
+| Backend & Edge Modules | 1 Express shell (`server.ts`) · 9 Edge Worker modules · 5 Cloud Functions modules (7 Gen 2 triggers) |
+| Automated Test Files | 135 Vitest/Playwright test suites across `src/`, `workers/`, and `tests/` |
 | CI/CD Workflows (`.github/workflows/`) | 4 active workflow files |
 <!-- AUTO-SYNC:END:meta-snapshot -->
 
@@ -66,7 +66,7 @@
 Aegis Health AI operates across **four runtime planes**:
 1. **Browser SPA + PWA (`src/`, served by Firebase Hosting `dist/`):** React 19, Vite 6, Tailwind CSS v4, Three.js 3D Digital Twin (`nih-human-anatomy-*.v3.glb`), multi-tab offline Firestore IndexedDB persistence, deterministic clinical engines, and Service Worker v4.
 2. **Cloudflare Edge API Proxy (`workers/aegishealthai-edge` at `api.aegishealthai.co.in`):** Stateless zero-client-secret API gateway handling RS256 Firebase JWT verification, IP/UID rate limiting, Turnstile verification, Model Armor prompt firewall, Vertex AI / AI Studio gateway failover, Specialist Dosing Output Guard, Cloud Healthcare FHIR R4 tenant proxy, Vertex AI Clinical Search, Cloud TTS, Air Quality, NVIDIA NIM, AWS Bedrock Mantle, and HMAC Lab Webhooks.
-3. **Firebase Platform (`aegis-health-app-90697`):** Firebase Auth (Google OAuth, Phone OTP, Email/Password + `beforeUserCreated` OWASP A07 blocker), Cloud Firestore, Firebase Storage, and Gen 2 Cloud Functions (`functions/src/` — Resend transactional email, reCAPTCHA v3 verifier, founder phone linker, GitHub -> Jules webhook).
+3. **Firebase Platform (`aegis-health-app-90697`):** Firebase Auth (Google OAuth, Phone OTP, Email/Password + `beforeUserCreated` OWASP A07 blocker), Cloud Firestore (strict Lounge, immutable `auditLogs`, and DPDP `erasureRequests` rules), Firebase Storage, and Gen 2 Cloud Functions (`functions/src/` — 7 triggers: Resend transactional/login email, reCAPTCHA v3 verifier, founder phone linker, DPDP Sec 12 erasure callable `requestDpdpErasure`, and GitHub -> Jules webhook).
 4. **Local Development Shell (`server.ts`):** Minimal Express server (`127.0.0.1:3000`) wrapping Vite middleware in dev and static `dist/` in preview; holds **no** production AI/FHIR/clinical API routes (all API calls go cross-origin to `VITE_EDGE_API_URL` or Firebase callables).
 
 ```mermaid
@@ -92,9 +92,9 @@ flowchart TB
     subgraph GCP["Google Cloud & Firebase (aegis-health-app-90697)"]
         Hosting["Firebase Hosting (12 Prerendered SEO Routes + CSP/HSTS Headers)"]
         Auth["Firebase Auth + Gen2 beforeUserCreated Blocker"]
-        Firestore["Cloud Firestore (firestore.rules + 180d Lounge TTL)"]
+        Firestore["Cloud Firestore (firestore.rules: Lounge 180d TTL, immutable auditLogs, DPDP erasureRequests)"]
         Storage["Firebase Storage (storage.rules <25MiB, no SVG)"]
-        Functions["Cloud Functions v2 (us-central1: notifyLogin, sendClinicalEmail, verifyRecaptcha, handleGitHubWebhook)"]
+        Functions["Cloud Functions v2 (us-central1: 7 triggers incl. notifyLogin, sendClinicalEmail, requestDpdpErasure, verifyRecaptcha, handleGitHubWebhook)"]
         Vertex["Vertex AI (gemini-4-hydrogen / gemini-4-argon) + Discovery Engine + Healthcare FHIR R4 + TTS + Air Quality"]
     end
 
