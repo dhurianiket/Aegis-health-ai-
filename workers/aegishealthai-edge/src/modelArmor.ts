@@ -52,6 +52,52 @@ export function extractPromptTextForScreening(contents: unknown): string {
 }
 
 /**
+ * Extracts text parts from OpenAI/NIM/Bedrock `messages` arrays for Model Armor
+ * prompt-injection screening, skipping base64 image payloads and capping length.
+ */
+export function extractOpenAiMessagesTextForScreening(messages: unknown): string {
+  if (!Array.isArray(messages)) {
+    return "";
+  }
+  const chunks: string[] = [];
+  let totalLen = 0;
+
+  for (const msg of messages) {
+    if (totalLen >= MAX_MODEL_ARMOR_SCREEN_CHARS) break;
+    if (!isPlainObject(msg)) continue;
+    // Screen user turns (system prompts are authored by Aegis, not untrusted users)
+    const role = typeof msg.role === "string" ? msg.role.trim().toLowerCase() : "";
+    if (role !== "user") continue;
+
+    if (typeof msg.content === "string") {
+      const piece = msg.content.trim();
+      if (piece) {
+        chunks.push(piece);
+        totalLen += piece.length + 1;
+      }
+      continue;
+    }
+
+    if (Array.isArray(msg.content)) {
+      for (const part of msg.content) {
+        if (totalLen >= MAX_MODEL_ARMOR_SCREEN_CHARS) break;
+        if (typeof part === "string" && part.trim()) {
+          const piece = part.trim();
+          chunks.push(piece);
+          totalLen += piece.length + 1;
+        } else if (isPlainObject(part) && typeof part.text === "string" && part.text.trim()) {
+          const piece = part.text.trim();
+          chunks.push(piece);
+          totalLen += piece.length + 1;
+        }
+      }
+    }
+  }
+
+  return chunks.join("\n").slice(0, MAX_MODEL_ARMOR_SCREEN_CHARS).trim();
+}
+
+/**
  * Screens user prompt text using Google Cloud Model Armor `sanitizeUserPrompt`.
  * Fails open on network/timeout/5xx so transient security-plane outages never block clinical care.
  */

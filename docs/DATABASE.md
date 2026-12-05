@@ -131,12 +131,15 @@ Written strictly server-side by `functions/src/julesWebhook.ts` and `functions/s
 | `/users/{userId}/profiles/{profileId}/consents/{purpose}` | `read, delete`: `isOwner(userId) \|\| isAdmin()` ; `create, update`: `isOwner(userId) && isValidConsent(purpose, request.resource.data)` |
 | `/users/{userId}/auditLogs/{logId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && isValidAuditLog(userId, request.resource.data)` ; `update, delete`: `false` |
 | `/users/{userId}/erasureRequests/{requestId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && isValidErasureRequest(request.resource.data)` ; `update, delete`: `isAdmin()` |
+| `/users/{userId}/subscription/{subId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `write`: `false` |
+| `/users/{userId}/paymentOrders/{orderId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `write`: `false` |
 | `/users/{userId}/{document=**}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `write`: `(isOwner(userId) \|\| isAdmin()) && !isStrictlyValidatedPath(document)` |
 | `/users/{userId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && (!('role' in request.resource.data) \|\| request.resource.data.role != 'admin' \|\| isAdmin())` ; `update`: `isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) \|\| isAdmin()) \|\| isAdmin()` ; `delete`: `isOwner(userId) \|\| isAdmin()` |
 | `/analytics/globalStats` | `read, write`: `isAdmin()` |
 | `/{path=**}/usage/{usageId}` | `read`: `isAdmin()` |
 | `/{path=**}/documents/{docId}` | `read`: `isAdmin()` |
 | `/globalStats/{statId}` | `read, write`: `isAdmin()` |
+| `/coupons/{couponId}` | `read`: `false` ; `write`: `false` |
 
 ### Composite Indexes (`firestore.indexes.json`)
 | Collection Group | Scope | Fields |

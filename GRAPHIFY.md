@@ -37,7 +37,7 @@
   - *Imports*: `../../data/avatars/avatarPresets`, `../../types/ai`
 - **[`src/components/Billing/PricingModal.tsx`](./src/components/Billing/PricingModal.tsx)**
   - *Exports*: `PricingModal`, `default`
-  - *Imports*: `../../services/billing/razorpayService`, `../../services/billing/usageService`, `../../services/billing/couponService`, `../../context/AuthContext`
+  - *Imports*: `../../services/billing/razorpayService`, `../../services/billing/couponService`, `../../context/AuthContext`
 - **[`src/components/CalendarSync/CalendarSync.tsx`](./src/components/CalendarSync/CalendarSync.tsx)**
   - *Exports*: `CalendarSync`, `default`
   - *Imports*: `../../context/AuthContext`
@@ -383,6 +383,9 @@
 - **[`src/services/ai/consensusExtractionService.ts`](./src/services/ai/consensusExtractionService.ts)**
   - *Exports*: `resetProviderReadinessCacheForTests`, `ConsensusStatus`, `ConsensusObservation`, `ConsensusPrescription`, `DualModelConsensusReport`, `normalizeMarkerName`, `valuesMatch`
   - *Imports*: `./bedrockService`, `./nvidiaNimService`, `./promptFramework`, `../../utils/aiUtils`, `../../lib/geminiClient`
+- **[`src/services/ai/contextCacheService.ts`](./src/services/ai/contextCacheService.ts)**
+  - *Exports*: `ContextCacheEntry`, `clearVertexContextCacheForTests`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`, `./modelRegistry`
 - **[`src/services/ai/contextService.ts`](./src/services/ai/contextService.ts)**
   - *Exports*: `getPatientContext`, `FormatContextOptions`, `formatContextForPrompt`
   - *Imports*: `../../lib/firebase/firestore`, `../clinical/alertService`, `../../types/ai`, `../../types/medical`, `../../utils/dateUtils...`
@@ -473,7 +476,8 @@
   - *Exports*: `CouponData`, `RedeemCouponResult`
   - *Imports*: `../../lib/firebase/config`, `./usageService`, `../../utils/security`
 - **[`src/services/billing/razorpayService.ts`](./src/services/billing/razorpayService.ts)**
-  - *Exports*: `PaymentOrder`, `PaymentSuccessResult`, `loadRazorpayScript`
+  - *Exports*: `RazorpayPlanId`, `PaymentOrder`, `PaymentSuccessResult`, `VerifiedSubscriptionResponse`, `loadRazorpayScript`
+  - *Imports*: `../../lib/firebase/config`
 - **[`src/services/billing/usageService.ts`](./src/services/billing/usageService.ts)**
   - *Exports*: `UsageData`, `SubscriptionPlanId`, `UserSubscription`, `getUserSubscription`, `updateUserSubscription`, `checkCanUploadReport`, `getEstCost`, `markUserActive`, `trackUsage`, `trackStorageUsage`, `getUserUsageStats`, `getAllUsersUsage`, `syncGlobalStatsLive`
   - *Imports*: `../../lib/firebase/config`, `../../utils/security`

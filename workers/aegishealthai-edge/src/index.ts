@@ -25,6 +25,7 @@
 import {
   LOUNGE_FEATURE,
   applyLoungeOutputGuard,
+  applyOpenAiOutputGuard,
   clampLoungeGenerationConfig,
   resolveFeature,
 } from "./dosingGuard";
@@ -47,6 +48,7 @@ import {
   type PreparedFhirTransaction,
 } from "./fhirCloud";
 import {
+  extractOpenAiMessagesTextForScreening,
   extractPromptTextForScreening,
   screenPromptWithModelArmor,
 } from "./modelArmor";
@@ -67,6 +69,8 @@ import {
   buildConverseRequestBody,
   invokeBedrockConverse,
 } from "./bedrockConverse";
+import { emitZeroPhiAiTelemetry } from "./telemetry";
+import { createVertexContextCache, validateContextCachePayload } from "./contextCache";
 
 export interface Env {
   GEMINI_API_KEY?: string;
@@ -1098,6 +1102,66 @@ async function handleAuthenticatedJsonCloudProxy<T>(
   }
 }
 
+async function screenTextWithEdgeModelArmor(params: {
+  text: string;
+  env: Env;
+  projectId: string;
+  requestId: string;
+  corsHeaders: Record<string, string>;
+  signal?: AbortSignal;
+}): Promise<
+  | { blocked: true; response: Response; status: "blocked" }
+  | { blocked: false; status: "pass" | "skipped" | "off" }
+> {
+  const { text, env, projectId, requestId, corsHeaders, signal } = params;
+  if (!env.GCP_VERTEX_SA_JSON || !env.MODEL_ARMOR_TEMPLATE_ID) {
+    return { blocked: false, status: "off" };
+  }
+  if (!text.trim()) {
+    return { blocked: false, status: "skipped" };
+  }
+  try {
+    const tokenInfo = await getGcpAccessToken(env.GCP_VERTEX_SA_JSON);
+    const armorRes = await screenPromptWithModelArmor({
+      text,
+      projectId: tokenInfo.projectId || projectId,
+      location: env.MODEL_ARMOR_LOCATION || "asia-south1",
+      templateId: env.MODEL_ARMOR_TEMPLATE_ID,
+      accessToken: tokenInfo.token,
+      signal,
+    });
+    if (armorRes.blocked) {
+      console.warn(`[ModelArmor] Blocked request ${requestId} (${armorRes.reason || "policy"})`);
+      return {
+        blocked: true,
+        status: "blocked",
+        response: new Response(
+          JSON.stringify({
+            error: "Prompt Rejected by Security Policy",
+            message: "Your request triggered prompt-injection or unsafe-link screening.",
+            code: "MODEL_ARMOR_BLOCKED",
+            request_id: requestId,
+          }),
+          {
+            status: 400,
+            headers: {
+              ...corsHeaders,
+              "Content-Type": "application/json",
+              "X-Request-Id": requestId,
+              "X-Model-Armor": "blocked",
+            },
+          },
+        ),
+      };
+    }
+    return { blocked: false, status: armorRes.skipped ? "skipped" : "pass" };
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    console.warn("[ModelArmor] Edge screening unavailable, failing open cleanly:", err);
+    return { blocked: false, status: "skipped" };
+  }
+}
+
 async function handleDynamicRoute(
   request: Request,
   env: Env,
@@ -1124,8 +1188,67 @@ async function handleDynamicRoute(
           nimConfigured: Boolean(env.NVIDIA_NIM_API_KEY),
           bedrockConfigured: Boolean(env.BEDROCK_API_KEY || env.BEDROCK_MANTLE_API_KEY),
           bedrockRegion: env.BEDROCK_REGION || DEFAULT_BEDROCK_CONVERSE_REGION,
+          contextCacheConfigured: Boolean(env.GCP_VERTEX_SA_JSON),
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    if (url.pathname === "/api/ai/context-cache" && request.method === "POST") {
+      return handleAuthenticatedJsonCloudProxy(
+        request,
+        env,
+        corsHeaders,
+        requestId,
+        { ratePrefix: "ctx-cache", ipMax: 30, uidMax: 20, maxBodyBytes: 4 * 1024 * 1024, serviceLabel: "Vertex Context Cache" },
+        validateContextCachePayload,
+        async (validated, tokenInfo, resolvedProjectId, clientSignal) => {
+          const textForArmor = [
+            extractPromptTextForScreening(validated.systemInstruction),
+            extractPromptTextForScreening(validated.contents),
+          ]
+            .filter(Boolean)
+            .join("\n");
+          const armorCheck = await screenTextWithEdgeModelArmor({
+            text: textForArmor,
+            env,
+            projectId: tokenInfo.projectId || resolvedProjectId,
+            requestId,
+            corsHeaders,
+            signal: clientSignal,
+          });
+          if (armorCheck.blocked) {
+            return {
+              ok: false,
+              status: 400,
+              error: "Prompt Rejected by Security Policy",
+              message: "Context cache content triggered prompt-injection or unsafe-link screening.",
+            };
+          }
+
+          const cacheRes = await createVertexContextCache({
+            validated,
+            projectId: tokenInfo.projectId || resolvedProjectId,
+            location: env.GCP_VERTEX_LOCATION || "global",
+            accessToken: tokenInfo.token,
+            signal: clientSignal,
+          });
+          if (!cacheRes.ok) {
+            return { ok: false, status: cacheRes.status, error: "Vertex Context Cache Error", message: cacheRes.error };
+          }
+          return {
+            ok: true,
+            provider: "vertex-context-cache",
+            body: {
+              name: cacheRes.name,
+              model: cacheRes.model,
+              expireTime: cacheRes.expireTime,
+              usageMetadata: cacheRes.usageMetadata,
+              provider: "vertex-context-cache",
+              request_id: requestId,
+            },
+          };
+        },
       );
     }
 
@@ -1437,6 +1560,8 @@ async function handleDynamicRoute(
           { status: 499, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
 
+      const aiStartMs = Date.now();
+      let modelArmorStatus: "pass" | "blocked" | "skipped" | "off" = "off";
       let upstreamResponse: Response | undefined;
       let usedGateway = true;
       let providerUsed: "vertex-ai" | "google-ai-studio" = "google-ai-studio";
@@ -1473,6 +1598,19 @@ async function handleDynamicRoute(
           });
           if (clientSignal?.aborted) return clientClosedResponse();
           if (armorRes.blocked) {
+            modelArmorStatus = "blocked";
+            await emitZeroPhiAiTelemetry({
+              requestId,
+              route: "/api/ai/generate",
+              feature,
+              provider: "model-armor",
+              model: resolvedVertexModel,
+              status: 400,
+              startMs: aiStartMs,
+              uid: userUid,
+              modelArmor: "blocked",
+              outputGuard: "off",
+            });
             console.warn(`[ModelArmor] Blocked request ${requestId} (${armorRes.reason || "policy"})`);
             return new Response(
               JSON.stringify({
@@ -1492,6 +1630,9 @@ async function handleDynamicRoute(
               },
             );
           }
+          modelArmorStatus = armorRes.skipped ? "skipped" : "pass";
+        } else {
+          modelArmorStatus = "skipped";
         }
       }
 
@@ -1666,7 +1807,7 @@ async function handleDynamicRoute(
       const aigCacheStatus = upstreamResponse.headers.get("cf-aig-cache-status") || "BYPASS";
 
       // Lounge-only output guard: replace patient-directed dosing with a fixed safe reply.
-      let outputGuard = "off";
+      let outputGuard: "pass" | "replaced" | "off" = "off";
       if (isLounge && upstreamResponse.ok) {
         const guarded = applyLoungeOutputGuard(upstreamData, body.contents);
         upstreamData = guarded.payload;
@@ -1676,6 +1817,20 @@ async function handleDynamicRoute(
           console.warn(`[OutputGuard] Lounge reply replaced (${guarded.reason}) for request ${requestId}`);
         }
       }
+
+      await emitZeroPhiAiTelemetry({
+        requestId,
+        route: "/api/ai/generate",
+        feature,
+        provider: providerUsed,
+        model: resolvedVertexModel,
+        status: upstreamResponse.status,
+        startMs: aiStartMs,
+        responsePayload: upstreamData,
+        uid: userUid,
+        modelArmor: modelArmorStatus,
+        outputGuard,
+      });
 
       return new Response(JSON.stringify(upstreamData), {
         status: upstreamResponse.status,
@@ -1689,6 +1844,7 @@ async function handleDynamicRoute(
           "X-AI-Cache-Status": aigCacheStatus,
           "X-Turnstile-Status": turnstileVerified ? "verified" : (env.TURNSTILE_SECRET ? "unverified" : "disabled"),
           "X-Aegis-Output-Guard": outputGuard,
+          "X-Model-Armor": modelArmorStatus,
         },
       });
     }
@@ -2034,6 +2190,36 @@ async function handleDynamicRoute(
         );
       }
 
+      const nimStartMs = Date.now();
+      const nimFeature = resolveFeature(request.headers.get("X-Aegis-Feature"), nimRaw);
+      const isNimLounge = nimFeature === LOUNGE_FEATURE;
+
+      // Safety Parity: Google Cloud Model Armor prompt-injection screening on NIM route
+      const nimArmorText = extractOpenAiMessagesTextForScreening(nimRaw.messages);
+      const nimArmor = await screenTextWithEdgeModelArmor({
+        text: nimArmorText,
+        env,
+        projectId,
+        requestId,
+        corsHeaders,
+        signal: clientSignal,
+      });
+      if (nimArmor.blocked) {
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: "/api/ai/nim",
+          feature: nimFeature,
+          provider: "model-armor",
+          model: nimSpec.id,
+          status: 400,
+          startMs: nimStartMs,
+          uid: userUid,
+          modelArmor: "blocked",
+          outputGuard: "off",
+        });
+        return nimArmor.response;
+      }
+
       const nimPayload: Record<string, unknown> = {
         model: nimSpec.id,
         messages: nimRaw.messages,
@@ -2067,8 +2253,41 @@ async function handleDynamicRoute(
         signal: clientSignal,
       });
 
-      const data = await upstreamResponse.text();
-      return new Response(data, {
+      const rawText = await upstreamResponse.text();
+      let responseBodyText = rawText;
+      let parsedForTelemetry: unknown = undefined;
+      let nimOutputGuard: "pass" | "replaced" | "off" = "off";
+
+      if (upstreamResponse.ok) {
+        const parsedRes = parseJsonSafely(rawText);
+        if (parsedRes.ok) {
+          parsedForTelemetry = parsedRes.data;
+          if (isNimLounge) {
+            const guarded = applyOpenAiOutputGuard(parsedRes.data, nimRaw.messages);
+            nimOutputGuard = guarded.replaced ? "replaced" : "pass";
+            if (guarded.replaced) {
+              console.warn(`[OutputGuard] NIM specialist reply replaced (${guarded.reason}) for request ${requestId}`);
+              responseBodyText = JSON.stringify(guarded.payload);
+            }
+          }
+        }
+      }
+
+      await emitZeroPhiAiTelemetry({
+        requestId,
+        route: "/api/ai/nim",
+        feature: nimFeature,
+        provider: "nvidia-nim",
+        model: nimSpec.id,
+        status: upstreamResponse.status,
+        startMs: nimStartMs,
+        responsePayload: parsedForTelemetry,
+        uid: userUid,
+        modelArmor: nimArmor.status,
+        outputGuard: nimOutputGuard,
+      });
+
+      return new Response(responseBodyText, {
         status: upstreamResponse.status,
         headers: {
           ...corsHeaders,
@@ -2076,6 +2295,8 @@ async function handleDynamicRoute(
           "X-Request-Id": requestId,
           "X-Provider": "nvidia-nim",
           "X-Model-Used": nimSpec.id,
+          "X-Model-Armor": nimArmor.status,
+          "X-Aegis-Output-Guard": nimOutputGuard,
         },
       });
     }
@@ -2224,6 +2445,36 @@ async function handleDynamicRoute(
         );
       }
 
+      const bedrockStartMs = Date.now();
+      const bedrockFeature = resolveFeature(request.headers.get("X-Aegis-Feature"), rawBody);
+      const isBedrockLounge = bedrockFeature === LOUNGE_FEATURE;
+
+      // Safety Parity: Google Cloud Model Armor prompt-injection screening on Bedrock route
+      const bedrockArmorText = extractOpenAiMessagesTextForScreening(messages);
+      const bedrockArmor = await screenTextWithEdgeModelArmor({
+        text: bedrockArmorText,
+        env,
+        projectId,
+        requestId,
+        corsHeaders,
+        signal: clientSignal,
+      });
+      if (bedrockArmor.blocked) {
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: url.pathname,
+          feature: bedrockFeature,
+          provider: "model-armor",
+          model: bedrockSpec.id,
+          status: 400,
+          startMs: bedrockStartMs,
+          uid: userUid,
+          modelArmor: "blocked",
+          outputGuard: "off",
+        });
+        return bedrockArmor.response;
+      }
+
       const rawTemp = typeof rawBody.temperature === "number" && Number.isFinite(rawBody.temperature)
         ? Math.max(0, Math.min(2, rawBody.temperature))
         : 0.2;
@@ -2257,6 +2508,18 @@ async function handleDynamicRoute(
           signal: clientSignal,
         });
         if (!converseResult.ok) {
+          await emitZeroPhiAiTelemetry({
+            requestId,
+            route: url.pathname,
+            feature: bedrockFeature,
+            provider: "aws-bedrock-converse",
+            model: bedrockSpec.id,
+            status: converseResult.status,
+            startMs: bedrockStartMs,
+            uid: userUid,
+            modelArmor: bedrockArmor.status,
+            outputGuard: "off",
+          });
           return new Response(converseResult.errorBody || JSON.stringify({ error: "Bedrock Converse Error", request_id: requestId }), {
             status: converseResult.status,
             headers: {
@@ -2266,11 +2529,38 @@ async function handleDynamicRoute(
               "X-Provider": "aws-bedrock-converse",
               "X-Bedrock-Region": bedrockRegion,
               "X-Model-Used": bedrockSpec.id,
+              "X-Model-Armor": bedrockArmor.status,
+              "X-Aegis-Output-Guard": "off",
             },
           });
         }
 
-        return new Response(JSON.stringify(converseResult.data), {
+        let conversePayload: unknown = converseResult.data;
+        let bedrockOutputGuard: "pass" | "replaced" | "off" = "off";
+        if (isBedrockLounge) {
+          const guarded = applyOpenAiOutputGuard(converseResult.data, messages);
+          conversePayload = guarded.payload;
+          bedrockOutputGuard = guarded.replaced ? "replaced" : "pass";
+          if (guarded.replaced) {
+            console.warn(`[OutputGuard] Bedrock specialist reply replaced (${guarded.reason}) for request ${requestId}`);
+          }
+        }
+
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: url.pathname,
+          feature: bedrockFeature,
+          provider: "aws-bedrock-converse",
+          model: bedrockSpec.id,
+          status: 200,
+          startMs: bedrockStartMs,
+          responsePayload: conversePayload,
+          uid: userUid,
+          modelArmor: bedrockArmor.status,
+          outputGuard: bedrockOutputGuard,
+        });
+
+        return new Response(JSON.stringify(conversePayload), {
           status: 200,
           headers: {
             ...corsHeaders,
@@ -2279,6 +2569,8 @@ async function handleDynamicRoute(
             "X-Provider": "aws-bedrock-converse",
             "X-Bedrock-Region": bedrockRegion,
             "X-Model-Used": bedrockSpec.id,
+            "X-Model-Armor": bedrockArmor.status,
+            "X-Aegis-Output-Guard": bedrockOutputGuard,
           },
         });
       }
@@ -2310,7 +2602,40 @@ async function handleDynamicRoute(
       });
 
       const responseText = await upstreamResponse.text();
-      return new Response(responseText, {
+      let mantleOutText = responseText;
+      let mantleParsedTelemetry: unknown = undefined;
+      let mantleGuard: "pass" | "replaced" | "off" = "off";
+
+      if (upstreamResponse.ok) {
+        const parsedMantle = parseJsonSafely(responseText);
+        if (parsedMantle.ok) {
+          mantleParsedTelemetry = parsedMantle.data;
+          if (isBedrockLounge) {
+            const guarded = applyOpenAiOutputGuard(parsedMantle.data, messages);
+            mantleGuard = guarded.replaced ? "replaced" : "pass";
+            if (guarded.replaced) {
+              console.warn(`[OutputGuard] Bedrock Mantle specialist reply replaced (${guarded.reason}) for request ${requestId}`);
+              mantleOutText = JSON.stringify(guarded.payload);
+            }
+          }
+        }
+      }
+
+      await emitZeroPhiAiTelemetry({
+        requestId,
+        route: url.pathname,
+        feature: bedrockFeature,
+        provider: "aws-bedrock-mantle",
+        model: bedrockSpec.id,
+        status: upstreamResponse.status,
+        startMs: bedrockStartMs,
+        responsePayload: mantleParsedTelemetry,
+        uid: userUid,
+        modelArmor: bedrockArmor.status,
+        outputGuard: mantleGuard,
+      });
+
+      return new Response(mantleOutText, {
         status: upstreamResponse.status,
         headers: {
           ...corsHeaders,
@@ -2318,6 +2643,8 @@ async function handleDynamicRoute(
           "X-Request-Id": requestId,
           "X-Provider": "aws-bedrock-mantle",
           "X-Model-Used": bedrockSpec.id,
+          "X-Model-Armor": bedrockArmor.status,
+          "X-Aegis-Output-Guard": mantleGuard,
         },
       });
     }

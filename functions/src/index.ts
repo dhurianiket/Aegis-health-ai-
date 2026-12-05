@@ -12,6 +12,12 @@ initializeApp();
 // Export secondary autonomous orchestrator integrations
 export { handleGitHubWebhook } from "./julesWebhook";
 export { PaperclipJulesCoordinator } from "./paperclipJulesCoordinator";
+export {
+  createRazorpayOrder,
+  verifyRazorpayPayment,
+  razorpayWebhook,
+  redeemLaunchCoupon,
+} from "./razorpay";
 
 interface RecaptchaSiteVerifyResponse {
   success: boolean;

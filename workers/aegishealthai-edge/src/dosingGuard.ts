@@ -244,6 +244,92 @@ export function applyLoungeOutputGuard(
   };
 }
 
+/** Collects text from OpenAI/NIM/Bedrock `messages` arrays to preserve known recorded doses. */
+export function collectOpenAiRequestText(messages: unknown): string {
+  if (!Array.isArray(messages)) return "";
+  const chunks: string[] = [];
+  let totalChars = 0;
+  for (const m of messages) {
+    if (totalChars >= MAX_GUARD_TEXT_CHARS) break;
+    if (!m || typeof m !== "object") continue;
+    const content = (m as { content?: unknown }).content;
+    if (typeof content === "string") {
+      chunks.push(content);
+      totalChars += content.length + 1;
+    } else if (Array.isArray(content)) {
+      for (const part of content) {
+        if (totalChars >= MAX_GUARD_TEXT_CHARS) break;
+        const t = part && typeof part === "object" ? (part as { text?: unknown }).text : undefined;
+        if (typeof t === "string") {
+          chunks.push(t);
+          totalChars += t.length + 1;
+        }
+      }
+    }
+  }
+  return chunks.join("\n").slice(0, MAX_GUARD_TEXT_CHARS);
+}
+
+/**
+ * Applies the same patient-directed dosing guard to OpenAI/NIM/Bedrock normalized
+ * chat completion payloads (`choices[0].message.content`).
+ */
+export function applyOpenAiOutputGuard(
+  payload: unknown,
+  requestMessages?: unknown,
+): { payload: unknown; replaced: boolean; reason?: DosingDetection["reason"] } {
+  if (!payload || typeof payload !== "object") {
+    return { payload, replaced: false };
+  }
+  const obj = payload as {
+    choices?: Array<{ message?: { role?: string; content?: unknown }; [key: string]: unknown }>;
+    output?: { message?: { role?: string; content?: Array<Record<string, unknown>> } };
+    [key: string]: unknown;
+  };
+  const firstChoice = Array.isArray(obj.choices) ? obj.choices[0] : undefined;
+  const replyText =
+    firstChoice?.message && typeof firstChoice.message.content === "string"
+      ? firstChoice.message.content
+      : "";
+  if (!replyText) {
+    return { payload, replaced: false };
+  }
+
+  const knownDoses = new Set(extractDoseAmounts(collectOpenAiRequestText(requestMessages)));
+  const detection = detectPatientDirectedDosing(replyText, { knownDoses });
+  if (!detection.matched) {
+    return { payload, replaced: false };
+  }
+
+  const safeChoice = {
+    ...firstChoice,
+    message: {
+      ...(firstChoice?.message || {}),
+      role: "assistant",
+      content: SAFE_DOSING_REPLY,
+    },
+    finish_reason: "stop",
+  };
+  const nextPayload: Record<string, unknown> = {
+    ...obj,
+    choices: [safeChoice],
+  };
+  if (obj.output?.message) {
+    nextPayload.output = {
+      ...obj.output,
+      message: {
+        ...obj.output.message,
+        content: [{ text: SAFE_DOSING_REPLY }],
+      },
+    };
+  }
+  return {
+    payload: nextPayload,
+    replaced: true,
+    reason: detection.reason,
+  };
+}
+
 /** Lounge requests are identified by an explicit feature flag from the SPA (body field or header). */
 export function resolveFeature(headerValue: string | null, body: unknown): string | null {
   const fromHeader = (headerValue || "").trim().toLowerCase();

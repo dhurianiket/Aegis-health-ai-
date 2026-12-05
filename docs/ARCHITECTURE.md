@@ -274,6 +274,7 @@ Aegis-health-ai-/
 | `src/services/ai/biochemicalClashService.ts` | 239 | `CytochromeP450Clash`, `PharmacodynamicSynergy`, `BiochemicalClashAnalysis`, `calculateHeuristicClash`, +1 more |
 | `src/services/ai/coachService.ts` | 285 | `COACH_SYSTEM_INSTRUCTION`, `buildCoachPromptAugmentation`, `CoachResponse`, `getCoachResponse` |
 | `src/services/ai/consensusExtractionService.ts` | 585 | `resetProviderReadinessCacheForTests`, `ConsensusStatus`, `ConsensusObservation`, `ConsensusPrescription`, +4 more |
+| `src/services/ai/contextCacheService.ts` | 103 | `ContextCacheEntry`, `clearVertexContextCacheForTests`, `getOrCreateVertexContextCache` |
 | `src/services/ai/contextService.ts` | 417 | `getPatientContext`, `FormatContextOptions`, `formatContextForPrompt` |
 | `src/services/ai/entityExtractorService.ts` | 75 | `ExtractedClinicalEntities`, `extractClinicalEntities` |
 | `src/services/ai/gemini.ts` | 724 | `SpecialistAnalysisResponse`, `analyzeWithSpecialist`, `generateClinicalSummary`, `ExtractedReportResponse`, +1 more |
@@ -304,8 +305,8 @@ Aegis-health-ai-/
 | `src/services/ai/specialists/specialistConsensus.ts` | 120 | `SpecialistAuditResult`, `auditSpecialistResponse` |
 | `src/services/ai/specialists/specialistFactory.ts` | 131 | `SPECIALISTS`, `getSpecialist`, `getSpecialistSystemPrompt` |
 | `src/services/ai/voiceService.ts` | 65 | `VoiceServiceOptions`, `VoiceService` |
-| `src/services/billing/couponService.ts` | 159 | `CouponData`, `RedeemCouponResult`, `redeemCoupon` |
-| `src/services/billing/razorpayService.ts` | 106 | `PaymentOrder`, `PaymentSuccessResult`, `loadRazorpayScript`, `initiateRazorpayPayment` |
+| `src/services/billing/couponService.ts` | 181 | `CouponData`, `RedeemCouponResult`, `redeemCoupon` |
+| `src/services/billing/razorpayService.ts` | 163 | `RazorpayPlanId`, `PaymentOrder`, `PaymentSuccessResult`, `VerifiedSubscriptionResponse`, +4 more |
 | `src/services/billing/usageService.ts` | 634 | `UsageData`, `SubscriptionPlanId`, `UserSubscription`, `getUserSubscription`, +9 more |
 | `src/services/cacheService.ts` | 95 | `CachedReport`, `generateSourceHash`, `getCachedReport`, `saveCachedReport` |
 | `src/services/clinical/alertService.ts` | 104 | `checkLabResultForAlerts`, `getConsolidatedAlerts` |

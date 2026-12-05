@@ -6,7 +6,8 @@ import {
   increment,
   serverTimestamp,
 } from 'firebase/firestore';
-import { db } from '../../lib/firebase/config';
+import { httpsCallable } from 'firebase/functions';
+import * as firebaseConfig from '../../lib/firebase/config';
 import { updateUserSubscription } from './usageService';
 import { normalizeEmail } from '../../utils/security';
 
@@ -48,6 +49,27 @@ export async function redeemCoupon(
   userEmail?: string
 ): Promise<RedeemCouponResult> {
   const normalizedCode = (code || '').normalize('NFKC').trim().toUpperCase();
+
+  // Primary Production Path: Authoritative server-side transactional coupon redemption
+  // (required once `users/{uid}/subscription/*` and `coupons/*` are locked to server-only writes)
+  const isTestMode = (import.meta as { env?: { MODE?: string } }).env?.MODE === 'test';
+  if (!isTestMode && typeof window !== 'undefined' && firebaseConfig.functions) {
+    try {
+      const callable = httpsCallable<{ code: string }, RedeemCouponResult>(
+        firebaseConfig.functions,
+        'redeemLaunchCoupon',
+      );
+      const res = await callable({ code: normalizedCode });
+      if (res.data && typeof res.data.success === 'boolean') {
+        return res.data;
+      }
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Unable to verify coupon right now. Please try again.',
+      };
+    }
+  }
 
   // 1. Admin email master access check (even if no code is typed)
   if (normalizeEmail(userEmail) === 'dhurianiket@gmail.com') {
@@ -91,7 +113,7 @@ export async function redeemCoupon(
     } catch {}
 
     // 2. Fetch or initialize Firestore coupon document
-    const couponRef = doc(db, `coupons/${normalizedCode}`);
+    const couponRef = doc(firebaseConfig.db, `coupons/${normalizedCode}`);
     let currentClaims = 0;
 
     try {

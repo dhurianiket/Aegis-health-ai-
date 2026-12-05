@@ -11,8 +11,11 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { initiateRazorpayPayment, PaymentOrder } from '../../services/billing/razorpayService';
-import { updateUserSubscription } from '../../services/billing/usageService';
+import {
+  createServerRazorpayOrder,
+  initiateRazorpayPayment,
+  verifyServerRazorpayPayment,
+} from '../../services/billing/razorpayService';
 import { redeemCoupon } from '../../services/billing/couponService';
 import { useAuth } from '../../context/AuthContext';
 
@@ -63,18 +66,23 @@ export default function PricingModal({
   const handleSelectPlan = async (
     planId: 'b2c_monthly' | 'b2c_quarterly' | 'b2b_clinic_monthly' | 'b2b_clinic_quarterly',
     planName: string,
-    amountInInr: number
+    _amountInInr: number
   ) => {
     setIsProcessing(true);
     setStatusMessage(null);
 
-    const order: PaymentOrder = {
-      orderId: `order_${planId}_${Date.now()}`,
-      amount: amountInInr,
-      currency: 'INR',
-      planId,
-      planName,
-    };
+    let order;
+    try {
+      // Authoritative server-side Razorpay Order creation (never fabricate orderId client-side)
+      order = await createServerRazorpayOrder(planId);
+    } catch (err: any) {
+      setIsProcessing(false);
+      setStatusMessage(
+        err?.message ||
+          'Online payment checkout is currently in Early Access free mode. All core clinical features remain free to use.',
+      );
+      return;
+    }
 
     await initiateRazorpayPayment(
       order,
@@ -83,28 +91,25 @@ export default function PricingModal({
         email: user?.email || '',
       },
       async (result) => {
-        // Calculate subscription expiration (1 month or 3 months)
-        const monthsToAdd = planId.includes('quarterly') ? 3 : 1;
-        const expDate = new Date();
-        expDate.setMonth(expDate.getMonth() + monthsToAdd);
+        try {
+          // Verify Razorpay HMAC-SHA256 signature & activate subscription strictly server-side
+          const verified = await verifyServerRazorpayPayment(result);
+          setIsProcessing(false);
+          setStatusMessage(
+            `Successfully upgraded to ${verified.planName || planName}! Unlimited access activated.`,
+          );
 
-        await updateUserSubscription(userId, {
-          planId,
-          planName,
-          status: 'active',
-          scansUsedThisMonth: 0,
-          monthlyScanLimit: Infinity,
-          expiresAt: expDate.toISOString(),
-          paymentId: result.razorpay_payment_id,
-        });
-
-        setIsProcessing(false);
-        setStatusMessage(`Successfully upgraded to ${planName}! Unlimited access activated.`);
-
-        if (onSubscriptionSuccess) onSubscriptionSuccess();
-        setTimeout(() => {
-          onClose();
-        }, 1800);
+          if (onSubscriptionSuccess) onSubscriptionSuccess();
+          setTimeout(() => {
+            onClose();
+          }, 1800);
+        } catch (verifyErr: any) {
+          setIsProcessing(false);
+          setStatusMessage(
+            verifyErr?.message ||
+              'Payment captured, but server verification failed. Please contact care@aegishealthai.co.in.',
+          );
+        }
       },
       (errorMsg) => {
         setIsProcessing(false);

@@ -10,6 +10,14 @@ vi.mock('../../../context/AuthContext', () => ({
 }));
 
 vi.mock('../../../services/billing/razorpayService', () => ({
+  createServerRazorpayOrder: vi.fn().mockImplementation(async (planId: string) => ({
+    orderId: `order_srv_${planId}`,
+    keyId: 'rzp_live_mock_key',
+    amount: 99,
+    currency: 'INR',
+    planId,
+    planName: 'Aegis Pro Monthly',
+  })),
   initiateRazorpayPayment: vi.fn().mockImplementation((order, userInfo, onSuccess) => {
     onSuccess({
       razorpay_payment_id: 'pay_mock_123',
@@ -17,6 +25,13 @@ vi.mock('../../../services/billing/razorpayService', () => ({
       razorpay_signature: 'sig_mock_123',
       planId: order.planId,
     });
+  }),
+  verifyServerRazorpayPayment: vi.fn().mockResolvedValue({
+    verified: true,
+    planId: 'b2c_monthly',
+    planName: 'Aegis Pro Monthly',
+    expiresAt: '2027-01-05T00:00:00.000Z',
+    paymentId: 'pay_mock_123',
   }),
 }));
 

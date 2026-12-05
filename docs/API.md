@@ -126,7 +126,7 @@ All Gen 2 Cloud Functions deploy to default region **`us-central1`** (Node 22 ru
 | Smart Placement & Compat | `smart` · `2026-09-20` · `nodejs_compat`, `enable_request_signal` |
 | CORS `ALLOWED_ORIGINS` | `https://aegishealthai.co.in`, `https://www.aegishealthai.co.in`, `https://aegis-health-app-90697.web.app`, `https://aegis-health-app-90697.firebaseapp.com`, `http://localhost:5173`, `http://localhost:4173` |
 | CORS `Access-Control-Allow-Methods` | `POST, GET, DELETE, OPTIONS` |
-| Detected Worker Path Literals | `/.well-known/security.txt`, `/api/ai/bedrock`, `/api/ai/bedrock/models`, `/api/ai/clinical-search`, `/api/ai/generate`, `/api/ai/nim`, `/api/audio/synthesize`, `/api/bedrock/converse`, `/api/environment/air-quality`, `/api/fhir/records`, `/api/fhir/status`, `/api/fhir/sync`, `/api/health`, `/api/integrations/lab/webhook`, `/api/turnstile/verify`, `/health`, `/security.txt` |
+| Detected Worker Path Literals | `/.well-known/security.txt`, `/api/ai/bedrock`, `/api/ai/bedrock/models`, `/api/ai/clinical-search`, `/api/ai/context-cache`, `/api/ai/generate`, `/api/ai/nim`, `/api/audio/synthesize`, `/api/bedrock/converse`, `/api/environment/air-quality`, `/api/fhir/records`, `/api/fhir/status`, `/api/fhir/sync`, `/api/health`, `/api/integrations/lab/webhook`, `/api/turnstile/verify`, `/health`, `/security.txt` |
 
 ### Worker Plaintext `vars` (`wrangler.json`)
 | Variable | Value |
@@ -155,6 +155,10 @@ All Gen 2 Cloud Functions deploy to default region **`us-central1`** (Node 22 ru
 | `notifyLogin` | `onCall` | `functions/src/index.ts` |
 | `requestDpdpErasure` | `onCall` | `functions/src/index.ts` |
 | `handleGitHubWebhook` | `onRequest` | `functions/src/julesWebhook.ts` |
+| `createRazorpayOrder` | `onCall` | `functions/src/razorpay.ts` |
+| `verifyRazorpayPayment` | `onCall` | `functions/src/razorpay.ts` |
+| `razorpayWebhook` | `onRequest` | `functions/src/razorpay.ts` |
+| `redeemLaunchCoupon` | `onCall` | `functions/src/razorpay.ts` |
 <!-- AUTO-SYNC:END:api-routes-matrix -->
 
 ---

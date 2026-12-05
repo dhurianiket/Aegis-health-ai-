@@ -39,6 +39,38 @@ rules_version = '2';
 //   - status: string (== 'PENDING_SCHEDULED_PURGE' on create, required)
 //   - mode: string ('scheduled_72h' | 'immediate', optional)
 //
+// Collection: users/{userId}/subscription/{subId}  [Server-only writes via Admin SDK]
+//   - planId: string ('free' | 'b2c_monthly' | 'b2c_quarterly' | 'b2b_clinic_monthly' | 'b2b_clinic_quarterly', required)
+//   - planName: string (required)
+//   - status: string ('active' | 'expired' | 'canceled', required)
+//   - scansUsedThisMonth: int (>= 0, required)
+//   - monthlyScanLimit: number (required)
+//   - expiresAt: string | timestamp | null (optional)
+//   - paymentId: string (optional)
+//   - orderId: string (optional)
+//   - updatedAt: string | timestamp (required)
+//
+// Collection: users/{userId}/paymentOrders/{orderId}  [Server-only writes via Admin SDK]
+//   - orderId: string (Razorpay order ID, required)
+//   - userId: string (== userId, required)
+//   - planId: string ('b2c_monthly' | 'b2c_quarterly' | 'b2b_clinic_monthly' | 'b2b_clinic_quarterly', required)
+//   - planName: string (required)
+//   - amount: int (> 0, required)
+//   - currency: string ('INR', required)
+//   - status: string ('created' | 'paid' | 'failed' | 'refunded', required)
+//   - paymentId: string (optional, populated on verified payment)
+//   - createdAt: timestamp (required)
+//   - verifiedAt: timestamp (optional)
+//
+// Collection: coupons/{couponId}  [Server-only reads & writes via Admin SDK]
+//   - code: string (normalized coupon code, required)
+//   - discountType: string ('free_month', required)
+//   - durationMonths: int (> 0, required)
+//   - maxRedemptions: int (> 0, required)
+//   - currentRedemptions: int (0..maxRedemptions, required)
+//   - expiresAt: string | timestamp (required)
+//   - active: bool (required)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -56,7 +88,9 @@ service cloud.firestore {
       return string(p).matches('^/?profiles/[^/]+/specialistChats/[^/]+/messages/[^/]+$')
         || string(p).matches('^/?profiles/[^/]+/consents/[^/]+$')
         || string(p).matches('^/?auditLogs/[^/]+$')
-        || string(p).matches('^/?erasureRequests/[^/]+$');
+        || string(p).matches('^/?erasureRequests/[^/]+$')
+        || string(p).matches('^/?subscription/[^/]+(/.*)?$')
+        || string(p).matches('^/?paymentOrders/[^/]+(/.*)?$');
     }
 
     function isValidLoungeMessage(d) {
@@ -149,6 +183,21 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
 
+      // Billing subscription state: owner/admin may read; all client writes
+      // (including client-side admin tokens) are denied. Firebase Admin SDK /
+      // Cloud Functions bypass rules and remain the sole authoritative writer.
+      match /subscription/{subId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if false;
+      }
+
+      // Payment order records: owner/admin may read; all client writes are
+      // denied so Razorpay order state is mutated exclusively via Admin SDK.
+      match /paymentOrders/{orderId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if false;
+      }
+
       // Everything else under the user: owner/admin. Writes to the strictly
       // validated paths above are excluded here (rules are OR-ed, so the
       // wildcard must not re-allow what the specific rules restrict).
@@ -176,6 +225,13 @@ service cloud.firestore {
     // Legacy globalStats mapping
     match /globalStats/{statId} {
       allow read, write: if isAdmin();
+    }
+
+    // Launch coupons: redeemed exclusively server-side via Firebase Admin SDK
+    // to prevent client-side coupon-counter tampering or enumeration.
+    match /coupons/{couponId} {
+      allow read: if false;
+      allow write: if false;
     }
 
   }

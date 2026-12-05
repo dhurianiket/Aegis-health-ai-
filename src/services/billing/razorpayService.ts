@@ -1,8 +1,18 @@
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../../lib/firebase/config';
+
+export type RazorpayPlanId =
+  | 'b2c_monthly'
+  | 'b2c_quarterly'
+  | 'b2b_clinic_monthly'
+  | 'b2b_clinic_quarterly';
+
 export interface PaymentOrder {
   orderId: string;
-  amount: number; // Amount in INR (Rupees), e.g. 299 for ₹299
+  keyId?: string;
+  amount: number; // Amount in INR (Rupees), e.g. 99 for ₹99
   currency: string;
-  planId: 'b2c_monthly' | 'b2c_quarterly' | 'b2b_clinic_monthly' | 'b2b_clinic_quarterly';
+  planId: RazorpayPlanId;
   planName: string;
 }
 
@@ -11,6 +21,48 @@ export interface PaymentSuccessResult {
   razorpay_order_id: string;
   razorpay_signature: string;
   planId: string;
+}
+
+export interface VerifiedSubscriptionResponse {
+  verified: boolean;
+  planId: string;
+  planName: string;
+  expiresAt: string;
+  paymentId: string;
+}
+
+/**
+ * Requests an authoritative server-signed Razorpay Order from Cloud Functions (`createRazorpayOrder`).
+ * Never generates order IDs or trusts pricing on the client.
+ */
+export async function createServerRazorpayOrder(planId: RazorpayPlanId): Promise<PaymentOrder> {
+  const callable = httpsCallable<{ planId: RazorpayPlanId }, PaymentOrder>(
+    functions,
+    'createRazorpayOrder',
+  );
+  const res = await callable({ planId });
+  if (!res.data?.orderId) {
+    throw new Error('Server failed to return a valid Razorpay order ID.');
+  }
+  return res.data;
+}
+
+/**
+ * Verifies Razorpay checkout HMAC-SHA256 signature server-side (`verifyRazorpayPayment`)
+ * and activates the user's subscription via Admin SDK.
+ */
+export async function verifyServerRazorpayPayment(
+  result: PaymentSuccessResult,
+): Promise<VerifiedSubscriptionResponse> {
+  const callable = httpsCallable<PaymentSuccessResult, VerifiedSubscriptionResponse>(
+    functions,
+    'verifyRazorpayPayment',
+  );
+  const res = await callable(result);
+  if (!res.data?.verified) {
+    throw new Error('Server payment signature verification failed.');
+  }
+  return res.data;
 }
 
 const RAZORPAY_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
@@ -57,7 +109,12 @@ export async function initiateRazorpayPayment(
   }
 
   const razorpayKey =
-    (import.meta as any).env?.VITE_RAZORPAY_KEY_ID || 'rzp_test_aegis_health_ai';
+    order.keyId || (import.meta as any).env?.VITE_RAZORPAY_KEY_ID || '';
+
+  if (!razorpayKey) {
+    onError('Payment checkout is temporarily unavailable while live gateway keys are being provisioned.');
+    return;
+  }
 
   const options = {
     key: razorpayKey,

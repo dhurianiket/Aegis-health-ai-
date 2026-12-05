@@ -91,6 +91,9 @@ npm --prefix functions run build
 | `MODEL_ARMOR_TEMPLATE_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `NODE_ENV` | Build / Local Server Env | `server.ts` |
 | `NVIDIA_NIM_API_KEY` | Server / Build | `.env.example` |
+| `RAZORPAY_KEY_ID` | Cloud Functions Runtime Env | `functions/src/razorpay.ts` |
+| `RAZORPAY_KEY_SECRET` | Cloud Functions Runtime Env | `functions/src/razorpay.ts` |
+| `RAZORPAY_WEBHOOK_SECRET` | Cloud Functions Runtime Env | `functions/src/razorpay.ts` |
 | `RECAPTCHA_SECRET_KEY` | GCP Secret Manager (Cloud Functions) | `functions/src/index.ts` |
 | `RESEND_API_KEY` | GCP Secret Manager (Cloud Functions) | `functions/src/index.ts` |
 | `TURNSTILE_ENFORCE` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |

@@ -21,6 +21,9 @@ const hasEmulator = !!process.env.FIRESTORE_EMULATOR_HOST;
 const DAY = 24 * 60 * 60 * 1000;
 const MSG_PATH = "users/alice/profiles/p1/specialistChats/cardiologist/messages/m1";
 const CONSENT_PATH = "users/alice/profiles/p1/consents/specialist_lounge_ai";
+const SUBSCRIPTION_PATH = "users/alice/subscription/main";
+const PAYMENT_ORDER_PATH = "users/alice/paymentOrders/order_1";
+const COUPON_PATH = "coupons/AEGIS100";
 
 function validMessage(overrides: Record<string, unknown> = {}) {
   const created = new Date("2026-09-27T08:00:00Z");
@@ -65,6 +68,8 @@ describe.skipIf(!hasEmulator)("firestore.rules — Lounge messages & consent", (
 
   const alice = () => env.authenticatedContext("alice").firestore();
   const bob = () => env.authenticatedContext("bob").firestore();
+  const admin = () => env.authenticatedContext("admin-user", { admin: true }).firestore();
+  const unauth = () => env.unauthenticatedContext().firestore();
 
   it("owner can create a valid message and read it", async () => {
     await assertSucceeds(setDoc(doc(alice(), MSG_PATH), validMessage()));
@@ -200,5 +205,181 @@ describe.skipIf(!hasEmulator)("firestore.rules — Lounge messages & consent", (
         status: "COMPLETED",
       }),
     );
+  });
+
+  it("subscription: owner and admin can read; bob and unauthenticated users cannot", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), SUBSCRIPTION_PATH), {
+        planId: "b2c_monthly",
+        planName: "Aegis Pro Monthly",
+        status: "active",
+        scansUsedThisMonth: 0,
+        monthlyScanLimit: 1000,
+        expiresAt: "2027-01-01T00:00:00Z",
+        updatedAt: "2026-12-05T12:00:00Z",
+      });
+    });
+
+    await assertSucceeds(getDoc(doc(alice(), SUBSCRIPTION_PATH)));
+    await assertSucceeds(getDoc(doc(admin(), SUBSCRIPTION_PATH)));
+    await assertFails(getDoc(doc(bob(), SUBSCRIPTION_PATH)));
+    await assertFails(getDoc(doc(unauth(), SUBSCRIPTION_PATH)));
+  });
+
+  it("subscription: server-only writes (neither owner, bob, client admin, nor unauth can create, update, or delete)", async () => {
+    const forgedSub = {
+      planId: "b2b_clinic_quarterly",
+      planName: "Forged Unlimited Plan",
+      status: "active",
+      scansUsedThisMonth: 0,
+      monthlyScanLimit: 999999,
+      expiresAt: "2099-12-31T23:59:59Z",
+      updatedAt: "2026-12-05T12:00:00Z",
+    };
+
+    // Create must fail for all client contexts (including owner and client admin)
+    await assertFails(setDoc(doc(alice(), SUBSCRIPTION_PATH), forgedSub));
+    await assertFails(setDoc(doc(bob(), SUBSCRIPTION_PATH), forgedSub));
+    await assertFails(setDoc(doc(admin(), SUBSCRIPTION_PATH), forgedSub));
+    await assertFails(setDoc(doc(unauth(), SUBSCRIPTION_PATH), forgedSub));
+
+    // Recursive wildcard must also reject nested writes beneath subscription
+    await assertFails(setDoc(doc(alice(), `${SUBSCRIPTION_PATH}/overrides/bypass`), { planId: "b2b_clinic_quarterly" }));
+    await assertFails(setDoc(doc(admin(), `${SUBSCRIPTION_PATH}/overrides/bypass`), { planId: "b2b_clinic_quarterly" }));
+
+    // Seed authoritative subscription document as Admin SDK would
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), SUBSCRIPTION_PATH), {
+        planId: "free",
+        planName: "Early Access Beta",
+        status: "active",
+        scansUsedThisMonth: 2,
+        monthlyScanLimit: 100,
+        expiresAt: null,
+        updatedAt: "2026-12-05T12:00:00Z",
+      });
+    });
+
+    // Update must fail for all client contexts
+    await assertFails(updateDoc(doc(alice(), SUBSCRIPTION_PATH), { planId: "b2c_quarterly" }));
+    await assertFails(updateDoc(doc(bob(), SUBSCRIPTION_PATH), { planId: "b2c_quarterly" }));
+    await assertFails(updateDoc(doc(admin(), SUBSCRIPTION_PATH), { planId: "b2c_quarterly" }));
+    await assertFails(updateDoc(doc(unauth(), SUBSCRIPTION_PATH), { planId: "b2c_quarterly" }));
+
+    // Delete must fail for all client contexts
+    await assertFails(deleteDoc(doc(alice(), SUBSCRIPTION_PATH)));
+    await assertFails(deleteDoc(doc(bob(), SUBSCRIPTION_PATH)));
+    await assertFails(deleteDoc(doc(admin(), SUBSCRIPTION_PATH)));
+    await assertFails(deleteDoc(doc(unauth(), SUBSCRIPTION_PATH)));
+  });
+
+  it("paymentOrders: owner and admin can read; bob and unauthenticated users cannot", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), PAYMENT_ORDER_PATH), {
+        orderId: "order_1",
+        userId: "alice",
+        planId: "b2c_monthly",
+        planName: "Aegis Pro Monthly",
+        amount: 29900,
+        currency: "INR",
+        status: "paid",
+        createdAt: Timestamp.fromDate(new Date("2026-12-05T12:00:00Z")),
+      });
+    });
+
+    await assertSucceeds(getDoc(doc(alice(), PAYMENT_ORDER_PATH)));
+    await assertSucceeds(getDoc(doc(admin(), PAYMENT_ORDER_PATH)));
+    await assertFails(getDoc(doc(bob(), PAYMENT_ORDER_PATH)));
+    await assertFails(getDoc(doc(unauth(), PAYMENT_ORDER_PATH)));
+  });
+
+  it("paymentOrders: server-only writes (neither owner, bob, client admin, nor unauth can create, update, or delete)", async () => {
+    const forgedOrder = {
+      orderId: "order_1",
+      userId: "alice",
+      planId: "b2c_quarterly",
+      planName: "Aegis Pro Quarterly",
+      amount: 0,
+      currency: "INR",
+      status: "paid",
+      createdAt: Timestamp.fromDate(new Date("2026-12-05T12:00:00Z")),
+    };
+
+    // Create must fail for all client contexts
+    await assertFails(setDoc(doc(alice(), PAYMENT_ORDER_PATH), forgedOrder));
+    await assertFails(setDoc(doc(bob(), PAYMENT_ORDER_PATH), forgedOrder));
+    await assertFails(setDoc(doc(admin(), PAYMENT_ORDER_PATH), forgedOrder));
+    await assertFails(setDoc(doc(unauth(), PAYMENT_ORDER_PATH), forgedOrder));
+
+    // Recursive wildcard must also reject nested writes beneath paymentOrders
+    await assertFails(setDoc(doc(alice(), `${PAYMENT_ORDER_PATH}/receipts/fake`), { status: "paid" }));
+    await assertFails(setDoc(doc(admin(), `${PAYMENT_ORDER_PATH}/receipts/fake`), { status: "paid" }));
+
+    // Seed authoritative payment order document as Admin SDK would
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), PAYMENT_ORDER_PATH), {
+        orderId: "order_1",
+        userId: "alice",
+        planId: "b2c_monthly",
+        planName: "Aegis Pro Monthly",
+        amount: 29900,
+        currency: "INR",
+        status: "created",
+        createdAt: Timestamp.fromDate(new Date("2026-12-05T12:00:00Z")),
+      });
+    });
+
+    // Update must fail for all client contexts
+    await assertFails(updateDoc(doc(alice(), PAYMENT_ORDER_PATH), { status: "paid" }));
+    await assertFails(updateDoc(doc(bob(), PAYMENT_ORDER_PATH), { status: "paid" }));
+    await assertFails(updateDoc(doc(admin(), PAYMENT_ORDER_PATH), { status: "paid" }));
+    await assertFails(updateDoc(doc(unauth(), PAYMENT_ORDER_PATH), { status: "paid" }));
+
+    // Delete must fail for all client contexts
+    await assertFails(deleteDoc(doc(alice(), PAYMENT_ORDER_PATH)));
+    await assertFails(deleteDoc(doc(bob(), PAYMENT_ORDER_PATH)));
+    await assertFails(deleteDoc(doc(admin(), PAYMENT_ORDER_PATH)));
+    await assertFails(deleteDoc(doc(unauth(), PAYMENT_ORDER_PATH)));
+  });
+
+  it("coupons: neither authenticated nor unauthenticated clients can read or write", async () => {
+    const forgedCoupon = {
+      code: "AEGIS100",
+      discountType: "free_month",
+      durationMonths: 1,
+      maxRedemptions: 100,
+      currentRedemptions: 0,
+      expiresAt: "2026-12-31T23:59:59Z",
+      active: true,
+    };
+
+    // Create must fail for all client contexts
+    await assertFails(setDoc(doc(alice(), COUPON_PATH), forgedCoupon));
+    await assertFails(setDoc(doc(bob(), COUPON_PATH), forgedCoupon));
+    await assertFails(setDoc(doc(admin(), COUPON_PATH), forgedCoupon));
+    await assertFails(setDoc(doc(unauth(), COUPON_PATH), forgedCoupon));
+
+    // Seed coupon document via Admin SDK bypass
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), COUPON_PATH), forgedCoupon);
+    });
+
+    // Read must fail for all client contexts (including owner, other user, client admin, unauth)
+    await assertFails(getDoc(doc(alice(), COUPON_PATH)));
+    await assertFails(getDoc(doc(bob(), COUPON_PATH)));
+    await assertFails(getDoc(doc(admin(), COUPON_PATH)));
+    await assertFails(getDoc(doc(unauth(), COUPON_PATH)));
+
+    // Update must fail for all client contexts (prevents coupon-counter tampering)
+    await assertFails(updateDoc(doc(alice(), COUPON_PATH), { currentRedemptions: 0 }));
+    await assertFails(updateDoc(doc(bob(), COUPON_PATH), { maxRedemptions: 999999 }));
+    await assertFails(updateDoc(doc(admin(), COUPON_PATH), { currentRedemptions: 0 }));
+    await assertFails(updateDoc(doc(unauth(), COUPON_PATH), { active: false }));
+
+    // Delete must fail for all client contexts
+    await assertFails(deleteDoc(doc(alice(), COUPON_PATH)));
+    await assertFails(deleteDoc(doc(bob(), COUPON_PATH)));
+    await assertFails(deleteDoc(doc(admin(), COUPON_PATH)));
+    await assertFails(deleteDoc(doc(unauth(), COUPON_PATH)));
   });
 });
