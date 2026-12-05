@@ -144,8 +144,8 @@ All Gen 2 Cloud Functions deploy to default region **`us-central1`** (Node 22 ru
 | `HEALTHCARE_FHIR_STORE_ID` | `aegis-fhir-r4` |
 | `MODEL_ARMOR_LOCATION` | `asia-south1` |
 | `MODEL_ARMOR_TEMPLATE_ID` | `aegis-clinical-guard` |
-| `MEDGEMMA_ENABLED` | `false` |
-| `MED_ENCODERS_ENABLED` | `false` |
+| `MEDGEMMA_ENABLED` | `true` |
+| `MED_ENCODERS_ENABLED` | `true` |
 
 ### Deployed Firebase Cloud Functions Triggers (`functions/src/`)
 | Exported Function | Gen 2 Trigger | Source File |

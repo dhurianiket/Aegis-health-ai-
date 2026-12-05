@@ -1,0 +1,25 @@
+steps:
+  - name: "gcr.io/cloud-builders/gcloud"
+    id: "fetch-medgemma-weights"
+    entrypoint: "bash"
+    args:
+      - "-ceu"
+      - |
+        mkdir -p weights/medgemma-2-E4B-it
+        gcloud storage cp -r "gs://aegis-haidef-weights-sg/medgemma-2-E4B-it/*" weights/medgemma-2-E4B-it/
+        ls -lh weights/medgemma-2-E4B-it/
+  - name: "gcr.io/cloud-builders/docker"
+    id: "build-medgemma-image"
+    args:
+      - "build"
+      - "-f"
+      - "Dockerfile.baked"
+      - "-t"
+      - "asia-southeast1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/aegis-medgemma-l4:e4b-baked"
+      - "."
+images:
+  - "asia-southeast1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/aegis-medgemma-l4:e4b-baked"
+options:
+  machineType: "E2_HIGHCPU_8"
+  diskSizeGb: 150
+timeout: "1800s"

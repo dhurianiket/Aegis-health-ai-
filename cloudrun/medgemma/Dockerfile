@@ -1,5 +1,5 @@
-# Scale-to-Zero NVIDIA L4 GPU Container for Google HAI-DEF MedGemma 2
-FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+# Scale-to-Zero NVIDIA L4 GPU Container for Google HAI-DEF MedGemma 2 (Transformers >= 5.15.0)
+FROM pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

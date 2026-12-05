@@ -1,0 +1,22 @@
+# Scale-to-Zero NVIDIA L4 GPU Container for Google HAI-DEF MedGemma 2 (Image-Streamed Weights)
+# Baking regional GCS weights into Artifact Registry enables Cloud Run Image Streaming (~1-2 GB/s)
+# instead of hitting Cloud Run's ~55 MiB/s external GCS egress cap on cold starts.
+FROM pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HF_HOME=/tmp/huggingface \
+    HF_HUB_OFFLINE=1 \
+    MEDGEMMA_MODEL_ID=/opt/models/medgemma-2-E4B-it \
+    PORT=8080
+
+WORKDIR /app
+
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+COPY weights/medgemma-2-E4B-it /opt/models/medgemma-2-E4B-it
+COPY app.py /app/app.py
+
+EXPOSE 8080
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

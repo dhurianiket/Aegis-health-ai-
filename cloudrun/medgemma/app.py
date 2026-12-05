@@ -1,25 +1,30 @@
 """Aegis Health AI — Scale-to-Zero Cloud Run L4 GPU Service for Google HAI-DEF MedGemma 2.
 
-Supports:
-- `google/medgemma-2-26b-a4b-it` (INT4 quantized ~15 GB VRAM) for deep clinical SBAR/lab audits
-- `google/medgemma-2-e4b-it` (~9 GB VRAM) for multimodal medical imaging (CXR, ECG, derm, US)
+Official Transformers >= 5.15.0 Gemma 4 multimodal runtime:
+- `google/medgemma-2-E4B-it` (~9-10 GB native BF16 on NVIDIA L4 24 GB — zero quantization loss,
+  multimodal Chest X-ray / ECG / dermatology / ultrasound + clinical reasoning)
+- `google/medgemma-2-26B-A4B-it` (optional INT4 ~15 GB on NVIDIA L4 for deep clinical reasoning)
 
 Security & Cost Controls:
-- Designed for Cloud Run `--gpu=1 --gpu-type=nvidia-l4 --min-instances=0 --max-instances=1` ($0 idle)
-- Deployed strictly with `--no-allow-unauthenticated` (Cloudflare Edge authenticates via Google OIDC JWT)
-- Zero-PHI structured logging (never logs patient text, images, or transcripts)
-- Deterministic Python clinical calculators attached to audit responses (zero arithmetic hallucination)
+- Cloud Run `--gpu=1 --gpu-type=nvidia-l4 --min-instances=0 --max-instances=1 --no-gpu-zonal-redundancy` ($0 idle)
+- Deployed strictly `--no-allow-unauthenticated` (Edge authenticates via Google OIDC JWT)
+- Zero-PHI structured logging + deterministic Python clinical calculators
 """
 
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import io
 import json
 import logging
 import math
 import os
+import shutil
+import threading
 import time
+import urllib.parse
+import urllib.request
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
@@ -28,13 +33,118 @@ from pydantic import BaseModel, Field
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger("aegis.medgemma")
 
-MODEL_ID = os.environ.get("MEDGEMMA_MODEL_ID", "google/medgemma-2-e4b-it")
+MODEL_ID = os.environ.get("MEDGEMMA_MODEL_ID", "google/medgemma-2-E4B-it")
+WEIGHTS_BUCKET = os.environ.get("WEIGHTS_BUCKET", "aegis-haidef-weights-sg")
 MAX_NEW_TOKENS_CAP = int(os.environ.get("MEDGEMMA_MAX_TOKENS", "1024"))
-LOAD_IN_4BIT = os.environ.get("MEDGEMMA_LOAD_IN_4BIT", "true").lower() == "true"
+LOAD_IN_4BIT = os.environ.get("MEDGEMMA_LOAD_IN_4BIT", "false").lower() == "true"
 
-app = FastAPI(title="Aegis MedGemma 2 Scale-to-Zero GPU Service", version="1.0.0")
+app = FastAPI(title="Aegis MedGemma 2 Scale-to-Zero GPU Service", version="1.2.0")
 
 _pipeline_cache: dict[str, Any] = {}
+_load_lock = threading.Lock()
+
+
+def _get_metadata_access_token() -> str | None:
+    """Fetches a short-lived GCP OAuth token from the Cloud Run Metadata Server."""
+    req = urllib.request.Request(
+        "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        headers={"Metadata-Flavor": "Google"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
+            return str(json.loads(resp.read().decode("utf-8")).get("access_token") or "") or None
+    except Exception:
+        return None
+
+
+def _parallel_download_gcs_file(
+    bucket: str,
+    object_name: str,
+    dst_path: str,
+    total_size: int,
+    token: str,
+    workers: int = 16,
+    chunk_bytes: int = 64 * 1024 * 1024,
+) -> None:
+    """Downloads a large GCS object into local tmpfs using parallel HTTP Range streams."""
+    import urllib3
+
+    encoded = urllib.parse.quote(object_name, safe="")
+    url = f"https://storage.googleapis.com/storage/v1/b/{bucket}/o/{encoded}?alt=media"
+    pool = urllib3.PoolManager(maxsize=workers + 4, retries=urllib3.Retry(total=3, backoff_factor=0.3))
+    fd = os.open(dst_path, os.O_CREAT | os.O_RDWR | os.O_TRUNC, 0o644)
+    try:
+        os.ftruncate(fd, total_size)
+        ranges = [
+            (start, min(start + chunk_bytes - 1, total_size - 1))
+            for start in range(0, total_size, chunk_bytes)
+        ]
+
+        def fetch_range(bounds: tuple[int, int]) -> None:
+            start, end = bounds
+            resp = pool.request(
+                "GET",
+                url,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Range": f"bytes={start}-{end}",
+                },
+                preload_content=False,
+                timeout=urllib3.Timeout(connect=10.0, read=60.0),
+            )
+            try:
+                if resp.status not in (200, 206):
+                    raise RuntimeError(f"GCS range HTTP {resp.status} for {object_name}")
+                pos = start
+                for piece in resp.stream(4 * 1024 * 1024):
+                    if not piece:
+                        continue
+                    written = 0
+                    mv = memoryview(piece)
+                    while written < len(piece):
+                        n = os.pwrite(fd, mv[written:], pos + written)
+                        written += n
+                    pos += len(piece)
+            finally:
+                resp.release_conn()
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+            list(ex.map(fetch_range, ranges))
+    finally:
+        os.close(fd)
+        pool.clear()
+
+
+def _stage_gcs_dir_parallel(src_dir: str, dst_dir: str) -> tuple[str, bool]:
+    """Stages a /models/<prefix> GCS FUSE directory into /tmp using 16-stream parallel GCS ranges."""
+    shutil.rmtree(dst_dir, ignore_errors=True)
+    os.makedirs(dst_dir, exist_ok=True)
+    prefix = src_dir.removeprefix("/models/").strip("/")
+    token = _get_metadata_access_token()
+    used_parallel = False
+
+    for entry in os.listdir(src_dir):
+        src = os.path.join(src_dir, entry)
+        dst = os.path.join(dst_dir, entry)
+        if not os.path.isfile(src):
+            continue
+        size = os.path.getsize(src)
+        if token and size >= 32 * 1024 * 1024:
+            try:
+                _parallel_download_gcs_file(
+                    bucket=WEIGHTS_BUCKET,
+                    object_name=f"{prefix}/{entry}",
+                    dst_path=dst,
+                    total_size=size,
+                    token=token,
+                )
+                used_parallel = True
+                continue
+            except Exception as exc:
+                logger.warning(json.dumps({"event": "parallel_gcs_fallback", "error": str(exc)[:180]}))
+        with open(src, "rb") as rf, open(dst, "wb") as wf:
+            shutil.copyfileobj(rf, wf, length=16 * 1024 * 1024)
+    return dst_dir, used_parallel
 
 
 class ChatMessage(BaseModel):
@@ -49,6 +159,7 @@ class MedGemmaRequest(BaseModel):
     image_mime_type: str | None = Field(default=None, max_length=64)
     max_tokens: int = Field(default=768, ge=32, le=2048)
     temperature: float = Field(default=0.1, ge=0.0, le=1.0)
+    enable_thinking: bool = Field(default=False)
     calculator_inputs: dict[str, Any] | None = None
 
 
@@ -67,7 +178,14 @@ def compute_deterministic_calculators(inputs: dict[str, Any] | None) -> dict[str
             alpha = -0.241 if sex == "female" else -0.302
             sex_factor = 1.012 if sex == "female" else 1.0
             ratio = scr / kappa
-            egfr = round(142.0 * (min(ratio, 1.0) ** alpha) * (max(ratio, 1.0) ** -1.2) * (0.9938**age) * sex_factor, 1)
+            egfr = round(
+                142.0
+                * (min(ratio, 1.0) ** alpha)
+                * (max(ratio, 1.0) ** -1.2)
+                * (0.9938**age)
+                * sex_factor,
+                1,
+            )
             results["egfr_ckd_epi_2021"] = {"value": egfr, "unit": "mL/min/1.73m2"}
 
     if all(k in inputs for k in ("age_years", "ast_u_l", "alt_u_l", "platelets_10e9_l")):
@@ -93,44 +211,94 @@ def _load_medgemma_runtime() -> tuple[Any, Any]:
     if "model" in _pipeline_cache and "processor" in _pipeline_cache:
         return _pipeline_cache["processor"], _pipeline_cache["model"]
 
-    import torch
-    from transformers import AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig
+    with _load_lock:
+        if "model" in _pipeline_cache and "processor" in _pipeline_cache:
+            return _pipeline_cache["processor"], _pipeline_cache["model"]
 
-    hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
-    quant_config = (
-        BitsAndBytesConfig(
-            load_in_4bit=True,
-            bnb_4bit_compute_dtype=torch.bfloat16,
-            bnb_4bit_quant_type="nf4",
-            bnb_4bit_use_double_quant=True,
-        )
-        if LOAD_IN_4BIT and torch.cuda.is_available()
-        else None
-    )
+        import torch
+        import transformers
+        from transformers import AutoProcessor
 
-    t0 = time.monotonic()
-    processor = AutoProcessor.from_pretrained(MODEL_ID, token=hf_token)
-    model = AutoModelForImageTextToText.from_pretrained(
-        MODEL_ID,
-        token=hf_token,
-        device_map="auto" if torch.cuda.is_available() else None,
-        torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
-        quantization_config=quant_config,
-    )
-    model.eval()
-    _pipeline_cache["processor"] = processor
-    _pipeline_cache["model"] = model
-    logger.info(
-        json.dumps(
-            {
-                "event": "medgemma_loaded",
-                "model_id": MODEL_ID,
-                "quant_4bit": bool(quant_config),
-                "load_sec": round(time.monotonic() - t0, 2),
-            }
+        model_cls = getattr(
+            transformers,
+            "AutoModelForMultimodalLM",
+            getattr(transformers, "AutoModelForImageTextToText"),
         )
-    )
-    return processor, model
+
+        hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+        t0 = time.monotonic()
+
+        # Fast parallel GCS staging into local tmpfs avoids both FUSE random mmap latency
+        # and single-stream FUSE throughput caps, then frees /tmp immediately after GPU load.
+        load_source = MODEL_ID
+        staged_dir: str | None = None
+        if os.path.isdir(MODEL_ID) and MODEL_ID.startswith("/models/"):
+            t_copy = time.monotonic()
+            staged_dir, used_parallel = _stage_gcs_dir_parallel(MODEL_ID, "/tmp/aegis_medgemma_stage")
+            logger.info(
+                json.dumps(
+                    {
+                        "event": "medgemma_staged_local",
+                        "parallel_gcs": used_parallel,
+                        "stage_sec": round(time.monotonic() - t_copy, 2),
+                    }
+                )
+            )
+            load_source = staged_dir
+
+        is_local = os.path.isdir(load_source)
+        if is_local:
+            # Prevent transformers>=5.15 from querying Hugging Face Hub for optional remote CUDA kernels
+            os.environ["HF_HUB_OFFLINE"] = "1"
+
+        kwargs: dict[str, Any] = {
+            "device_map": "auto" if torch.cuda.is_available() else None,
+            "dtype": torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+            "low_cpu_mem_usage": True,
+            "use_kernels": False,
+        }
+        if is_local:
+            kwargs["local_files_only"] = True
+        else:
+            kwargs["token"] = hf_token
+        if LOAD_IN_4BIT and torch.cuda.is_available():
+            from transformers import BitsAndBytesConfig
+
+            kwargs["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_compute_dtype=torch.bfloat16,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+            )
+
+        try:
+            processor = AutoProcessor.from_pretrained(
+                load_source,
+                **({"local_files_only": True} if is_local else {"token": hf_token}),
+            )
+            try:
+                model = model_cls.from_pretrained(load_source, **kwargs)
+            except TypeError:
+                kwargs.pop("use_kernels", None)
+                model = model_cls.from_pretrained(load_source, **kwargs)
+        finally:
+            if staged_dir:
+                shutil.rmtree(staged_dir, ignore_errors=True)
+        model.eval()
+        _pipeline_cache["processor"] = processor
+        _pipeline_cache["model"] = model
+        logger.info(
+            json.dumps(
+                {
+                    "event": "medgemma_loaded",
+                    "model_id": MODEL_ID,
+                    "cuda": torch.cuda.is_available(),
+                    "quant_4bit": LOAD_IN_4BIT and torch.cuda.is_available(),
+                    "load_sec": round(time.monotonic() - t0, 2),
+                }
+            )
+        )
+        return processor, model
 
 
 def _run_inference(req: MedGemmaRequest) -> tuple[str, dict[str, int]]:
@@ -160,15 +328,25 @@ def _run_inference(req: MedGemmaRequest) -> tuple[str, dict[str, int]]:
                 }
             )
         else:
-            formatted_messages.append({"role": msg.role, "content": [{"type": "text", "text": msg.content}]})
+            formatted_messages.append(
+                {"role": msg.role, "content": [{"type": "text", "text": msg.content}]}
+            )
 
-    inputs = processor.apply_chat_template(
-        formatted_messages,
-        add_generation_prompt=True,
-        tokenize=True,
-        return_dict=True,
-        return_tensors="pt",
-    )
+    template_kwargs: dict[str, Any] = {
+        "add_generation_prompt": True,
+        "tokenize": True,
+        "return_dict": True,
+        "return_tensors": "pt",
+    }
+    try:
+        inputs = processor.apply_chat_template(
+            formatted_messages,
+            enable_thinking=req.enable_thinking,
+            **template_kwargs,
+        )
+    except TypeError:
+        inputs = processor.apply_chat_template(formatted_messages, **template_kwargs)
+
     if torch.cuda.is_available():
         inputs = {k: v.to(model.device) if hasattr(v, "to") else v for k, v in inputs.items()}
 
@@ -176,16 +354,33 @@ def _run_inference(req: MedGemmaRequest) -> tuple[str, dict[str, int]]:
     max_new = min(req.max_tokens, MAX_NEW_TOKENS_CAP)
     do_sample = req.temperature > 0.01
 
+    gen_kwargs: dict[str, Any] = {
+        "max_new_tokens": max_new,
+        "do_sample": do_sample,
+    }
+    if do_sample:
+        gen_kwargs["temperature"] = req.temperature
+
     with torch.inference_mode():
-        output_ids = model.generate(
-            **inputs,
-            max_new_tokens=max_new,
-            do_sample=do_sample,
-            temperature=req.temperature if do_sample else None,
-        )
+        output_ids = model.generate(**inputs, **gen_kwargs)
 
     generated_ids = output_ids[0][prompt_len:]
-    output_text = processor.decode(generated_ids, skip_special_tokens=True).strip()
+    if hasattr(processor, "parse_response"):
+        raw_decoded = processor.decode(generated_ids, skip_special_tokens=False)
+        try:
+            parsed = processor.parse_response(raw_decoded, prefix=inputs["input_ids"])
+            output_text = (
+                str(parsed.get("content", "")).strip()
+                if isinstance(parsed, dict)
+                else str(parsed).strip()
+            )
+            if not output_text:
+                output_text = processor.decode(generated_ids, skip_special_tokens=True).strip()
+        except Exception:
+            output_text = processor.decode(generated_ids, skip_special_tokens=True).strip()
+    else:
+        output_text = processor.decode(generated_ids, skip_special_tokens=True).strip()
+
     usage = {
         "prompt_tokens": prompt_len,
         "completion_tokens": int(generated_ids.shape[-1]),
@@ -194,6 +389,7 @@ def _run_inference(req: MedGemmaRequest) -> tuple[str, dict[str, int]]:
     return output_text, usage
 
 
+@app.get("/status")
 @app.get("/healthz")
 def healthz() -> dict[str, Any]:
     return {
