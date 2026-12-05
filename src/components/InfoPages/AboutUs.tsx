@@ -31,9 +31,9 @@ function AboutUsContent() {
     },
     {
       icon: "🧬",
-      badge: "HL7 FHIR R4 Standard",
+      badge: "Multi-Cloud AI + HL7 FHIR R4",
       title: "Clinical Precision over Hype",
-      desc: "We combine Google Vertex AI (Gemini 4 Hydrogen & Gemini 4 Argon) multimodal vision with deterministic LOINC/FHIR R4 schemas, SBAR physician handovers, and drug-lab contraindication checks.",
+      desc: "We combine Google Vertex AI, AWS Mumbai Bedrock consensus, and scale-to-zero NVIDIA L4 GPU Google HAI-DEF models (MedGemma 2, MedSigLIP-448, HeAR) with deterministic clinical calculators, LOINC/SNOMED/FHIR R4 schemas, and NVIDIA NIM real-time safety auditing.",
     },
   ];
 
@@ -310,20 +310,20 @@ function AboutUsContent() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-[#0F2A4A]/90 border border-emerald-500/30 rounded-3xl p-7">
             <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 rounded-full inline-block mb-3">
-              Phase 1 · Live in Production (Q3–Q4 2026)
+              Phases 0–3 · Live in Production (2026)
             </span>
-            <h3 className="text-white font-extrabold text-lg mb-2">Dual-Tier Gemini 4 Hydrogen + Gemini 4 Argon MVP</h3>
+            <h3 className="text-white font-extrabold text-lg mb-2">Multi-Cloud Clinical AI &amp; Scale-to-Zero L4 GPU HAI-DEF</h3>
             <p className="text-slate-300 text-xs leading-relaxed">
-              Multimodal lab report &amp; handwritten OPD prescription OCR across Thyrocare, Dr. Lal PathLabs, Metropolis, and SRL; 50+ normalized biomarkers; 10-specialist clinical synthesis; and 1-page SBAR physician handover briefs.
+              Live Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), Google HAI-DEF MedGemma 2 E4B, MedSigLIP-448 scan triage &amp; HeAR respiratory screening on scale-to-zero L4 GPUs, Indic Ambient OPD Scribe, deterministic clinical calculators, and 1-page SBAR handovers.
             </p>
           </div>
           <div className="bg-[#0F2A4A]/90 border border-cyan-500/30 rounded-3xl p-7">
             <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-0.5 rounded-full inline-block mb-3">
-              Phase 2 · Scale &amp; Interoperability (Q1–Q2 2027)
+              Phase 4 · Scale &amp; Interoperability (Q1–Q2 2027)
             </span>
-            <h3 className="text-white font-extrabold text-lg mb-2">ABDM M1–M3 Sandbox Certification &amp; MedGemma Fine-Tuning</h3>
+            <h3 className="text-white font-extrabold text-lg mb-2">ABDM M1–M3 Sandbox Certification &amp; NABL Lab APIs</h3>
             <p className="text-slate-300 text-xs leading-relaxed">
-              Full Ayushman Bharat Digital Mission (ABDM) Health Information User (HIU) bridge, Vertex AI MedGemma regional language voice summaries (Hindi, Marathi, Tamil, Telugu), and automated NABL lab API ingestion.
+              Full Ayushman Bharat Digital Mission (ABDM) Health Information User (HIU) certification, automated NABL laboratory API ingestion across Thyrocare/Tata 1mg/Redcliffe, and expanded South Indian regional voice coverage.
             </p>
           </div>
           <div className="bg-[#0F2A4A]/90 border border-indigo-500/30 rounded-3xl p-7">

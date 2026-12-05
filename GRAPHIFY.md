@@ -274,6 +274,9 @@
 - **[`src/components/Reports/AmbientOpdScribeWidget.tsx`](./src/components/Reports/AmbientOpdScribeWidget.tsx)**
   - *Exports*: `AmbientOpdScribeWidget`, `default`
   - *Imports*: `../../services/ai/indicAmbientScribeService`
+- **[`src/components/Reports/ClinicalCalculatorsPanel.tsx`](./src/components/Reports/ClinicalCalculatorsPanel.tsx)**
+  - *Exports*: `ClinicalCalculatorsPanel`, `default`
+  - *Imports*: `../../services/clinical/clinicalCalculators`, `../../services/ai/haiDefService`
 - **[`src/components/Reports/ClinicalHandover.tsx`](./src/components/Reports/ClinicalHandover.tsx)**
   - *Exports*: `ClinicalHandover`, `default`
   - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../services/export/sbarGenerationService`, `../../utils/dateUtils...`
@@ -323,6 +326,9 @@
 - **[`src/components/Specialists/ReferralSuggestionChips.tsx`](./src/components/Specialists/ReferralSuggestionChips.tsx)**
   - *Exports*: `ReferralSuggestionStatus`, `ReferralSuggestionItem`, `ReferralSuggestionChips`, `default`
   - *Imports*: `../../services/ai/specialists/specialistFactory`, `../../services/ai/specialists/referrals`, `../Avatars/ProceduralAvatar`
+- **[`src/components/Specialists/RespiratoryAcousticPanel.tsx`](./src/components/Specialists/RespiratoryAcousticPanel.tsx)**
+  - *Exports*: `RespiratoryAcousticPanel`, `default`
+  - *Imports*: `../../services/ai/haiDefService`, `../../utils/wavEncoder`
 - **[`src/components/Specialists/SpecialistLabBookingTrigger.tsx`](./src/components/Specialists/SpecialistLabBookingTrigger.tsx)**
   - *Exports*: `SpecialistLabBookingTriggerProps`, `SpecialistLabBookingTrigger`, `default`
   - *Imports*: `../../types/ai`, `../../services/integrations/labBookingService`
@@ -358,6 +364,9 @@
   - *Exports*: `SkeletonLoader`, `DashboardSkeleton`, `TimelineSkeleton`, `SpecialistsSkeleton`, `default`
 - **[`src/components/ui/SpotlightCard.tsx`](./src/components/ui/SpotlightCard.tsx)**
   - *Exports*: `SpotlightCardProps`, `SpotlightCard`, `default`
+- **[`src/components/Upload/MedicalScanTriagePanel.tsx`](./src/components/Upload/MedicalScanTriagePanel.tsx)**
+  - *Exports*: `MedicalScanTriagePanel`, `default`
+  - *Imports*: `../../services/ai/haiDefService`
 - **[`src/components/Upload/NoteAnalyzer.tsx`](./src/components/Upload/NoteAnalyzer.tsx)**
   - *Exports*: `NoteAnalyzer`, `default`
   - *Imports*: `../../services/ai/entityExtractorService`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../types/medical...`
@@ -717,6 +726,8 @@
 - **[`src/utils/turnstile.ts`](./src/utils/turnstile.ts)**
   - *Exports*: `TURNSTILE_SITE_KEY`, `__resetTurnstileStateForTests`
   - *Imports*: `../lib/turnstileTokenProvider`
+- **[`src/utils/wavEncoder.ts`](./src/utils/wavEncoder.ts)**
+  - *Exports*: `encodeFloat32To16kMonoWavBase64`
 
 ### ⚙️ Configuration
 - **[`src/App.tsx`](./src/App.tsx)**

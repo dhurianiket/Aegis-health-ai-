@@ -737,6 +737,8 @@ export interface EdgeChatCreateParams {
   model?: string;
   history?: unknown;
   config?: GeminiGenerateConfig;
+  /** Optional Vertex AI context cache resource name (`projects/.../cachedContents/...`). */
+  cachedContent?: string;
   /** Caller cancellation for every request made by this session. */
   signal?: AbortSignal;
   /** Edge feature flag (see GeminiGenerateParams.feature). */
@@ -781,16 +783,25 @@ function createChatSession(
   const model = createParams?.model;
   const history = createParams?.history;
   const config = createParams?.config;
+  const cachedContent = createParams?.cachedContent;
   const signal = createParams?.signal;
   const feature = createParams?.feature;
+  const effectiveConfig =
+    cachedContent && config
+      ? (() => {
+          const { systemInstruction: _omitted, ...rest } = config;
+          return rest;
+        })()
+      : config;
 
   const run = (input: EdgeChatMessageInput) =>
     generateWithFallback(
       {
         model,
         contents: buildChatContents(history, input),
-        config,
-        systemInstruction: config?.systemInstruction,
+        config: effectiveConfig,
+        systemInstruction: cachedContent ? undefined : config?.systemInstruction,
+        cachedContent,
         signal,
         feature,
       },
@@ -803,8 +814,9 @@ function createChatSession(
       {
         model,
         contents: buildChatContents(history, input),
-        config,
-        systemInstruction: config?.systemInstruction,
+        config: effectiveConfig,
+        systemInstruction: cachedContent ? undefined : config?.systemInstruction,
+        cachedContent,
         signal,
         feature,
       },

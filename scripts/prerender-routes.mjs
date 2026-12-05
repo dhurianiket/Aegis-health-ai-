@@ -69,17 +69,17 @@ const ROUTES = [
     canonical: "https://aegishealthai.co.in/how-it-works.html",
     title: "How It Works: 4-Stage Multimodal Clinical AI Pipeline — Aegis Health AI",
     description:
-      "Explore how Aegis Health AI transforms Indian pathology PDFs and prescriptions into LOINC-normalized longitudinal biomarker trends and physician-ready SBAR summaries using Google Gemini 4 Hydrogen & Gemini 4 Argon.",
+      "Explore how Aegis Health AI transforms Indian pathology PDFs, medical scans, and clinic audio into LOINC/SNOMED-normalized longitudinal biomarker trends, deterministic clinical calculators, and physician-ready SBAR summaries using Vertex AI, AWS Mumbai Bedrock, NVIDIA NIM, and Google HAI-DEF MedGemma 2 / MedSigLIP-448 / HeAR.",
     bodyHtml: `
       <main style="min-height: 100vh; font-family: sans-serif; background-color: #030712; color: #f3f4f6; padding: 32px 24px;">
         <article style="max-width: 920px; margin: 0 auto;">
-          <h1>How Aegis Health AI Works — 4-Stage Clinical Intelligence Pipeline</h1>
-          <p>Aegis Health AI converts fragmented Indian diagnostic reports (Thyrocare, Dr. Lal PathLabs, Metropolis, SRL, Apollo) and handwritten prescriptions into longitudinal health trajectories and SBAR handoff summaries.</p>
+          <h1>How Aegis Health AI Works — Multi-Cloud Clinical Intelligence Pipeline</h1>
+          <p>Aegis Health AI converts fragmented Indian diagnostic reports (Thyrocare, Dr. Lal PathLabs, Metropolis, SRL, Apollo), medical scans, and Hindi/Marathi/Hinglish visit audio into longitudinal health trajectories and SBAR handoff summaries.</p>
           <ol>
-            <li><strong>Stage 01 — Multimodal Ingestion &amp; Client Pre-Flight:</strong> Accepts multi-page PDFs, camera photos, and handwritten OPD scripts with automatic image compression and PII scrubbing.</li>
-            <li><strong>Stage 02 — Schema-Constrained Gemini 4 Hydrogen &amp; Gemini 4 Argon OCR:</strong> Extracts analytes, reference ranges, and confidence scores with Gemini 4 Hydrogen, automatically escalating complex multi-page reports and handwritten prescriptions to Gemini 4 Argon while converting SI/conventional units.</li>
-            <li><strong>Stage 03 — Longitudinal Biomarker Velocity &amp; ICMR Stratification:</strong> Maps multi-year trajectories and applies ICMR-INDIAB / RSSDI / CSI South Asian cardiometabolic thresholds alongside Western norms.</li>
-            <li><strong>Stage 04 — Physician SBAR Handover, Doctor Questions &amp; FHIR R4 Export:</strong> Synthesizes Situation, Background, Assessment, and Recommendation briefs with downloadable 1-page OPD PDFs and HL7 FHIR R4 bundles.</li>
+            <li><strong>Stage 01 — Multimodal Ingestion, Scan AI &amp; Client Pre-Flight:</strong> Accepts multi-page PDFs, camera photos, handwritten OPD scripts, Chest X-ray/Dermatology/ECG scans, and cough/breath audio with automatic EXIF stripping and pre-send Indian PHI scrubbing.</li>
+            <li><strong>Stage 02 — Tri-Model Consensus &amp; Scale-to-Zero L4 GPU HAI-DEF:</strong> Combines Google Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL), and private L4 GPU Google HAI-DEF MedGemma 2 E4B, MedSigLIP-448, and HeAR alongside Amazon Comprehend Medical (SNOMED CT, ICD-10-CM, RxNorm).</li>
+            <li><strong>Stage 03 — Deterministic Calculators &amp; ICMR Stratification:</strong> Computes race-free CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, ICMR South Asian BMI, Corrected Calcium, and Anion Gap deterministically while converting lakhs/cumm &amp; SI units.</li>
+            <li><strong>Stage 04 — 10-Specialist Lounge, Safety Auditor &amp; SBAR Handover:</strong> Streams specialist guidance verified asynchronously by an NVIDIA NIM Safety Auditor, plus Ambient Indic OPD Audio Scribe, 1-page OPD PDFs, and HL7 FHIR R4 bundles.</li>
           </ol>
         </article>
       </main>`,
@@ -106,9 +106,9 @@ const ROUTES = [
           </div>
           <h2>2026–2027 Product &amp; AI Architecture Roadmap</h2>
           <ul>
-            <li><strong>Phase 1 (Live Production MVP — Q3–Q4 2026):</strong> Dual-tier Gemini 4 Hydrogen + Gemini 4 Argon multimodal OCR across Indian diagnostic labs (Thyrocare, Dr. Lal PathLabs, Metropolis, SRL), 50+ normalized biomarkers, 10-specialist synthesis, and 1-page SBAR physician handover briefs.</li>
-            <li><strong>Phase 2 (Scale &amp; Interoperability — Q1–Q2 2027):</strong> Ayushman Bharat Digital Mission (ABDM) M1–M3 HIU certification, Vertex AI MedGemma regional language voice summaries (Hindi, Marathi, Tamil, Telugu), and automated NABL lab API ingestion.</li>
-            <li><strong>Phase 3 (Clinical Enterprise — Q3–Q4 2027):</strong> Multi-clinic Hospital OPD Co-Pilot via Google Cloud Healthcare API (FHIR R4 store) and predictive South Asian cardiometabolic risk stratification.</li>
+            <li><strong>Phases 0–3 (Live in Production — 2026):</strong> Multi-cloud Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), private scale-to-zero NVIDIA L4 GPU Google HAI-DEF (MedGemma 2 E4B, MedSigLIP-448 scan triage &amp; longitudinal delta, HeAR respiratory wellness), Ambient Indic OPD Audio Scribe (HI/MR/Hinglish/EN), deterministic clinical calculators (CKD-EPI 2021, FIB-4, HOMA-IR, ICMR BMI), and 1-page SBAR physician handover briefs.</li>
+            <li><strong>Phase 4 (Scale &amp; Interoperability — Q1–Q2 2027):</strong> Ayushman Bharat Digital Mission (ABDM) M1–M3 HIU certification, automated NABL lab API ingestion, and expanded South Indian language coverage.</li>
+            <li><strong>Phase 5 (Clinical Enterprise — Q3–Q4 2027):</strong> Multi-clinic Hospital OPD Co-Pilot via Google Cloud Healthcare API (FHIR R4 store) and predictive South Asian cardiometabolic risk stratification.</li>
           </ul>
           <h2>Our Funding &amp; Business Model (Why the Platform is Free to Explore)</h2>
           <p>A common question from clinicians and evaluators is how a startup can offer multimodal Gemini AI and GPU inference completely for free without monetizing user data. Here is our transparent model:</p>
@@ -132,16 +132,16 @@ const ROUTES = [
     canonical: "https://aegishealthai.co.in/security.html",
     title: "Zero-Trust Healthcare Security & DPDP Act 2023 Compliance — Aegis Health AI",
     description:
-      "Zero-trust security architecture of Aegis Health AI: DPDP Act 2023 alignment, per-user Cloud Firestore isolation, zero client-side API keys, PII scrubbing before Gemini inference, and AES-256 encryption.",
+      "Zero-trust security architecture of Aegis Health AI: DPDP Act 2023 alignment, Cloudflare Zero-Trust Edge Gateway, Google Cloud Model Armor (asia-south1), pre-send Indian PHI scrubbing, locked Firestore rules, and 0 open CodeQL/Dependabot/Secret alerts.",
     bodyHtml: `
       <main style="min-height: 100vh; font-family: sans-serif; background-color: #030712; color: #f3f4f6; padding: 32px 24px;">
         <article style="max-width: 920px; margin: 0 auto;">
           <h1>Security First — Zero-Trust Clinical Data Architecture &amp; DPDP Act 2023 Compliance</h1>
           <ul>
-            <li><strong>Zero Client-Side API Keys:</strong> All Gemini 4 Hydrogen &amp; Gemini 4 Argon calls route through authenticated Firebase Cloud Functions Gen 2 (<code>geminiProxy</code>) backed by Google Cloud Secret Manager.</li>
-            <li><strong>Per-User Cloud Firestore Isolation:</strong> Strict <code>request.auth.uid == userId</code> security rules with AES-256 encryption at rest and TLS 1.3 in transit.</li>
-            <li><strong>PII Scrubbing Before Inference:</strong> Patient names, phone numbers, and addresses are redacted prior to LLM context assembly.</li>
-            <li><strong>DPDP Act 2023 Rights:</strong> Explicit revocable consent gate, full HL7 FHIR R4 / JSON data portability, and 1-click cascading cryptographic account purge (<code>onUserDeleted</code>).</li>
+            <li><strong>Zero Client-Side API Keys &amp; Edge Model Armor:</strong> All Vertex AI, AWS Mumbai Bedrock, NVIDIA NIM, and private OIDC-authenticated Cloud Run L4 GPU calls route through our Cloudflare Zero-Trust Edge Gateway (<code>api.aegishealthai.co.in</code>) protected by Google Cloud Model Armor (<code>asia-south1</code>) and Specialist Dosing Output Guards.</li>
+            <li><strong>Per-User Cloud Firestore Isolation &amp; Locked Billing Rules:</strong> Strict <code>request.auth.uid == userId</code> security rules with server-only billing/subscription writes (Razorpay HMAC-SHA256 Cloud Functions Gen 2), AES-256 encryption at rest, and TLS 1.3 in transit.</li>
+            <li><strong>Server-Side Indian PHI Scrubbing:</strong> Aadhaar, PAN, phone numbers, and personal identifiers are redacted prior to external clinical ontology normalization and L4 GPU inference.</li>
+            <li><strong>DPDP Act 2023 Rights &amp; Continuous Security Audits:</strong> Explicit revocable consent gate, full HL7 FHIR R4 / JSON portability, 1-click cascading account purge, and continuous CodeQL, Dependabot, Secret Scanning, and ggshield verification.</li>
           </ul>
         </article>
       </main>`,
@@ -151,12 +151,12 @@ const ROUTES = [
     canonical: "https://aegishealthai.co.in/engineering-playbook.html",
     title: "Engineering Playbook & Indian Lab OCR F1 Benchmark (N=120) — Aegis Health AI",
     description:
-      "Technical deep dive into Aegis Health AI's 4-layer Google Cloud, Gemini 4 Hydrogen & Gemini 4 Argon architecture, schema-constrained OCR, ICMR stratification, and our N=120 Indian Diagnostic Lab Extraction F1 Benchmark.",
+      "Technical deep dive into Aegis Health AI's multi-cloud Google Vertex AI, Scale-to-Zero L4 GPU HAI-DEF (MedGemma 2, MedSigLIP-448, HeAR), AWS Mumbai Bedrock, NVIDIA NIM Safety Auditor, deterministic calculators, and Indian Lab Extraction benchmarks.",
     bodyHtml: `
       <main style="min-height: 100vh; font-family: sans-serif; background-color: #030712; color: #f3f4f6; padding: 32px 24px;">
         <article style="max-width: 920px; margin: 0 auto;">
           <h1>Aegis Health AI — Engineering Playbook &amp; Indian Lab Extraction F1 Benchmark (N = 120 Reports)</h1>
-          <p>Architected by Aniket Rajesh Dhuri on Google Cloud (Vertex AI / Gemini 4 Hydrogen &amp; Gemini 4 Argon, Firebase Cloud Functions Gen 2 on Cloud Run, Cloud Firestore, and Firebase Hosting).</p>
+          <p>Architected by Aniket Rajesh Dhuri across Cloudflare Zero-Trust Edge, Google Cloud (Vertex AI + Context Caching + Model Armor + Healthcare FHIR R4 + Scale-to-Zero Cloud Run L4 GPU HAI-DEF MedGemma 2, MedSigLIP-448 &amp; HeAR), AWS Mumbai Bedrock + Comprehend Medical, NVIDIA NIM, and Firebase Gen 2.</p>
           <h2>Indian Diagnostic Lab Extraction Accuracy Benchmark (N = 120 De-Identified Reports)</h2>
           <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%; font-size: 13px;">
             <thead>
@@ -342,7 +342,7 @@ Threshold: &lt; 1,000 cells/µL in adults (&lt; 3,000 cells/µL in children)</pr
       <main style="min-height: 100vh; font-family: sans-serif; background-color: #030712; color: #f3f4f6; padding: 32px 24px;">
         <article style="max-width: 920px; margin: 0 auto;">
           <h1>Aegis AI Clinical Specialist Lounge — 10 Medical Specialties Grounded in Evidence</h1>
-          <p>The Specialist Lounge provides patient report explanations, appointment preparation, and guideline-backed test recommendations across 10 specialized disciplines.</p>
+          <p>The Specialist Lounge streams guideline-backed explanations, appointment preparation, and test recommendations across 10 disciplines — verified asynchronously by an independent NVIDIA NIM Safety Auditor with India 112/108 red-flag escalation, Vertex Context Caching, and Pulmonology HeAR respiratory acoustic wellness screening.</p>
           <ol>
             <li><strong>Cardiology (Dr. Anya Patel):</strong> Atherosclerotic cardiovascular disease (ASCVD), ApoB atherogenic particles, hs-CRP, and blood pressure (AHA/ACC, CSI 2026).</li>
             <li><strong>Endocrinology (Dr. Rajesh Rao):</strong> Type 2 Diabetes, pre-diabetes, glycemic variability, and metabolic syndrome (RSSDI, ADA 2026).</li>

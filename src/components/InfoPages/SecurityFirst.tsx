@@ -18,15 +18,15 @@ function SecurityFirstContent() {
     },
     {
       icon: <Server className="w-6 h-6 text-emerald-400" />,
-      badge: "Serverless Cloud Proxy",
-      title: "Shielded Vertex AI Tunnels",
-      desc: "Aegis routes all multimodal OCR and multi-agent reasoning through authenticated Google Cloud Functions. API credentials and service account keys never touch the client browser.",
+      badge: "Zero-Trust Edge Gateway + Model Armor",
+      title: "Shielded Multi-Cloud AI Tunnels",
+      desc: "All Vertex AI, AWS Mumbai Bedrock, NVIDIA NIM, and private scale-to-zero L4 GPU HAI-DEF calls route through our Cloudflare Zero-Trust Edge Gateway with Google Cloud Model Armor (asia-south1), Firebase Auth JWT verification, and Specialist Dosing Output Guards — API keys never touch the browser.",
     },
     {
       icon: <EyeOff className="w-6 h-6 text-emerald-400" />,
-      badge: "EXIF & PII Minimization",
-      title: "Minimal Parameter Extraction",
-      desc: "Before storage and parsing, client-side pre-processors strip camera EXIF GPS metadata. Our Gemini vision parser extracts strictly clinical biomarkers, ignoring extraneous billing or administrative text.",
+      badge: "Server-Side Indian PHI De-ID & Continuous Audits",
+      title: "Minimal Parameter Extraction & 0 Open Alerts",
+      desc: "Client pre-processors strip camera EXIF GPS metadata, and our Edge De-Identification layer redacts Aadhaar, PAN, phone numbers, and names prior to external clinical normalization or L4 GPU calls. Verified continuously with GitHub CodeQL, Dependabot, Secret Scanning, and ggshield.",
     },
   ];
 

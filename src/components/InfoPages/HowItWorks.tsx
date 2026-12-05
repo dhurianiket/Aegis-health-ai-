@@ -51,9 +51,9 @@ match /users/{userId}/reports/{reportId} {
       num: "02",
       icon: Cpu,
       title: "Gemini Multimodal Vision & FHIR R4 Normalization",
-      badge: "Google Vertex AI • Gemini 4 Hydrogen & 4 Argon",
-      desc: "Our pipeline invokes Google Gemini 4 Hydrogen with strict JSON schema constraints for high-speed biomarker extraction, automatically escalating complex multi-page reports and handwritten prescriptions to Gemini 4 Argon before normalizing into HL7 FHIR R4 Observation resources.",
-      detail: "Automatically resolves regional Indian laboratory nomenclature (e.g., SGPT/ALT, SGOT/AST,HbA1c HPLC, eGFR CKD-EPI) with LOINC coding.",
+      badge: "Multi-Cloud Consensus • Vertex AI + AWS Mumbai Bedrock + HAI-DEF L4 GPU",
+      desc: "Our Cloudflare Zero-Trust Edge pipeline pairs Google Vertex AI Gemini with AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL) and scale-to-zero NVIDIA L4 GPU Google HAI-DEF models (MedGemma 2, MedSigLIP-448, HeAR) — normalizing Indian labs into HL7 FHIR R4, LOINC, SNOMED CT, ICD-10-CM, and RxNorm.",
+      detail: "Eliminates LLM arithmetic errors with deterministic CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, and ICMR South Asian BMI calculators plus automatic lakhs/cumm & SI unit conversion.",
       codeSample: `{
   "resourceType": "Observation",
   "code": { "coding": [{ "system": "http://loinc.org", "code": "4548-4", "display": "HbA1c" }] },
@@ -66,9 +66,9 @@ match /users/{userId}/reports/{reportId} {
       num: "03",
       icon: MessageSquareText,
       title: "10-Specialist AI Polyclinic & Plain-Language Coaching",
-      badge: "Multi-Agent Clinical Reasoning",
-      desc: "Ten specialized AI clinical agents (Cardiology, Endocrinology, Nephrology, Hematology, Hepatology, and more) cross-reference your longitudinal biomarker trends against ICMR, RSSDI, and ACC/AHA guidelines.",
-      detail: "Aura AI Health Coach explains complex multi-marker correlations in empathetic English, Hindi, Marathi, Hinglish, Tamil, or Gujarati.",
+      badge: "Multi-Agent Reasoning + Real-Time NVIDIA NIM Safety Auditor",
+      desc: "Ten specialized AI clinical guides (Cardiology, Endocrinology, Nephrology, Pulmonology, Hematology, and more) stream token-by-token responses backed by Vertex Context Caching, verified asynchronously by an independent NVIDIA NIM Safety Auditor and Pulmonologist HeAR respiratory acoustic screening.",
+      detail: "Includes Ambient Indic OPD Audio Scribe (Hindi, Marathi, Hinglish, English) and live India 112 / 108 emergency red-flag escalation.",
       codeSample: `[Endocrinology Agent]: HbA1c (5.8%) + Triglycerides (168 mg/dL)
 → Suggests early insulin resistance pattern.
 → Actionable Indian Dietary Swap: Replace refined white rice with hand-pounded brown rice or jowar bhakri + 15-min post-meal walk.`,

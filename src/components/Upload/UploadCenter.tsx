@@ -42,6 +42,7 @@ import {
   deleteDocumentRecord,
 } from "../../lib/firebase/firestore";
 import NoteAnalyzer from "./NoteAnalyzer";
+import MedicalScanTriagePanel from "./MedicalScanTriagePanel";
 import { useAuth } from "../../context/AuthContext";
 import { useProfile } from "../../context/ProfileContext";
 import { useClinicalContext } from "../../hooks/useClinicalContext";
@@ -332,7 +333,7 @@ export default function UploadCenter({
   const { activeProfile } = useProfile();
   const { contextString } = useClinicalContext();
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<"files" | "notes" | "search">("files");
+  const [activeTab, setActiveTab] = useState<"files" | "scans" | "notes" | "search">("files");
   const [fileQueue, setFileQueue] = useState<FileItem[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -1219,6 +1220,16 @@ export default function UploadCenter({
             Files
           </button>
           <button
+            onClick={() => setActiveTab("scans")}
+            className={`px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold uppercase tracking-widest transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
+              activeTab === "scans"
+                ? "bg-[var(--color-primary)] text-slate-900 font-bold shadow-sm"
+                : "text-muted hover:text-theme"
+            }`}
+          >
+            Scan AI
+          </button>
+          <button
             onClick={() => setActiveTab("notes")}
             className={`px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold uppercase tracking-widest transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
               activeTab === "notes"
@@ -1240,6 +1251,10 @@ export default function UploadCenter({
           </button>
         </div>
       </div>
+
+      {activeTab === "scans" && (
+        <MedicalScanTriagePanel />
+      )}
 
       {activeTab === "notes" && (
         <NoteAnalyzer />

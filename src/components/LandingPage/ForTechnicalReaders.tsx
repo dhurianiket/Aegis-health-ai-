@@ -7,25 +7,25 @@ const TECHNICAL_ITEMS = [
     icon: FileJson,
     title: 'ABDM, ABHA & HL7 FHIR R4',
     detail:
-      'Building toward ABDM M1–M3 milestones with ABHA linking workflows and structured HL7 FHIR R4 Observation and DiagnosticReport bundle export.',
+      'Building toward ABDM M1–M3 milestones with ABHA linking, structured HL7 FHIR R4 Observation/DiagnosticReport export, and server-side Amazon Comprehend Medical SNOMED CT, ICD-10-CM, and RxNorm normalization.',
   },
   {
     icon: Server,
     title: 'Mumbai Data Residency & DPDP Act 2023',
     detail:
-      'Core cloud services run in Google Cloud Mumbai (asia-south1) with tenant-isolated per-user storage rules, encryption at rest and in transit, and user-initiated deletion.',
+      'Core cloud services run in Google Cloud Mumbai (asia-south1) and AWS Mumbai (ap-south-1) behind a Cloudflare Zero-Trust Edge gateway with pre-send Indian PHI de-identification, locked Firestore rules, and 1-click account erasure.',
   },
   {
     icon: ShieldAlert,
-    title: 'AI Safety Firewall & Multimodal Pipeline',
+    title: 'Multi-Cloud Clinical AI & Scale-to-Zero L4 GPU HAI-DEF',
     detail:
-      'Protected by Google Cloud Model Armor prompt screening in asia-south1, Gemini multimodal report extraction, Cloud Text-to-Speech (en-IN, hi-IN, mr-IN), and local Air Quality API context.',
+      'Protected by Google Cloud Model Armor (asia-south1) and NVIDIA NIM real-time Specialist Safety Auditing; combines Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL), and private scale-to-zero L4 GPU Google HAI-DEF MedGemma 2, MedSigLIP-448, and HeAR.',
   },
   {
     icon: Database,
     title: 'Cross-Lab Unit Normalization',
     detail:
-      'Normalizes inconsistent Indian pathology units (mg/dL, mmol/L, nmol/L, U/L) and constructs structured SBAR Doctor Visit Prep handovers for clinicians.',
+      'Eliminates LLM math drift with deterministic CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, ICMR South Asian BMI, Corrected Calcium, and Anion Gap calculators alongside Indian unit canonicalization (lakhs/cumm, mmol/L, µmol/L) and SBAR visit briefs.',
   },
 ] as const;
 

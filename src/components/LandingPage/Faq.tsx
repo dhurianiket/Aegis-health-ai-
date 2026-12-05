@@ -51,6 +51,18 @@ const FAQ_ITEMS: ReadonlyArray<FaqItem> = [
       'No. You can explore the interactive 3D body, organ facts, quiz, and sample blood report right here on this page with zero sign-up. You only sign in when you are ready to save and analyze your own reports.',
   },
   {
+    id: 'scans-and-breathing',
+    question: 'Can I check X-rays, skin photos, or breathing/cough audio?',
+    answer:
+      'Yes. Inside Scan AI and the Pulmonologist Guide, Aegis runs dedicated medical visual triage and respiratory acoustic wellness checks (paired with your local AQI) to help you prepare clear questions for your specialist — always educational and non-diagnostic.',
+  },
+  {
+    id: 'ambient-scribe',
+    question: 'Can Aegis summarize my Hindi, Marathi, or Hinglish doctor visit?',
+    answer:
+      'Yes. Our Ambient Doctor Visit Scribe transcribes Hindi, Marathi, Hinglish, or English consultations into clean, structured follow-up notes and medication checklists you can save or share with family.',
+  },
+  {
     id: 'delete-data',
     question: 'Can I delete my reports or account later?',
     answer:

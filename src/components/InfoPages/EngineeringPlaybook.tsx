@@ -13,9 +13,9 @@ function EngineeringPlaybookContent() {
   const archLayers = [
     {
       id: "L1",
-      name: "Layer 1: Multimodal Vision & Diagnostic OCR",
-      tech: "Google Vertex AI • Gemini 4 Hydrogen & Gemini 4 Argon",
-      summary: "Ingests multi-page diagnostic PDFs and skewed smartphone photos of Indian laboratory reports with Gemini 4 Hydrogen, automatically escalating complex multi-page panels and low-confidence handwritten Rx (<85% confidence) to Gemini 4 Argon.",
+      name: "Layer 1: Multimodal Vision, Scan Triage & Diagnostic OCR",
+      tech: "Google Vertex AI • AWS Mumbai Bedrock • Scale-to-Zero L4 GPU HAI-DEF",
+      summary: "Ingests Indian lab PDFs, handwritten prescriptions, and clinical scans (Chest X-ray, Dermatology, ECG) via adaptive Gemini + AWS Mumbai Bedrock (Amazon Ergo-1.0, Qwen3-VL, Mistral Large 3) Tri-Model Consensus alongside private Image-Streamed NVIDIA L4 GPU Google HAI-DEF MedGemma 2 E4B, MedSigLIP-448, and HeAR.",
       code: `// Adaptive Model Routing -> Gemini 4 Hydrogen / Gemini 4 Argon Escalation
 const primaryModel = isComplexReport ? 'gemini-4-argon' : 'gemini-4-hydrogen';
 const response = await ai.models.generateContent({
@@ -30,9 +30,9 @@ const response = await ai.models.generateContent({
     },
     {
       id: "L2",
-      name: "Layer 2: HL7 FHIR R4 & LOINC Normalization Engine",
-      tech: "TypeScript Deterministic Mapper • ABDM Aligned",
-      summary: "Resolves heterogeneous Indian lab naming conventions (e.g., SGPT vs. ALT, HbA1c HPLC vs. Glycated Hb) into canonical LOINC codes, standardized SI units, and reference brackets.",
+      name: "Layer 2: Deterministic Calculators, HL7 FHIR R4 & Ontology Normalization",
+      tech: "TypeScript Deterministic Calculators • Amazon Comprehend Medical • ABDM Aligned",
+      summary: "Eliminates LLM arithmetic hallucination with deterministic CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, ICMR South Asian BMI, Corrected Calcium, and Anion Gap calculators (validated against our 30-case Indian Clinical Benchmark), Indian unit canonicalization (lakhs/cumm, mmol/L, µmol/L), and server-side SNOMED CT / ICD-10-CM / RxNorm normalization.",
       code: `// Canonical Biomarker Normalization Pipeline
 export function normalizeToFhirObservation(raw: ExtractedLabItem, uid: string) {
   const loinc = LOINC_REGISTRY[raw.canonicalKey] ?? { code: 'unknown', system: 'http://loinc.org' };
@@ -47,9 +47,9 @@ export function normalizeToFhirObservation(raw: ExtractedLabItem, uid: string) {
     },
     {
       id: "L3",
-      name: "Layer 3: 10-Specialist Multi-Agent Polyclinic",
-      tech: "Gemini 4 Argon & Gemini 4 Hydrogen • Coordinated Agent Graph",
-      summary: "Routes longitudinal biomarker deltas to 10 domain-specific specialist agents (Cardiology, Endocrinology, Nephrology, Hematology, Hepatology) grounded in ICMR, RSSDI, and ACC/AHA guidelines.",
+      name: "Layer 3: 10-Specialist Polyclinic, Context Caching & Safety Auditor",
+      tech: "Vertex AI Context Caching • True SSE Streaming • NVIDIA NIM Safety Auditor",
+      summary: "Streams specialist guidance token-by-token with sentence-buffered Specialist Dosing Guards, reuses large clinical contexts via Vertex AI Context Caching, runs asynchronous $0 NVIDIA NIM + AWS Mumbai secondary safety audits, and embeds Ambient Indic OPD Audio Scribe and HeAR respiratory screening.",
       code: `// Multi-Agent Polyclinic Dispatcher
 const specialistBriefs = await Promise.all([
   runSpecialistAgent('endocrinology', { hba1cTrend, fastingGlucose, bmi }),
@@ -82,10 +82,10 @@ service cloud.firestore {
       solution: "Every Gemini 4 Hydrogen invocation enforces a strict OpenAPI/JSON responseSchema at temperature 0.1, paired with a deterministic TypeScript unit-conversion and LOINC lookup layer before writing to Firestore.",
     },
     {
-      badge: "PATTERN 02 • ZERO-TRUST CLOUD PROXY",
-      title: "Serverless Vertex AI Tunnel & Coordinated Agent Queuing",
-      problem: "Exposing AI SDK keys in client bundles creates immediate credential leakage risks, while uncoordinated parallel agent bursts trigger upstream HTTP 429 quota exhaustion.",
-      solution: "All Gemini calls traverse authenticated Firebase Cloud Functions (`analyzeReport`, `chatCoach`, `generateInsights`) with Firebase Auth ID token verification, sliding-window rate limiting, and graceful model fallback.",
+      badge: "PATTERN 02 • ZERO-TRUST EDGE GATEWAY & MODEL ARMOR",
+      title: "Cloudflare Edge Proxy, OIDC Private L4 GPUs & Pre-Send PHI Scrubbing",
+      problem: "Exposing AI credentials in client bundles risks key leakage, while unscreened prompts or unredacted Indian PHI violate clinical governance and DPDP Act 2023.",
+      solution: "All AI traffic traverses Cloudflare Workers Edge (`api.aegishealthai.co.in`) enforcing Firebase Auth JWT validation, Google Cloud Model Armor (asia-south1), server-side Indian PHI de-identification, Specialist Dosing Guards, and short-lived Google OIDC JWTs to private `--no-allow-unauthenticated` Cloud Run L4 GPU services.",
     },
     {
       badge: "PATTERN 03 • CLINICAL SAFETY INVARIANTS",
@@ -97,24 +97,24 @@ service cloud.firestore {
 
   const stackMatrix = [
     {
-      service: "Google Vertex AI • Gemini 4 Hydrogen & Gemini 4 Argon",
-      role: "Adaptive multimodal diagnostic OCR (Gemini 4 Hydrogen) with automatic escalation to Gemini 4 Argon for complex multi-page reports, 10-specialist clinical reasoning, and SBAR synthesis.",
+      service: "Google Cloud Vertex AI + Model Armor + Healthcare FHIR R4",
+      role: "Adaptive multimodal diagnostic OCR, Context Caching, prompt-injection firewall (asia-south1), Cloud TTS (en-IN/hi-IN/mr-IN), and regional FHIR R4 clinical store.",
     },
     {
-      service: "Cloud Functions for Firebase (2nd Gen / Cloud Run)",
-      role: "Zero-trust server-side API proxy, token verification, rate limiting, and atomic DPDP data-erasure cascades.",
+      service: "Scale-to-Zero Cloud Run NVIDIA L4 GPU (Google HAI-DEF)",
+      role: "Private Image-Streamed L4 GPU microservices hosting MedGemma 2 E4B (native BF16), MedSigLIP-448 (zero-shot scan triage & longitudinal delta), and HeAR (respiratory acoustics) at $0/hr idle.",
     },
     {
-      service: "Google Cloud Firestore & Cloud Storage",
-      role: "Document-level isolated patient vaults (users/{userId}/*) storing normalized HL7 FHIR R4 Observation timelines.",
+      service: "AWS Mumbai Bedrock (ap-south-1) + Amazon Comprehend Medical",
+      role: "Native Mumbai Converse API multi-model consensus (Amazon Ergo-1.0, Mistral Large 3 675B, Qwen3-VL-235B, DeepSeek V3.2) plus de-identified SNOMED CT, ICD-10-CM, and RxNorm coding.",
     },
     {
-      service: "Firebase Authentication (OAuth 2.0 & Email/Password)",
-      role: "Cryptographic identity provider supporting Google Sign-In and Email authentication.",
+      service: "NVIDIA NIM + Cloudflare Workers Edge + Firebase Gen 2",
+      role: "Zero-cost real-time Specialist Safety Auditor (Nemotron 3.5 Lightning), Cloudflare Zero-Trust Edge API with true SSE streaming, server-side Razorpay HMAC Cloud Functions, and locked Firestore vaults.",
     },
     {
-      service: "React 19 + TypeScript + Three.js WebGL",
-      role: "Real-time 3D anatomical organ telemetry twin, longitudinal biomarker delta charts, and 1-click SBAR PDF generator.",
+      service: "React 19 + TypeScript + Three.js WebGL + Deterministic Calculators",
+      role: "Interactive 3D anatomical twin, Scan AI triage panel, Ambient Indic OPD Audio Scribe, deterministic clinical calculators (CKD-EPI 2021, FIB-4, HOMA-IR, ICMR BMI), and 1-click SBAR PDFs.",
     },
   ];
 

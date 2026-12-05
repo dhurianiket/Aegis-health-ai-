@@ -258,7 +258,7 @@ Aegis-health-ai-/
 | `src/lib/authTokenProvider.ts` | 20 | `TokenProvider`, `setAuthTokenProvider`, `hasAuthTokenProvider`, `getAuthToken` |
 | `src/lib/firebase/config.ts` | 93 | `appCheck`, `auth`, `db`, `storage`, +2 more |
 | `src/lib/firebase/firestore.ts` | 849 | `saveDocument`, `getDocuments`, `getLabHistory`, `getMedications`, +25 more |
-| `src/lib/geminiClient.ts` | 850 | `GeminiGenerateConfig`, `GeminiGenerateParams`, `GeminiGenerateResponse`, `isAbortError`, +17 more |
+| `src/lib/geminiClient.ts` | 862 | `GeminiGenerateConfig`, `GeminiGenerateParams`, `GeminiGenerateResponse`, `isAbortError`, +17 more |
 | `src/lib/geminiUtils.ts` | 36 | `Type`, `streamGenerate` |
 | `src/lib/landingAnalytics.ts` | 28 | `LandingAnalyticsEvent`, `trackLandingEvent` |
 | `src/lib/logger.ts` | 27 | `logger` |

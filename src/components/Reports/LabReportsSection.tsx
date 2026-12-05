@@ -321,6 +321,7 @@ function ReportCard({ report, showCheckbox, isSelected, onToggleSelection }: { r
 import ReportHistory from "./ReportHistory";
 import ReportComparison from "../Dashboard/ReportComparison";
 import ClinicalHandover from "./ClinicalHandover";
+import ClinicalCalculatorsPanel from "./ClinicalCalculatorsPanel";
 import { DEMO_DOCUMENTS } from "../../data/sandboxDemoData";
 
 export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { onOpenChat?: () => void; onNavigateToUpload?: () => void; }) {
@@ -329,7 +330,7 @@ export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { 
   const [reports, setReports] = useState<LabReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   
-  const [activeTab, setActiveTab] = useState<'list'|'trends'|'history'|'share'>('list');
+  const [activeTab, setActiveTab] = useState<'list'|'trends'|'calculators'|'history'|'share'>('list');
   const [viewFormat, setViewFormat] = useState<'visual'|'tabular'>('visual');
   const [filterType, setFilterType] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -440,6 +441,9 @@ export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { 
              </button>
              <button id="tab-btn-trends" onClick={() => setActiveTab('trends')} className={`focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg)] px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-xs font-bold uppercase tracking-widest transition-all active:scale-95 cursor-pointer whitespace-nowrap ${activeTab === 'trends' ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm' : 'text-muted hover:text-[var(--color-text)]'}`}>
                 Trends & Charts
+             </button>
+             <button id="tab-btn-calculators" onClick={() => setActiveTab('calculators')} className={`focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg)] px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-xs font-bold uppercase tracking-widest transition-all active:scale-95 cursor-pointer whitespace-nowrap ${activeTab === 'calculators' ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm' : 'text-muted hover:text-[var(--color-text)]'}`}>
+                Calculators
              </button>
              <button id="tab-btn-history" onClick={() => setActiveTab('history')} className={`focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg)] px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-xs font-bold uppercase tracking-widest transition-all active:scale-95 cursor-pointer whitespace-nowrap ${activeTab === 'history' ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm' : 'text-muted hover:text-[var(--color-text)]'}`}>
                 History
@@ -567,6 +571,12 @@ export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { 
       {activeTab === 'trends' && (
         <div className="space-y-8">
            <LabTrendChart reports={reports} />
+        </div>
+      )}
+
+      {activeTab === 'calculators' && (
+        <div className="space-y-8">
+           <ClinicalCalculatorsPanel reports={reports} profile={activeProfile} />
         </div>
       )}
 

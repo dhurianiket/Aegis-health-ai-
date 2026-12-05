@@ -48,6 +48,8 @@ import { LabBookingModal } from "../Dashboard/LabBookingModal";
 import { trackEvent } from "../../utils/analytics";
 import { ProceduralAvatar } from "../Avatars/ProceduralAvatar";
 import { auditSpecialistResponse, type SpecialistAuditResult } from "../../services/ai/specialists/specialistConsensus";
+import { getOrCreateVertexContextCache } from "../../services/ai/contextCacheService";
+import RespiratoryAcousticPanel from "./RespiratoryAcousticPanel";
 
 interface LoungeReferral {
   id?: string;
@@ -489,14 +491,35 @@ export default function SpecialistLounge() {
         }
       }
 
-      const turnInput = { message: text, contextParts: [patientDataBlock] };
-
       // Pinned stable model; geminiClient handles fallback and reports the model actually used.
       const requestedModel = getLoungeModel(isSummaryRequest);
+
+      // Fail-open Vertex AI Context Caching for large specialist system+patient contexts (>= 4,000 chars)
+      let cachedContentName: string | null = null;
+      if (systemPrompt.length + patientDataBlock.length >= 4_000) {
+        try {
+          const ctxHash = sourceHashForCache || (await generateSourceHash(systemPrompt + patientDataBlock));
+          cachedContentName = await getOrCreateVertexContextCache({
+            cacheKey: `${user.uid}:${activeProfile.id || "Myself"}:${activeSpecialist}:${ctxHash.slice(0, 16)}`,
+            model: requestedModel,
+            systemInstruction: systemPrompt,
+            contents: [{ role: "user", parts: [{ text: patientDataBlock }] }],
+            signal: controller.signal,
+          });
+        } catch {
+          cachedContentName = null;
+        }
+      }
+
+      const turnInput = cachedContentName
+        ? { message: text }
+        : { message: text, contextParts: [patientDataBlock] };
+
       const chat = ai.chats.create({
         model: requestedModel,
         history: historyItems,
         config: buildLoungeGenerationConfig(systemPrompt, isSummaryRequest),
+        cachedContent: cachedContentName || undefined,
         signal: controller.signal,
         feature: LOUNGE_EDGE_FEATURE,
       });
@@ -782,6 +805,12 @@ export default function SpecialistLounge() {
           </div>
         )}
         
+        {activeSpecialist === "pulmonologist" && (
+          <div className="mb-3">
+            <RespiratoryAcousticPanel defaultOpen={messages.length === 0} />
+          </div>
+        )}
+
         {emergencyTriage && <EmergencyTriageCard result={emergencyTriage} />}
 
         {/* Independent Clinical Safety Auditor Live Badge & Emergency Red-Flag Escalation */}

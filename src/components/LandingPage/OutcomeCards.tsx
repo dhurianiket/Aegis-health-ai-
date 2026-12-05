@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
 import {
+  Calculator,
   Camera,
+  Mic,
   Pill,
+  ScanLine,
   Stethoscope,
   TrendingDown,
   Users,
   Volume2,
   Watch,
+  Wind,
 } from 'lucide-react';
 import { TiltSurface3D } from './TiltSurface3D';
 
@@ -262,6 +266,88 @@ export const OutcomeCards: React.FC = () => {
               <div className="flex items-center justify-between text-xs gap-2">
                 <span className="text-white font-medium truncate">{activeProfile.note}</span>
                 <span className="text-emerald-300 shrink-0 font-mono">{activeProfile.reports}</span>
+              </div>
+            </div>
+          </TiltSurface3D>
+
+          {/* Card 6: Medical Scan Visual Triage & Respiratory Wellness (Cyan + Teal) */}
+          <TiltSurface3D
+            maxTilt={4}
+            glowColor="rgba(34, 211, 238, 0.24)"
+            className="rounded-[26px] p-6"
+          >
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="h-10 w-10 rounded-xl bg-cyan-500/18 border border-cyan-400/35 flex items-center justify-center text-cyan-300">
+                <ScanLine className="w-5 h-5" />
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-200">
+                <Wind className="w-3 h-3" />
+                Scan &amp; Breath AI
+              </span>
+            </div>
+            <h3 className="text-lg font-bold text-white mb-2">Scan Triage &amp; Cough Wellness</h3>
+            <p className="text-sm text-slate-300 leading-relaxed mb-4">
+              Compare Chest X-rays, skin photos, or ECG strips alongside a prior scan, and run a 10-second cough/breath wellness check paired with your city&apos;s live AQI.
+            </p>
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <span className="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-0.5 text-cyan-200">
+                Chest X-Ray &amp; Skin
+              </span>
+              <span className="rounded-full bg-teal-500/15 border border-teal-400/30 px-2.5 py-0.5 text-teal-200">
+                Follow-up Comparison
+              </span>
+              <span className="rounded-full bg-sky-500/15 border border-sky-400/30 px-2.5 py-0.5 text-sky-200">
+                AQI + Breath Check
+              </span>
+            </div>
+          </TiltSurface3D>
+
+          {/* Card 7: Ambient Doctor Visit Scribe & Instant Calculators (Amber + Indigo) */}
+          <TiltSurface3D
+            maxTilt={3.5}
+            glowColor="rgba(245, 158, 11, 0.22)"
+            className="rounded-[26px] p-6 sm:p-7 lg:col-span-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-amber-400/18 border border-amber-400/35 flex items-center justify-center text-amber-300">
+                  <Mic className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                    Visit Scribe &amp; Clinical Calculators
+                  </span>
+                  <h3 className="text-lg font-bold text-white">
+                    Speak your visit notes in Hindi, Marathi, or Hinglish — plus instant kidney &amp; liver scores
+                  </h3>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 px-3 py-1 text-xs font-semibold text-indigo-200">
+                <Calculator className="w-3.5 h-3.5" />
+                Indian Cutoffs Built-In
+              </span>
+            </div>
+
+            <p className="text-sm text-slate-300 leading-relaxed mb-4 max-w-2xl">
+              Record a quick post-clinic voice note to build a structured follow-up sheet automatically, while built-in formula calculators compute your kidney filtration (eGFR), liver fibrosis index, insulin resistance, and South Asian BMI with zero math guesswork.
+            </p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="rounded-xl bg-[#060E24]/85 border border-white/[0.09] p-3">
+                <div className="text-[10px] uppercase text-slate-400">Kidney Score</div>
+                <div className="font-bold text-teal-300 mt-0.5">eGFR (CKD-EPI)</div>
+              </div>
+              <div className="rounded-xl bg-[#060E24]/85 border border-white/[0.09] p-3">
+                <div className="text-[10px] uppercase text-slate-400">Liver Screen</div>
+                <div className="font-bold text-sky-300 mt-0.5">FIB-4 Index</div>
+              </div>
+              <div className="rounded-xl bg-[#060E24]/85 border border-white/[0.09] p-3">
+                <div className="text-[10px] uppercase text-slate-400">Metabolic</div>
+                <div className="font-bold text-amber-300 mt-0.5">HOMA-IR &amp; BMI</div>
+              </div>
+              <div className="rounded-xl bg-[#060E24]/85 border border-white/[0.09] p-3">
+                <div className="text-[10px] uppercase text-slate-400">OPD Scribe</div>
+                <div className="font-bold text-indigo-300 mt-0.5">HI · MR · EN Voice</div>
               </div>
             </div>
           </TiltSurface3D>
