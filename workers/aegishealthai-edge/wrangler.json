@@ -40,6 +40,8 @@
     "HEALTHCARE_DATASET_ID": "aegis-health-india",
     "HEALTHCARE_FHIR_STORE_ID": "aegis-fhir-r4",
     "MODEL_ARMOR_LOCATION": "asia-south1",
-    "MODEL_ARMOR_TEMPLATE_ID": "aegis-clinical-guard"
+    "MODEL_ARMOR_TEMPLATE_ID": "aegis-clinical-guard",
+    "MEDGEMMA_ENABLED": "false",
+    "MED_ENCODERS_ENABLED": "false"
   }
 }

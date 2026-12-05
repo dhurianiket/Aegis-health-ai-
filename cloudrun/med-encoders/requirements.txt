@@ -1,0 +1,9 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+transformers>=4.52.0
+huggingface-hub>=0.28.0
+pillow>=11.0.0
+numpy>=1.26.4
+soundfile>=0.13.1
+tensorflow>=2.17.0

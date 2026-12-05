@@ -32,12 +32,12 @@ Code is **not** done when it merely compiles or renders locally. Because Aegis H
 <!-- AUTO-SYNC:START:test-inventory -->
 | Test Suite Group | Files | Representative Paths |
 | --- | --- | --- |
-| Frontend SPA (`src/`) | 124 | `src/__tests__/App.test.tsx`, `src/__tests__/authSecurityPolicy.test.ts`, `src/__tests__/pwaInstall.test.ts`, +121 more |
-| Cloudflare Edge Worker (`workers/aegishealthai-edge/src/`) | 12 | `workers/aegishealthai-edge/src/__tests__/allowlist.test.ts`, `workers/aegishealthai-edge/src/__tests__/bedrockConverse.test.ts`, `workers/aegishealthai-edge/src/__tests__/dosingGuard.test.ts`, +9 more |
+| Frontend SPA (`src/`) | 126 | `src/__tests__/App.test.tsx`, `src/__tests__/authSecurityPolicy.test.ts`, `src/__tests__/pwaInstall.test.ts`, +123 more |
+| Cloudflare Edge Worker (`workers/aegishealthai-edge/src/`) | 13 | `workers/aegishealthai-edge/src/__tests__/allowlist.test.ts`, `workers/aegishealthai-edge/src/__tests__/bedrockConverse.test.ts`, `workers/aegishealthai-edge/src/__tests__/dosingGuard.test.ts`, +10 more |
 | Integration & Stress (`tests/*.spec.*`) | 3 | `tests/auth-dash.spec.tsx`, `tests/contextService.spec.ts`, `tests/milestone3_empirical_stress.spec.tsx` |
 | Firestore Rules Emulator (`tests/rules/`) | 1 | `tests/rules/firestore.rules.test.ts` |
 | Playwright E2E Smoke (`tests/e2e/`) | 1 | `tests/e2e/smoke.spec.ts` |
-| **Total Automated Test Suites** | **141** | Run via `npm test`, `npm run test:rules`, and Playwright |
+| **Total Automated Test Suites** | **144** | Run via `npm test`, `npm run test:rules`, and Playwright |
 <!-- AUTO-SYNC:END:test-inventory -->
 
 ---

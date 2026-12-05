@@ -15,9 +15,11 @@ const gcpTokenCache = new Map<
   string,
   { token: string; expiresAtMs: number; projectId?: string }
 >();
+const gcpIdTokenCache = new Map<string, { token: string; expiresAtMs: number }>();
 
 export function resetGcpTokenCacheForTest(): void {
   gcpTokenCache.clear();
+  gcpIdTokenCache.clear();
 }
 
 export function parseServiceAccountKey(rawJson: string): GcpServiceAccountKey | null {
@@ -158,6 +160,83 @@ export async function getGcpAccessToken(
   });
 
   return { token: tokenData.access_token, projectId: key.project_id };
+}
+
+/**
+ * Mints a Google OIDC Identity Token (`id_token`) scoped to `targetAudience`
+ * (e.g. a private `--no-allow-unauthenticated` Cloud Run service URL).
+ */
+export async function getGcpIdentityToken(
+  saJson: string,
+  targetAudience: string,
+): Promise<string> {
+  const key = parseServiceAccountKey(saJson);
+  if (!key) {
+    throw new Error("Invalid GCP service account JSON configuration");
+  }
+  const cleanAudience = targetAudience.trim().replace(/\/+$/, "");
+  if (!cleanAudience.startsWith("https://")) {
+    throw new Error("Cloud Run target audience must be an https:// URL");
+  }
+
+  const nowMs = Date.now();
+  const cacheKey = `${key.client_email}|${cleanAudience}`;
+  const cached = gcpIdTokenCache.get(cacheKey);
+  if (cached && cached.expiresAtMs > nowMs) {
+    return cached.token;
+  }
+
+  const tokenUri = key.token_uri || DEFAULT_TOKEN_URI;
+  const nowSec = Math.floor(nowMs / 1000);
+  const headerB64 = utf8ToBase64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claimB64 = utf8ToBase64Url(
+    JSON.stringify({
+      iss: key.client_email,
+      target_audience: cleanAudience,
+      aud: tokenUri,
+      iat: nowSec,
+      exp: nowSec + 3600,
+    }),
+  );
+  const signingInput = `${headerB64}.${claimB64}`;
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "pkcs8",
+    decodePkcs8Pem(key.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signatureBuffer = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    cryptoKey,
+    new TextEncoder().encode(signingInput),
+  );
+  const assertion = `${signingInput}.${bytesToBase64Url(new Uint8Array(signatureBuffer))}`;
+
+  const tokenRes = await fetch(tokenUri, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  });
+
+  if (!tokenRes.ok) {
+    throw new Error(`GCP OIDC identity token exchange failed with HTTP ${tokenRes.status}`);
+  }
+
+  const tokenData = (await tokenRes.json()) as { id_token?: unknown };
+  if (typeof tokenData.id_token !== "string" || tokenData.id_token.length === 0) {
+    throw new Error("GCP OIDC response missing id_token");
+  }
+
+  gcpIdTokenCache.set(cacheKey, {
+    token: tokenData.id_token,
+    expiresAtMs: nowMs + (3600 - TOKEN_REFRESH_MARGIN_SEC) * 1000,
+  });
+  return tokenData.id_token;
 }
 
 const LEGACY_VERTEX_FLASH_ALIASES = new Set([

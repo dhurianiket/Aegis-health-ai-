@@ -90,6 +90,10 @@ npm --prefix functions run build
 | `IP_RATE_LIMITER` | Cloudflare Worker Binding (Optional) | `workers/aegishealthai-edge/src/index.ts` |
 | `JULES_AUTH_TOKEN` | Cloud Functions Runtime Env | `functions/src/julesWebhook.ts` |
 | `LAB_WEBHOOK_SECRET` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `MED_ENCODERS_CLOUDRUN_URL` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `MED_ENCODERS_ENABLED` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
+| `MEDGEMMA_CLOUDRUN_URL` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `MEDGEMMA_ENABLED` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `MODEL_ARMOR_LOCATION` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `MODEL_ARMOR_TEMPLATE_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `NODE_ENV` | Build / Local Server Env | `server.ts` |

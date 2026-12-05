@@ -279,6 +279,7 @@ Aegis-health-ai-/
 | `src/services/ai/entityExtractorService.ts` | 75 | `ExtractedClinicalEntities`, `extractClinicalEntities` |
 | `src/services/ai/gemini.ts` | 724 | `SpecialistAnalysisResponse`, `analyzeWithSpecialist`, `generateClinicalSummary`, `ExtractedReportResponse`, +1 more |
 | `src/services/ai/geneticService.ts` | 72 | `GeneticRiskAnalysis`, `analyzeSharedRisks` |
+| `src/services/ai/haiDefService.ts` | 159 | `HaiDefReadiness`, `MedGemmaAuditResponse`, `MedSigLipTriageResponse`, `HearRespiratoryResponse`, +5 more |
 | `src/services/ai/indicAmbientScribeService.ts` | 406 | `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, +6 more |
 | `src/services/ai/modelRegistry.ts` | 65 | `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature` |
 | `src/services/ai/nvidiaNimService.ts` | 202 | `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, +8 more |
@@ -312,6 +313,7 @@ Aegis-health-ai-/
 | `src/services/clinical/alertService.ts` | 104 | `checkLabResultForAlerts`, `getConsolidatedAlerts` |
 | `src/services/clinical/biomarkerTrajectoryService.ts` | 252 | `HistoricalPoint`, `TrajectoryDirection`, `TrajectoryRiskLevel`, `ForecastWindow`, +3 more |
 | `src/services/clinical/biometricDiagnosticEngine.ts` | 333 | `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, +2 more |
+| `src/services/clinical/clinicalCalculators.ts` | 257 | `CalculatorResult`, `calculateEgfrCkdEpi2021`, `calculateFib4`, `calculateHomaIr`, +4 more |
 | `src/services/clinical/clinicalSearchService.ts` | 137 | `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`, +1 more |
 | `src/services/clinical/cloudFhirService.ts` | 163 | `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`, +3 more |
 | `src/services/clinical/drugInteractionService.ts` | 826 | `RxCuiMatch`, `AdverseEventReaction`, `BlackBoxWarning`, `ClinicalCitation`, +9 more |

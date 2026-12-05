@@ -36,6 +36,7 @@ import {
 } from "./payloadSecurity";
 import {
   getGcpAccessToken,
+  getGcpIdentityToken,
   normalizeVertexContents,
   normalizeVertexSystemInstruction,
   resolveVertexModel,
@@ -79,6 +80,13 @@ import {
   normalizeClinicalCodesWithComprehend,
   validateNormalizeCodesPayload,
 } from "./comprehendMedical";
+import {
+  invokeCloudRunMedGemma,
+  validateHearPayload,
+  validateMedGemmaPayload,
+  validateMedSigLipPayload,
+  validatePrivateCloudRunUrl,
+} from "./haiDefMedical";
 
 export interface Env {
   GEMINI_API_KEY?: string;
@@ -99,6 +107,10 @@ export interface Env {
   AWS_COMPREHEND_ACCESS_KEY_ID?: string;
   AWS_COMPREHEND_SECRET_ACCESS_KEY?: string;
   AWS_COMPREHEND_REGION?: string;
+  MEDGEMMA_ENABLED?: string;
+  MEDGEMMA_CLOUDRUN_URL?: string;
+  MED_ENCODERS_ENABLED?: string;
+  MED_ENCODERS_CLOUDRUN_URL?: string;
   TURNSTILE_SECRET?: string;
   TURNSTILE_ENFORCE?: string;
   LAB_WEBHOOK_SECRET?: string;
@@ -1206,6 +1218,16 @@ async function handleDynamicRoute(
             env.AWS_COMPREHEND_ACCESS_KEY_ID && env.AWS_COMPREHEND_SECRET_ACCESS_KEY,
           ),
           sseStreamingEnabled: true,
+          medgemmaConfigured: Boolean(
+            env.MEDGEMMA_ENABLED === "true" &&
+            env.GCP_VERTEX_SA_JSON &&
+            validatePrivateCloudRunUrl(env.MEDGEMMA_CLOUDRUN_URL),
+          ),
+          medEncodersConfigured: Boolean(
+            env.MED_ENCODERS_ENABLED === "true" &&
+            env.GCP_VERTEX_SA_JSON &&
+            validatePrivateCloudRunUrl(env.MED_ENCODERS_CLOUDRUN_URL),
+          ),
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
@@ -1630,6 +1652,301 @@ async function handleDynamicRoute(
           },
         },
       );
+    }
+
+    // 2b-iv. Google HAI-DEF MedGemma 2 Scale-to-Zero Cloud Run L4 GPU Route (Feature-Flagged)
+    if (url.pathname === "/api/ai/medgemma" && request.method === "POST") {
+      const verifiedClientIp = getVerifiedClientIp(request);
+      const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `medgemma:ip:${verifiedClientIp}`, 30);
+      if (!ipLimit.allowed) {
+        return rateLimitExceededResponse(ipLimit.retryAfterSec, corsHeaders, requestId);
+      }
+      const authHeader = request.headers.get("Authorization") || "";
+      const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!bearerToken) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: "Missing Authorization Bearer token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+      const verified = await verifyFirebaseIdToken(bearerToken, projectId);
+      if (!verified.valid || !verified.uid) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: verified.error || "Invalid Firebase ID token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const userUid = verified.uid;
+      const uidLimit = await enforceRateLimit(env.USER_RATE_LIMITER, `medgemma:uid:${userUid}`, 20);
+      if (!uidLimit.allowed) {
+        return rateLimitExceededResponse(uidLimit.retryAfterSec, corsHeaders, requestId);
+      }
+
+      const serviceUrl = validatePrivateCloudRunUrl(env.MEDGEMMA_CLOUDRUN_URL);
+      if (env.MEDGEMMA_ENABLED !== "true" || !serviceUrl || !env.GCP_VERTEX_SA_JSON) {
+        return new Response(
+          JSON.stringify({
+            error: "Service Unavailable",
+            code: "MEDGEMMA_NOT_ENABLED",
+            message: "MedGemma 2 scale-to-zero Cloud Run GPU service is not enabled on edge.",
+            request_id: requestId,
+          }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const parsed = await parseSafeJsonBody(request, 10 * 1024 * 1024, false);
+      if (!parsed.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: parsed.error, request_id: requestId }),
+          { status: parsed.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const validated = validateMedGemmaPayload(parsed.data);
+      if (!validated.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: validated.error, request_id: requestId }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const clientSignal: AbortSignal | undefined = request.signal ?? undefined;
+      const mgStartMs = Date.now();
+      const armorText = extractOpenAiMessagesTextForScreening(validated.data.messages);
+      const mgArmor = await screenTextWithEdgeModelArmor({
+        text: armorText,
+        env,
+        projectId,
+        requestId,
+        corsHeaders,
+        signal: clientSignal,
+      });
+      if (mgArmor.blocked) {
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: "/api/ai/medgemma",
+          feature: validated.data.mode,
+          provider: "model-armor",
+          model: "medgemma-2",
+          status: 400,
+          startMs: mgStartMs,
+          uid: userUid,
+          modelArmor: "blocked",
+          outputGuard: "off",
+        });
+        return mgArmor.response;
+      }
+
+      const oidcToken = await getGcpIdentityToken(env.GCP_VERTEX_SA_JSON, serviceUrl);
+      const mgFeature = resolveFeature(request.headers.get("X-Aegis-Feature"), parsed.data);
+      const applyGuard = mgFeature === LOUNGE_FEATURE || validated.data.mode === "chat";
+
+      const result = await invokeCloudRunMedGemma({
+        serviceUrl,
+        oidcToken,
+        payload: validated.data,
+        applyDosingGuard: applyGuard,
+        signal: clientSignal,
+      });
+      if (!result.ok) {
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: "/api/ai/medgemma",
+          feature: validated.data.mode,
+          provider: "cloudrun-medgemma",
+          model: "medgemma-2",
+          status: result.status,
+          startMs: mgStartMs,
+          uid: userUid,
+          modelArmor: mgArmor.status,
+          outputGuard: "off",
+        });
+        return new Response(
+          JSON.stringify({ error: "MedGemma Inference Error", message: result.error, request_id: requestId }),
+          { status: result.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      await emitZeroPhiAiTelemetry({
+        requestId,
+        route: "/api/ai/medgemma",
+        feature: validated.data.mode,
+        provider: "cloudrun-medgemma",
+        model: String(result.data.model || "medgemma-2"),
+        status: 200,
+        startMs: mgStartMs,
+        responsePayload: result.data,
+        uid: userUid,
+        modelArmor: mgArmor.status,
+        outputGuard: result.outputGuard,
+      });
+
+      return new Response(
+        JSON.stringify({ ...result.data, request_id: requestId }),
+        {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Request-Id": requestId,
+            "X-AI-Provider": "cloudrun-medgemma",
+            "X-Model-Armor": mgArmor.status,
+            "X-Aegis-Output-Guard": result.outputGuard,
+          },
+        },
+      );
+    }
+
+    // 2b-v. Google HAI-DEF MedSigLIP-448 & HeAR Scale-to-Zero L4 GPU Routes (Feature-Flagged)
+    if (
+      (url.pathname === "/api/ai/med-image-triage" || url.pathname === "/api/ai/respiratory-screen") &&
+      request.method === "POST"
+    ) {
+      const isImageRoute = url.pathname === "/api/ai/med-image-triage";
+      const verifiedClientIp = getVerifiedClientIp(request);
+      const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `medenc:ip:${verifiedClientIp}`, 30);
+      if (!ipLimit.allowed) {
+        return rateLimitExceededResponse(ipLimit.retryAfterSec, corsHeaders, requestId);
+      }
+      const authHeader = request.headers.get("Authorization") || "";
+      const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!bearerToken) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: "Missing Authorization Bearer token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+      const verified = await verifyFirebaseIdToken(bearerToken, projectId);
+      if (!verified.valid || !verified.uid) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: verified.error || "Invalid Firebase ID token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const userUid = verified.uid;
+      const uidLimit = await enforceRateLimit(env.USER_RATE_LIMITER, `medenc:uid:${userUid}`, 20);
+      if (!uidLimit.allowed) {
+        return rateLimitExceededResponse(uidLimit.retryAfterSec, corsHeaders, requestId);
+      }
+
+      const serviceUrl = validatePrivateCloudRunUrl(env.MED_ENCODERS_CLOUDRUN_URL);
+      if (env.MED_ENCODERS_ENABLED !== "true" || !serviceUrl || !env.GCP_VERTEX_SA_JSON) {
+        return new Response(
+          JSON.stringify({
+            error: "Service Unavailable",
+            code: "MED_ENCODERS_NOT_ENABLED",
+            message: "MedSigLIP / HeAR scale-to-zero Cloud Run GPU service is not enabled on edge.",
+            request_id: requestId,
+          }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const parsed = await parseSafeJsonBody(request, 10 * 1024 * 1024, false);
+      if (!parsed.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: parsed.error, request_id: requestId }),
+          { status: parsed.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      let upstreamPath = "";
+      let upstreamBody: Record<string, unknown>;
+      if (isImageRoute) {
+        const val = validateMedSigLipPayload(parsed.data);
+        if (!val.ok) {
+          return new Response(
+            JSON.stringify({ error: "Bad Request", message: val.error, request_id: requestId }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        upstreamPath = "/v1/medsiglip/triage";
+        upstreamBody = {
+          image_base64: val.data.imageBase64,
+          ...(val.data.baselineImageBase64 ? { baseline_image_base64: val.data.baselineImageBase64 } : {}),
+          modality: val.data.modality,
+          ...(val.data.candidateLabels ? { candidate_labels: val.data.candidateLabels } : {}),
+        };
+      } else {
+        const val = validateHearPayload(parsed.data);
+        if (!val.ok) {
+          return new Response(
+            JSON.stringify({ error: "Bad Request", message: val.error, request_id: requestId }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        upstreamPath = "/v1/hear/screen";
+        upstreamBody = {
+          audio_base64: val.data.audioBase64,
+          mime_type: val.data.mimeType,
+          ...(val.data.aqiIndex !== undefined ? { aqi_index: val.data.aqiIndex } : {}),
+        };
+      }
+
+      const startMs = Date.now();
+      const oidcToken = await getGcpIdentityToken(env.GCP_VERTEX_SA_JSON, serviceUrl);
+      const upstreamRes = await fetch(`${serviceUrl}${upstreamPath}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${oidcToken}`,
+        },
+        body: JSON.stringify(upstreamBody),
+        signal: request.signal ?? undefined,
+      });
+
+      const modelLabel = isImageRoute ? "google/medsiglip-448" : "google/hear";
+      if (!upstreamRes.ok) {
+        const errText = await upstreamRes.text().catch(() => "");
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: url.pathname,
+          feature: isImageRoute ? "med_image_triage" : "respiratory_screen",
+          provider: "cloudrun-med-encoders",
+          model: modelLabel,
+          status: upstreamRes.status,
+          startMs,
+          uid: userUid,
+          modelArmor: "off",
+          outputGuard: "off",
+        });
+        return new Response(
+          JSON.stringify({
+            error: "HAI-DEF Encoder Error",
+            message: errText.slice(0, 240) || `Upstream returned HTTP ${upstreamRes.status}`,
+            request_id: requestId,
+          }),
+          { status: upstreamRes.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const upstreamJson = (await upstreamRes.json()) as Record<string, unknown>;
+      await emitZeroPhiAiTelemetry({
+        requestId,
+        route: url.pathname,
+        feature: isImageRoute ? "med_image_triage" : "respiratory_screen",
+        provider: "cloudrun-med-encoders",
+        model: modelLabel,
+        status: 200,
+        startMs,
+        uid: userUid,
+        modelArmor: "off",
+        outputGuard: "off",
+      });
+
+      return new Response(JSON.stringify({ ...upstreamJson, request_id: requestId }), {
+        status: 200,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Request-Id": requestId,
+          "X-AI-Provider": "cloudrun-med-encoders",
+        },
+      });
     }
 
     // 2c. Standalone Turnstile Token Verification

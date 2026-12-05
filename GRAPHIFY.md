@@ -401,6 +401,9 @@
 - **[`src/services/ai/geneticService.ts`](./src/services/ai/geneticService.ts)**
   - *Exports*: `GeneticRiskAnalysis`, `analyzeSharedRisks`
   - *Imports*: `../../lib/geminiClient`, `../../types/medical`, `./promptFramework`, `../../utils/aiUtils`
+- **[`src/services/ai/haiDefService.ts`](./src/services/ai/haiDefService.ts)**
+  - *Exports*: `HaiDefReadiness`, `MedGemmaAuditResponse`, `MedSigLipTriageResponse`, `HearRespiratoryResponse`, `__setHaiDefFetchForTests`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/ai/indicAmbientScribeService.ts`](./src/services/ai/indicAmbientScribeService.ts)**
   - *Exports*: `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, `AudioTranscriptionResult`, `__setAudioTranscribeFetchForTests`, `generateHeuristicScribe`
   - *Imports*: `./bedrockService`, `./nvidiaNimService`, `../../utils/aiUtils`, `../../lib/authTokenProvider`, `../../lib/geminiClient`
@@ -500,6 +503,8 @@
 - **[`src/services/clinical/biometricDiagnosticEngine.ts`](./src/services/clinical/biometricDiagnosticEngine.ts)**
   - *Exports*: `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, `BiometricDiagnosticCorrelation`, `evaluateBiometricDiagnosticCorrelation`
   - *Imports*: `../../types/wearables`, `../../types/medical`
+- **[`src/services/clinical/clinicalCalculators.ts`](./src/services/clinical/clinicalCalculators.ts)**
+  - *Exports*: `CalculatorResult`, `calculateEgfrCkdEpi2021`, `calculateFib4`, `calculateHomaIr`, `calculateSouthAsianBmi`, `calculateCorrectedCalcium`, `calculateAnionGap`, `normalizeIndianLabUnit`
 - **[`src/services/clinical/clinicalSearchService.ts`](./src/services/clinical/clinicalSearchService.ts)**
   - *Exports*: `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`
   - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
