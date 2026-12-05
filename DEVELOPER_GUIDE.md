@@ -55,7 +55,7 @@
 | Edge Worker (`wrangler.json`) | `aegishealthai-edge` (compat `2026-09-20`, placement `smart`, AI Gateway `aegishealthai`) |
 | Frontend Modules (`src/`) | 126 components · 6 contexts · 6 hooks · 74 services |
 | Backend & Edge Modules | 1 Express shell (`server.ts`) · 7 Edge Worker modules · 5 Cloud Functions modules |
-| Automated Test Files | 131 Vitest/Playwright test suites across `src/`, `workers/`, and `tests/` |
+| Automated Test Files | 132 Vitest/Playwright test suites across `src/`, `workers/`, and `tests/` |
 | CI/CD Workflows (`.github/workflows/`) | 4 active workflow files |
 <!-- AUTO-SYNC:END:meta-snapshot -->
 

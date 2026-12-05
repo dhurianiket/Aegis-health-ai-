@@ -29,13 +29,65 @@ import { exportOpdConsultationPdf } from "../../services/export/opdConsultationP
 import { parseSafeTimestamp } from "../../utils/dateUtils";
 import { LabBookingModal } from "./LabBookingModal";
 
+export interface SBARStructuredInput {
+  situation?: string;
+  background?: string;
+  assessment?: string | string[];
+  recommendation?: string | string[];
+}
+
 export interface SBARPreviewProps {
   isOpen: boolean;
   onClose: () => void;
-  sbar: string | null;
+  sbar: string | SBARStructuredInput | null;
   isLoading?: boolean;
   error?: string | null;
   patientProfile?: any;
+}
+
+/**
+ * Normalizes either a raw markdown SBAR string or a structured SBARSummary object
+ * (such as Guest Demo Mode's DEMO_SBAR) into the canonical S-B-A-R text format.
+ */
+export function normalizeSbarInput(raw: string | SBARStructuredInput | null | undefined): string | null {
+  if (raw == null) return null;
+  if (typeof raw === "string") return raw;
+  if (typeof raw !== "object") return String(raw);
+
+  const formatField = (value?: string | string[]): string => {
+    if (!value) return "";
+    if (Array.isArray(value)) {
+      return value
+        .filter((item) => typeof item === "string" && item.trim().length > 0)
+        .map((item) => `* ${item.trim()}`)
+        .join("\n");
+    }
+    return String(value).trim();
+  };
+
+  const situation = formatField(raw.situation);
+  const background = formatField(raw.background);
+  const assessment = formatField(raw.assessment);
+  const recommendation = formatField(raw.recommendation);
+
+  if (!situation && !background && !assessment && !recommendation) {
+    return null;
+  }
+
+  return [
+    `S - SITUATION\n${situation}`,
+    `B - BACKGROUND\n${background}`,
+    `A - ASSESSMENT\n${assessment}`,
+    `R - RECOMMENDATION\n${recommendation}`,
+    `==================================================`,
+    `PART 2 — PLAIN-LANGUAGE PATIENT GUIDE`,
+    `1. HEALTH OVERVIEW\n${situation}`,
+    `2. WHAT YOUR TEST RESULTS MEAN\n${assessment}`,
+    `3. YOUR MEDICATIONS & CONTEXT\n${background}`,
+    `4. QUESTIONS TO ASK YOUR DOCTOR\n${recommendation}`,
+    `5. PRACTICAL DIET & LIFESTYLE NEXT STEPS\n* Continue tracking longitudinal trends and confirm any treatment adjustments with your treating physician.`,
+    `DISCLAIMER: This summary is for educational and doctor-visit preparation purposes only and is not a medical diagnosis.`,
+  ].join("\n\n");
 }
 
 /**
@@ -132,11 +184,12 @@ function renderFormattedContent(text: string, isLightExport: boolean = false) {
 export const SBARPreview: React.FC<SBARPreviewProps> = ({
   isOpen,
   onClose,
-  sbar,
+  sbar: rawSbar,
   isLoading,
   error,
   patientProfile,
 }) => {
+  const sbar = useMemo(() => normalizeSbarInput(rawSbar), [rawSbar]);
   const [activeTab, setActiveTab] = useState<"doctor" | "patient" | "combined">("doctor");
   const [progress, setProgress] = useState(12);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);

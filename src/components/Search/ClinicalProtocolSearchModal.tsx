@@ -218,6 +218,22 @@ export default function ClinicalProtocolSearchModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (activeProtocol) {
+          setActiveProtocol(null);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, activeProtocol, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const trimmed = searchQuery.trim();
     if (trimmed.length < 3) {
       if (abortControllerRef.current) {

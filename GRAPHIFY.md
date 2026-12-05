@@ -111,7 +111,7 @@
   - *Exports*: `ReportComparison`, `default`
   - *Imports*: `../../lib/firebase/config`, `../../context/AuthContext`, `../../utils/reportComparison`
 - **[`src/components/Dashboard/SBARPreview.tsx`](./src/components/Dashboard/SBARPreview.tsx)**
-  - *Exports*: `SBARPreviewProps`, `SBARPreview`
+  - *Exports*: `SBARStructuredInput`, `SBARPreviewProps`, `normalizeSbarInput`, `SBARPreview`
   - *Imports*: `../../services/export/pdfExportService`, `../../services/clinical/fhirService`, `../Common/RegionalAudioPlayer`, `../../services/export/opdConsultationPdfService`, `../../utils/dateUtils...`
 - **[`src/components/Dashboard/SmartAlertCard.tsx`](./src/components/Dashboard/SmartAlertCard.tsx)**
   - *Exports*: `SmartAlertCardProps`, `SmartAlertCard`

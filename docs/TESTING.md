@@ -32,12 +32,12 @@ Code is **not** done when it merely compiles or renders locally. Because Aegis H
 <!-- AUTO-SYNC:START:test-inventory -->
 | Test Suite Group | Files | Representative Paths |
 | --- | --- | --- |
-| Frontend SPA (`src/`) | 119 | `src/__tests__/App.test.tsx`, `src/__tests__/authSecurityPolicy.test.ts`, `src/__tests__/pwaInstall.test.ts`, +116 more |
+| Frontend SPA (`src/`) | 120 | `src/__tests__/App.test.tsx`, `src/__tests__/authSecurityPolicy.test.ts`, `src/__tests__/pwaInstall.test.ts`, +117 more |
 | Cloudflare Edge Worker (`workers/aegishealthai-edge/src/`) | 7 | `workers/aegishealthai-edge/src/__tests__/dosingGuard.test.ts`, `workers/aegishealthai-edge/src/__tests__/workerCloudServices.test.ts`, `workers/aegishealthai-edge/src/__tests__/workerFhirCloud.test.ts`, +4 more |
 | Integration & Stress (`tests/*.spec.*`) | 3 | `tests/auth-dash.spec.tsx`, `tests/contextService.spec.ts`, `tests/milestone3_empirical_stress.spec.tsx` |
 | Firestore Rules Emulator (`tests/rules/`) | 1 | `tests/rules/firestore.rules.test.ts` |
 | Playwright E2E Smoke (`tests/e2e/`) | 1 | `tests/e2e/smoke.spec.ts` |
-| **Total Automated Test Suites** | **131** | Run via `npm test`, `npm run test:rules`, and Playwright |
+| **Total Automated Test Suites** | **132** | Run via `npm test`, `npm run test:rules`, and Playwright |
 <!-- AUTO-SYNC:END:test-inventory -->
 
 ---
