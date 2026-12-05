@@ -258,7 +258,7 @@ Aegis-health-ai-/
 | `src/lib/authTokenProvider.ts` | 20 | `TokenProvider`, `setAuthTokenProvider`, `hasAuthTokenProvider`, `getAuthToken` |
 | `src/lib/firebase/config.ts` | 93 | `appCheck`, `auth`, `db`, `storage`, +2 more |
 | `src/lib/firebase/firestore.ts` | 842 | `saveDocument`, `getDocuments`, `getLabHistory`, `getMedications`, +25 more |
-| `src/lib/geminiClient.ts` | 633 | `GeminiGenerateConfig`, `GeminiGenerateParams`, `GeminiGenerateResponse`, `isAbortError`, +17 more |
+| `src/lib/geminiClient.ts` | 850 | `GeminiGenerateConfig`, `GeminiGenerateParams`, `GeminiGenerateResponse`, `isAbortError`, +17 more |
 | `src/lib/geminiUtils.ts` | 36 | `Type`, `streamGenerate` |
 | `src/lib/landingAnalytics.ts` | 28 | `LandingAnalyticsEvent`, `trackLandingEvent` |
 | `src/lib/logger.ts` | 27 | `logger` |
@@ -279,7 +279,7 @@ Aegis-health-ai-/
 | `src/services/ai/entityExtractorService.ts` | 75 | `ExtractedClinicalEntities`, `extractClinicalEntities` |
 | `src/services/ai/gemini.ts` | 724 | `SpecialistAnalysisResponse`, `analyzeWithSpecialist`, `generateClinicalSummary`, `ExtractedReportResponse`, +1 more |
 | `src/services/ai/geneticService.ts` | 72 | `GeneticRiskAnalysis`, `analyzeSharedRisks` |
-| `src/services/ai/indicAmbientScribeService.ts` | 254 | `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, +2 more |
+| `src/services/ai/indicAmbientScribeService.ts` | 406 | `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, +6 more |
 | `src/services/ai/modelRegistry.ts` | 65 | `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature` |
 | `src/services/ai/nvidiaNimService.ts` | 202 | `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, +8 more |
 | `src/services/ai/promptFramework.ts` | 660 | `CORE_SYSTEM_PROMPT`, `OUTPUT_FORMAT_JSON`, `LabExtractionSchema`, `LabExtraction`, +16 more |
@@ -302,7 +302,7 @@ Aegis-health-ai-/
 | `src/services/ai/specialists/pulmonologist.ts` | 35 | `getPulmonologistPrompt` |
 | `src/services/ai/specialists/referrals.ts` | 56 | `ReferralSuggestion`, `MAX_REFERRAL_REASON_LENGTH`, `stripReferralTags`, `parseReferralSuggestions` |
 | `src/services/ai/specialists/safetyCore.ts` | 39 | `PATIENT_DATA_TAG`, `PATIENT_DATA_OPEN`, `PATIENT_DATA_CLOSE`, `SAFETY_CORE`, +1 more |
-| `src/services/ai/specialists/specialistConsensus.ts` | 120 | `SpecialistAuditResult`, `auditSpecialistResponse` |
+| `src/services/ai/specialists/specialistConsensus.ts` | 272 | `SpecialistAuditStatus`, `RedFlagEmergencyType`, `SpecialistAuditResult`, `auditSpecialistResponse` |
 | `src/services/ai/specialists/specialistFactory.ts` | 131 | `SPECIALISTS`, `getSpecialist`, `getSpecialistSystemPrompt` |
 | `src/services/ai/voiceService.ts` | 65 | `VoiceServiceOptions`, `VoiceService` |
 | `src/services/billing/couponService.ts` | 181 | `CouponData`, `RedeemCouponResult`, `redeemCoupon` |
@@ -317,13 +317,13 @@ Aegis-health-ai-/
 | `src/services/clinical/drugInteractionService.ts` | 826 | `RxCuiMatch`, `AdverseEventReaction`, `BlackBoxWarning`, `ClinicalCitation`, +9 more |
 | `src/services/clinical/drugLabEngine.ts` | 330 | `LabBiomarker`, `DrugLabContraindication`, `BioRegimenSafetySummary`, `isMedInCategory`, +3 more |
 | `src/services/clinical/environmentHealthService.ts` | 88 | `AirQualityContext`, `AirQualityRequestOptions`, `fetchLocalAirQuality` |
-| `src/services/clinical/fhirService.ts` | 945 | `FHIRResource`, `FHIRBundle`, `LoincMapping`, `LOINC_DICTIONARY`, +12 more |
+| `src/services/clinical/fhirService.ts` | 1032 | `FHIRResource`, `FHIRBundle`, `LoincMapping`, `LOINC_DICTIONARY`, +13 more |
 | `src/services/clinical/foodInteractionService.ts` | 151 | `FoodSeverity`, `FoodContraindicationRule`, `DetectedFoodInteraction`, `FOOD_RULES`, +1 more |
 | `src/services/clinical/healthSyncService.ts` | 468 | `HealthProvider`, `HealthProviderConfig`, `HealthSyncState`, `SyncResult`, +10 more |
 | `src/services/clinical/medicationCheckService.ts` | 64 | `checkMedicationInteractions` |
 | `src/services/clinical/medicationService.ts` | 121 | `lookupRxCUI`, `checkInteractions`, `getActiveMedications`, `getInteractions`, +1 more |
 | `src/services/clinical/organHealthService.ts` | 250 | `OrganSystemKey`, `OrganHealthStatus`, `OrganSystemScore`, `OrganHealthOverview`, +2 more |
-| `src/services/clinical/snomedService.ts` | 65 | `SnomedConcept`, `SNOMED_DICTIONARY`, `getSnomedCoding`, `mapToSnomedCodeableConcepts` |
+| `src/services/clinical/snomedService.ts` | 224 | `SnomedConcept`, `RemoteNormalizedConcept`, `RemoteOntologyResult`, `SNOMED_DICTIONARY`, +6 more |
 | `src/services/clinical/sourceGroundedService.ts` | 674 | `MedicalSource`, `getSourceForMarker`, `UrgencyInfo`, `getUrgencyAndNextStep`, +4 more |
 | `src/services/clinical/wearableService.ts` | 458 | `CLINICAL_BOUNDS`, `calculateSleepScore`, `generateMockTelemetry`, `parseRawTelemetryStream`, +6 more |
 | `src/services/export/integrationService.ts` | 53 | `exportToCSV`, `exportToFHIR` |

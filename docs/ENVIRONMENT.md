@@ -57,6 +57,9 @@ npm --prefix functions run build
 <!-- AUTO-SYNC:START:env-inventory -->
 | Variable / Secret / Binding | Scope | Primary Declaration |
 | --- | --- | --- |
+| `AWS_COMPREHEND_ACCESS_KEY_ID` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `AWS_COMPREHEND_REGION` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `AWS_COMPREHEND_SECRET_ACCESS_KEY` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `BEDROCK_API_KEY` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `BEDROCK_MANTLE_API_KEY` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `BEDROCK_MANTLE_ENDPOINT` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |

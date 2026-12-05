@@ -61,6 +61,8 @@ export interface GeminiGenerateResponse {
   finishReason?: string;
   /** Grounding citations/search metadata returned when search grounding is enabled. */
   groundingMetadata?: unknown;
+  /** When true, the edge clinical output guard replaced the full stream text with a safe reply. */
+  replaceAll?: boolean;
   candidates?: unknown[];
   usageMetadata?: {
     promptTokenCount?: number;
@@ -496,12 +498,227 @@ async function generateWithFallback(
   }
 }
 
-async function* streamAsSingleChunk(
+async function* streamEdgeOnce(
+  params: GeminiGenerateParams,
+  model: string,
+  fetchImpl: typeof fetch,
+): AsyncGenerator<GeminiGenerateResponse> {
+  const idToken = await getAuthToken();
+  const authBearer = (idToken || '').trim();
+  if (!authBearer) {
+    throw new EdgeGeminiError(
+      'Authentication required: Please sign in with a verified account to access Aegis AI.',
+    );
+  }
+
+  const turnstileToken = await getTurnstileToken();
+  const base = getEdgeApiBaseUrl();
+  const url = `${base}/api/ai/generate`;
+  const requestId =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `aegis-${Date.now()}`;
+
+  throwIfAborted(params.signal);
+
+  const timeoutMs = 90_000;
+  const controller = new AbortController();
+  const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
+  const onCallerAbort = () => controller.abort();
+  params.signal?.addEventListener('abort', onCallerAbort, { once: true });
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream, application/json',
+    Authorization: `Bearer ${authBearer}`,
+    'X-Request-Id': requestId,
+  };
+  if (turnstileToken) {
+    headers['X-Turnstile-Token'] = turnstileToken;
+  }
+
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...buildEdgeBody(params, model), stream: true }),
+      signal: controller.signal,
+    });
+  } catch (err: unknown) {
+    clearTimeout(timeoutHandle);
+    params.signal?.removeEventListener('abort', onCallerAbort);
+    if (params.signal?.aborted) throw createAbortError();
+    if (isAbortError(err)) {
+      throw new EdgeGeminiError('Edge Gemini request timed out or was aborted', {
+        status: 408,
+        requestId,
+      });
+    }
+    throw err;
+  }
+
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+
+  // Standard JSON response (non-streaming fallback or unit-test fetch mocks)
+  if (!response.ok || !contentType.includes('text/event-stream') || !response.body) {
+    let rawText = '';
+    try {
+      rawText = await response.text();
+    } catch (err: unknown) {
+      if (params.signal?.aborted) throw createAbortError();
+      throw err;
+    } finally {
+      clearTimeout(timeoutHandle);
+      params.signal?.removeEventListener('abort', onCallerAbort);
+    }
+
+    throwIfAborted(params.signal);
+    let parsed: unknown = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      parsed = { raw: rawText };
+    }
+
+    if (!response.ok) {
+      const errBody = (parsed || {}) as EdgeErrorBody;
+      throw new EdgeGeminiError(
+        errBody.error || errBody.message || `Edge Gemini request failed (${response.status})`,
+        {
+          status: response.status,
+          requestId: errBody.request_id || response.headers.get('x-request-id') || requestId,
+        },
+      );
+    }
+
+    const usageMetadata =
+      parsed && typeof parsed === 'object' && 'usageMetadata' in parsed
+        ? (parsed as { usageMetadata?: GeminiGenerateResponse['usageMetadata'] }).usageMetadata
+        : undefined;
+    const modelVersion =
+      parsed && typeof parsed === 'object' && typeof (parsed as { modelVersion?: unknown }).modelVersion === 'string'
+        ? (parsed as { modelVersion: string }).modelVersion
+        : undefined;
+    const firstCandidate =
+      parsed && typeof parsed === 'object'
+        ? (parsed as { candidates?: Array<{ finishReason?: unknown; groundingMetadata?: unknown }> }).candidates?.[0]
+        : undefined;
+    const finishReason = typeof firstCandidate?.finishReason === 'string' ? firstCandidate.finishReason : undefined;
+    const groundingMetadata = firstCandidate?.groundingMetadata;
+
+    yield {
+      text: extractText(parsed),
+      modelUsed: model,
+      modelVersion,
+      finishReason,
+      ...(groundingMetadata !== undefined ? { groundingMetadata } : {}),
+      candidates:
+        parsed && typeof parsed === 'object' && 'candidates' in parsed
+          ? (parsed as { candidates?: unknown[] }).candidates
+          : undefined,
+      usageMetadata,
+      raw: parsed,
+    };
+    return;
+  }
+
+  // True Token-by-Token SSE Stream consumption
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let lineBuffer = '';
+
+  const parseSseData = (dataStr: string): GeminiGenerateResponse | null => {
+    const trimmed = dataStr.trim();
+    if (!trimmed || trimmed === '[DONE]') return null;
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        candidates?: Array<{ finishReason?: unknown; groundingMetadata?: unknown }>;
+        usageMetadata?: GeminiGenerateResponse['usageMetadata'];
+        modelVersion?: unknown;
+        aegisReplace?: unknown;
+      };
+      const firstCandidate = parsed.candidates?.[0];
+      return {
+        text: extractText(parsed),
+        modelUsed: model,
+        modelVersion: typeof parsed.modelVersion === 'string' ? parsed.modelVersion : undefined,
+        finishReason: typeof firstCandidate?.finishReason === 'string' ? firstCandidate.finishReason : undefined,
+        ...(firstCandidate?.groundingMetadata !== undefined
+          ? { groundingMetadata: firstCandidate.groundingMetadata }
+          : {}),
+        ...(parsed.aegisReplace === true ? { replaceAll: true } : {}),
+        candidates: parsed.candidates,
+        usageMetadata: parsed.usageMetadata,
+        raw: parsed,
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  try {
+    while (true) {
+      throwIfAborted(params.signal);
+      const { value, done } = await reader.read();
+      if (done) break;
+      lineBuffer += decoder.decode(value, { stream: true });
+      const lines = lineBuffer.split(/\r?\n/);
+      lineBuffer = lines.pop() ?? '';
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const evt = parseSseData(line.slice(5));
+        if (evt) yield evt;
+      }
+    }
+    lineBuffer += decoder.decode();
+    const trailing = lineBuffer.trim();
+    if (trailing.startsWith('data:')) {
+      const evt = parseSseData(trailing.slice(5));
+      if (evt) yield evt;
+    }
+  } catch (err: unknown) {
+    if (params.signal?.aborted) throw createAbortError();
+    throw err;
+  } finally {
+    clearTimeout(timeoutHandle);
+    params.signal?.removeEventListener('abort', onCallerAbort);
+    try {
+      reader.releaseLock();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function* streamWithFallback(
   params: GeminiGenerateParams,
   fetchImpl: typeof fetch,
 ): AsyncGenerator<GeminiGenerateResponse> {
-  const result = await generateWithFallback(params, fetchImpl);
-  yield result;
+  const effectiveModel = normalizeModel(params.model);
+  const fallbacks = [DEFAULT_MODEL, SECONDARY_FALLBACK].filter((m) => m !== effectiveModel);
+  const modelsToTry = [effectiveModel, ...fallbacks];
+  const shouldFallBack = (err: unknown) =>
+    isUnavailableError(err) || isModelNotFoundError(err) || isNetworkOrRoutingError(err);
+
+  let lastErr: unknown;
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const model = modelsToTry[i];
+    let emittedAny = false;
+    try {
+      for await (const chunk of streamEdgeOnce(params, model, fetchImpl)) {
+        emittedAny = true;
+        yield chunk;
+      }
+      return;
+    } catch (err: unknown) {
+      if (params.signal?.aborted || isAbortError(err) || emittedAny || !shouldFallBack(err)) {
+        throw err;
+      }
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 }
 
 /**
@@ -582,7 +799,7 @@ function createChatSession(
 
   return {
     sendMessage: async (input) => run(input),
-    sendMessageStream: async (input) => streamAsSingleChunk(
+    sendMessageStream: async (input) => streamWithFallback(
       {
         model,
         contents: buildChatContents(history, input),
@@ -620,7 +837,7 @@ export function getAI(): AegisAI {
         generateContent: (params: GeminiGenerateParams) =>
           generateWithFallback(params, activeFetch),
         generateContentStream: async (params: GeminiGenerateParams) =>
-          streamAsSingleChunk(params, activeFetch),
+          streamWithFallback(params, activeFetch),
       },
       chats: {
         create: (params?: EdgeChatCreateParams) => createChatSession(params, activeFetch),

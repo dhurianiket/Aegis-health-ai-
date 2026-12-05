@@ -21,6 +21,9 @@ import {
   Clock,
   Compass,
   AlertCircle,
+  ShieldCheck,
+  ExternalLink,
+  Pill,
 } from "lucide-react";
 import { useProfile } from "../../context/ProfileContext";
 
@@ -51,8 +54,64 @@ interface PlaceMarker {
   address: string;
   latLng: { lat: number; lng: number };
   rating?: number;
+  userRatingCount?: number;
+  phoneNumber?: string;
+  isOpenNow?: boolean;
+  googleMapsUri?: string;
   type: string;
+  badgeLabel?: string;
 }
+
+export const CAREMAP_CLINICAL_CATEGORIES = [
+  {
+    id: "emergency_hospital",
+    label: "Emergency 24×7",
+    query: "24 hour emergency hospital trauma center",
+    badge: "Emergency Hospital",
+    pinColor: "#dc2626",
+    icon: Activity,
+  },
+  {
+    id: "nabl_lab",
+    label: "NABL Labs",
+    query: "NABL accredited diagnostic pathology laboratory",
+    badge: "NABL Diagnostics",
+    pinColor: "#0d9488",
+    icon: ShieldCheck,
+  },
+  {
+    id: "jan_aushadhi",
+    label: "Jan Aushadhi",
+    query: "Pradhan Mantri Bhartiya Janaushadhi Kendra generic pharmacy",
+    badge: "Jan Aushadhi Kendra",
+    pinColor: "#059669",
+    icon: Pill,
+  },
+  {
+    id: "pharmacy",
+    label: "Pharmacies",
+    query: "24 hour pharmacy medical store",
+    badge: "Pharmacy",
+    pinColor: "#4f46e5",
+    icon: MapPin,
+  },
+  {
+    id: "diagnostic",
+    label: "All Diagnostics",
+    query: "medical laboratory diagnostics scan center",
+    badge: "Diagnostics",
+    pinColor: "#0284c7",
+    icon: Award,
+  },
+  {
+    id: "clinic",
+    label: "Primary Care",
+    query: "primary care doctor clinic",
+    badge: "Primary Care",
+    pinColor: "#7c3aed",
+    icon: Star,
+  },
+] as const;
 
 export default function CareMapContainer() {
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -143,7 +202,7 @@ function CareMap() {
   const [mapCenter, setMapCenter] = useState<google.maps.LatLngLiteral>(DEFAULT_CENTER);
   const [zoom, setZoom] = useState(13);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("hospital");
+  const [activeCategory, setActiveCategory] = useState<string>("nabl_lab");
   const [places, setPlaces] = useState<PlaceMarker[]>([]);
   const [selectedPlace, setSelectedPlace] = useState<PlaceMarker | null>(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -156,13 +215,8 @@ function CareMap() {
   } | null>(null);
   const polylinesRef = useRef<google.maps.Polyline[]>([]);
 
-  // Category presets
-  const CATEGORIES = [
-    { id: "hospital", label: "Hospitals", icon: Activity },
-    { id: "pharmacy", label: "Pharmacies", icon: MapPin },
-    { id: "diagnostic", label: "Diagnostics/Labs", icon: Award },
-    { id: "clinic", label: "Primary Care", icon: Star },
-  ];
+  // India-focused verified healthcare discovery presets (Google Maps Places API New)
+  const CATEGORIES = CAREMAP_CLINICAL_CATEGORIES;
 
   // Try to acquire device geolocation on mount
   useEffect(() => {
@@ -201,22 +255,57 @@ function CareMap() {
       clearActiveRoute();
     }
 
+    const activePreset = CATEGORIES.find((c) => c.id === activeCategory);
+
     placesLib.Place.searchByText({
       textQuery: query,
-      fields: ["id", "displayName", "location", "formattedAddress", "rating"],
+      fields: [
+        "id",
+        "displayName",
+        "location",
+        "formattedAddress",
+        "rating",
+        "userRatingCount",
+        "nationalPhoneNumber",
+        "regularOpeningHours",
+        "googleMapsURI",
+      ],
       locationBias: mapCenter,
       maxResultCount: 12,
     })
       .then(({ places: results }) => {
         if (results && results.length > 0) {
-          const formatted = results.map((p) => ({
-            id: p.id,
-            name: p.displayName || "Unknown Location",
-            address: p.formattedAddress || "No Address Available",
-            latLng: p.location ? { lat: p.location.lat(), lng: p.location.lng() } : DEFAULT_CENTER,
-            rating: p.rating ?? undefined,
-            type: activeCategory,
-          }));
+          const formatted: PlaceMarker[] = results.map((p: any) => {
+            const name = p.displayName || "Unknown Location";
+            const lowerName = name.toLowerCase();
+            let badgeLabel: string | undefined = activePreset?.badge;
+            if (lowerName.includes("nabl")) badgeLabel = "NABL Verified";
+            else if (lowerName.includes("janaushadhi") || lowerName.includes("jan aushadhi")) {
+              badgeLabel = "Jan Aushadhi Kendra";
+            }
+            let isOpenNow: boolean | undefined;
+            try {
+              if (typeof p.isOpen === "function") {
+                const openState = p.isOpen();
+                if (typeof openState === "boolean") isOpenNow = openState;
+              }
+            } catch {
+              // Optional field
+            }
+            return {
+              id: p.id,
+              name,
+              address: p.formattedAddress || "No Address Available",
+              latLng: p.location ? { lat: p.location.lat(), lng: p.location.lng() } : DEFAULT_CENTER,
+              rating: p.rating ?? undefined,
+              userRatingCount: typeof p.userRatingCount === "number" ? p.userRatingCount : undefined,
+              phoneNumber: typeof p.nationalPhoneNumber === "string" ? p.nationalPhoneNumber : undefined,
+              isOpenNow,
+              googleMapsUri: typeof p.googleMapsURI === "string" ? p.googleMapsURI : undefined,
+              type: activeCategory,
+              badgeLabel,
+            };
+          });
           setPlaces(formatted);
 
           // Fit viewport to cover all markers
@@ -239,11 +328,9 @@ function CareMap() {
   // Query on category switch
   useEffect(() => {
     if (!placesLib || !map) return;
-    
-    let textQuery = "hospital";
-    if (activeCategory === "pharmacy") textQuery = "pharmacy";
-    else if (activeCategory === "diagnostic") textQuery = "medical laboratory diagnostics";
-    else if (activeCategory === "clinic") textQuery = "primary care doctor clinic";
+
+    const matched = CATEGORIES.find((c) => c.id === activeCategory);
+    let textQuery: string = matched?.query || "24 hour emergency hospital trauma center";
 
     // Incorporate potential profile context!
     if (activeProfile?.gender === "female" && activeCategory === "clinic") {
@@ -393,11 +480,24 @@ function CareMap() {
         {/* Selected Clinical Card / Directions details */}
         {selectedPlace && (
           <div className="bg-surface border-2 border-indigo-500 p-6 rounded-[28px] shadow-xl space-y-4 relative">
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400 font-bold text-xs uppercase tracking-wider block w-fit mb-1.5">
-                  SELECTED PROVIDER
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                  <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400 font-bold text-xs uppercase tracking-wider">
+                    {selectedPlace.badgeLabel || "SELECTED PROVIDER"}
+                  </span>
+                  {selectedPlace.isOpenNow !== undefined && (
+                    <span
+                      className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                        selectedPlace.isOpenNow
+                          ? "bg-emerald-500/15 text-emerald-500"
+                          : "bg-rose-500/15 text-rose-500"
+                      }`}
+                    >
+                      {selectedPlace.isOpenNow ? "Open Now" : "Closed"}
+                    </span>
+                  )}
+                </div>
                 <h4 className="font-bold text-base text-slate-900 dark:text-white leading-tight">
                   {selectedPlace.name}
                 </h4>
@@ -410,9 +510,35 @@ function CareMap() {
                 <div className="flex items-center gap-1 px-2 py-1 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-700 dark:text-amber-300 text-xs font-bold shrink-0">
                   <Star className="w-3.5 h-3.5 fill-amber-600 dark:fill-amber-400 text-amber-600 dark:text-amber-400" />
                   {selectedPlace.rating}
+                  {selectedPlace.userRatingCount ? (
+                    <span className="text-[10px] opacity-75">({selectedPlace.userRatingCount})</span>
+                  ) : null}
                 </div>
               )}
             </div>
+
+            {(selectedPlace.phoneNumber || selectedPlace.googleMapsUri) && (
+              <div className="flex flex-wrap gap-2">
+                {selectedPlace.phoneNumber && (
+                  <a
+                    href={`tel:${selectedPlace.phoneNumber.replace(/[^+\d]/g, "")}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                  >
+                    <Phone className="w-3.5 h-3.5" /> {selectedPlace.phoneNumber}
+                  </a>
+                )}
+                {selectedPlace.googleMapsUri && (
+                  <a
+                    href={selectedPlace.googleMapsUri}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 text-xs font-bold transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Open in Maps
+                  </a>
+                )}
+              </div>
+            )}
 
             {/* Directions overlay card */}
             {activeRoute && (
@@ -507,6 +633,7 @@ function CareMap() {
             {/* Places clinical markers */}
             {places.map((place) => {
               const isSelected = selectedPlace?.id === place.id;
+              const categoryPin = CATEGORIES.find((c) => c.id === place.type)?.pinColor || "#4f46e5";
               return (
                 <AdvancedMarker
                   key={place.id}
@@ -515,9 +642,9 @@ function CareMap() {
                   onClick={() => handleSelectPlace(place)}
                 >
                   <Pin
-                    background={isSelected ? "#6366f1" : "#4f46e5"}
+                    background={isSelected ? "#6366f1" : categoryPin}
                     glyphColor="#fff"
-                    borderColor={isSelected ? "#4f46e5" : "#3730a3"}
+                    borderColor={isSelected ? "#4f46e5" : "#1e1b4b"}
                   />
                 </AdvancedMarker>
               );

@@ -476,5 +476,49 @@ describe('geminiClient edge proxy + model normalization', () => {
       expect(sentBody.cachedContent).toBe('projects/aegis-health-app-90697/locations/global/cachedContents/cache-1');
       expect((sentBody.generationConfig as Record<string, unknown>).thinkingConfig).toEqual({ thinkingLevel: 'low' });
     });
+
+    it('consumes true token-by-token text/event-stream SSE chunks and honors aegisReplace', async () => {
+      const encoder = new TextEncoder();
+      const sseBody = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'First ' }] } }] })}\n\n`,
+            ),
+          );
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({
+                candidates: [{ content: { parts: [{ text: 'Second' }] }, finishReason: 'STOP' }],
+                usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 4 },
+              })}\n\n`,
+            ),
+          );
+          controller.close();
+        },
+      });
+
+      mockFetch.mockResolvedValueOnce(
+        new Response(sseBody, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        }),
+      );
+
+      const ai = getAI();
+      const stream = await ai.models.generateContentStream({
+        model: 'gemini-4-hydrogen',
+        contents: 'Stream test',
+      });
+      const chunks: Array<{ text: string; finishReason?: string }> = [];
+      for await (const chunk of stream) {
+        chunks.push({ text: chunk.text, finishReason: chunk.finishReason });
+      }
+      expect(chunks).toHaveLength(2);
+      expect(chunks.map((c) => c.text).join('')).toBe('First Second');
+      expect(chunks[1].finishReason).toBe('STOP');
+      const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body as string) as Record<string, unknown>;
+      expect(sentBody.stream).toBe(true);
+    });
   });
 });

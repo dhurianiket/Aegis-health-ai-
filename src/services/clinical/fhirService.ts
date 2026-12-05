@@ -15,7 +15,7 @@ import {
   FhirValidationIssue,
   FhirCoding,
 } from '../../types/fhir';
-import { getSnomedCoding } from './snomedService';
+import { getSnomedCoding, normalizeClinicalCodesRemote } from './snomedService';
 
 export * from '../../types/fhir';
 
@@ -942,4 +942,91 @@ export function convertReportToFHIRBundle(
 
 export function downloadFHIRBundle(bundle: FhirBundle, filename: string = 'fhir_report_bundle.json'): void {
   downloadFhirJson(bundle, filename);
+}
+
+/**
+ * Enriches an existing HL7 FHIR R4 Bundle asynchronously with verified SNOMED CT,
+ * ICD-10-CM, and RxNorm codings via Edge `POST /api/clinical/normalize-codes`
+ * (pre-deidentified before Amazon Comprehend Medical). Fails open cleanly if offline.
+ */
+export async function enrichFhirBundleWithOntologies(
+  bundle: FhirBundle,
+  signal?: AbortSignal,
+): Promise<FhirBundle> {
+  if (!bundle?.entry?.length) return bundle;
+
+  const clinicalTerms: string[] = [];
+  for (const entry of bundle.entry) {
+    const res = entry.resource as Record<string, any> | undefined;
+    if (!res) continue;
+    if (res.resourceType === 'Condition' && typeof res.code?.text === 'string') {
+      clinicalTerms.push(res.code.text);
+    } else if (res.resourceType === 'MedicationStatement' && typeof res.medicationCodeableConcept?.text === 'string') {
+      clinicalTerms.push(res.medicationCodeableConcept.text);
+    } else if (res.resourceType === 'Observation' && typeof res.code?.text === 'string') {
+      clinicalTerms.push(res.code.text);
+    }
+  }
+
+  const uniqueTerms = Array.from(new Set(clinicalTerms.map((t) => t.trim()).filter(Boolean)));
+  if (uniqueTerms.length === 0) return bundle;
+
+  const remote = await normalizeClinicalCodesRemote({
+    text: uniqueTerms.join('; ').slice(0, 1900),
+    systems: ['snomed', 'icd10', 'rxnorm'],
+    signal,
+  });
+  if (!remote) return bundle;
+
+  const allConcepts = [...remote.snomed, ...remote.icd10, ...remote.rxnorm];
+  if (allConcepts.length === 0) return bundle;
+
+  const enrichedEntries = bundle.entry.map((entry) => {
+    const res = entry.resource as Record<string, any> | undefined;
+    if (!res) return entry;
+
+    const targetConcept =
+      res.resourceType === 'MedicationStatement'
+        ? res.medicationCodeableConcept
+        : res.resourceType === 'Condition' || res.resourceType === 'Observation'
+          ? res.code
+          : null;
+
+    if (!targetConcept || typeof targetConcept.text !== 'string') return entry;
+
+    const lower = targetConcept.text.toLowerCase();
+    const existingCodings: FhirCoding[] = Array.isArray(targetConcept.coding) ? [...targetConcept.coding] : [];
+    const seen = new Set(existingCodings.map((c) => `${c.system}|${c.code}`));
+
+    for (const c of allConcepts) {
+      if (res.resourceType === 'MedicationStatement' && !c.system.includes('rxnorm')) continue;
+      if (
+        c.text.toLowerCase().includes(lower) ||
+        lower.includes(c.text.toLowerCase()) ||
+        c.description.toLowerCase().includes(lower)
+      ) {
+        const key = `${c.system}|${c.code}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          existingCodings.push({
+            system: c.system,
+            code: c.code,
+            display: c.description,
+          });
+        }
+      }
+    }
+
+    const updatedResource =
+      res.resourceType === 'MedicationStatement'
+        ? { ...res, medicationCodeableConcept: { ...targetConcept, coding: existingCodings } }
+        : { ...res, code: { ...targetConcept, coding: existingCodings } };
+
+    return { ...entry, resource: updatedResource as unknown as FhirResource };
+  });
+
+  return {
+    ...bundle,
+    entry: enrichedEntries,
+  };
 }

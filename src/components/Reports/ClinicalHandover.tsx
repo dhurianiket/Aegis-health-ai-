@@ -20,8 +20,10 @@ import {
   Plus,
   Info,
   CheckCircle2,
-  Activity
+  Activity,
+  Mic
 } from "lucide-react";
+import AmbientOpdScribeWidget from "./AmbientOpdScribeWidget";
 import { motion, AnimatePresence } from "motion/react";
 import { logAuditEvent } from "../../lib/auditLogger";
 import { exportToFhirBundle, downloadFhirJson } from "../../services/clinical/fhirService";
@@ -59,7 +61,7 @@ export default function ClinicalHandover() {
   const [checkedQuestions, setCheckedQuestions] = useState<Record<number, boolean>>({ 0: true, 1: true });
 
   // UI Tabs / Controls
-  const [activeTab, setActiveTab] = useState<"sbar" | "flagged" | "trends">("sbar");
+  const [activeTab, setActiveTab] = useState<"sbar" | "flagged" | "trends" | "scribe">("sbar");
   const [copied, setCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
@@ -604,6 +606,17 @@ export default function ClinicalHandover() {
                 </span>
               )}
             </button>
+            <button
+              onClick={() => setActiveTab("scribe")}
+              className={`pb-3 font-bold text-sm tracking-tight transition-colors border-b-2 flex items-center gap-1.5 ${
+                activeTab === "scribe"
+                  ? "border-indigo-500 text-[var(--color-text)]"
+                  : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              }`}
+            >
+              <Mic className="w-3.5 h-3.5 text-indigo-500" />
+              OPD Voice Scribe
+            </button>
           </div>
 
           <div id="handover-tab-content">
@@ -974,6 +987,36 @@ export default function ClinicalHandover() {
                         </div>
                       )}
                     </div>
+                  </motion.div>
+                )}
+
+                {activeTab === "scribe" && (
+                  <motion.div
+                    key="tab-scribe"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                  >
+                    <AmbientOpdScribeWidget
+                      patientContext={
+                        activeProfile
+                          ? `${activeProfile.name || "Patient"} (${activeProfile.gender || "Unspecified"})`
+                          : undefined
+                      }
+                      onApplyToSbar={(result) => {
+                        setEditableSbar((prev) => ({
+                          situation: result.sbarSummary.situation || prev.situation,
+                          background: result.sbarSummary.background || prev.background,
+                          assessment: result.sbarSummary.assessment
+                            ? [result.sbarSummary.assessment, ...prev.assessment]
+                            : prev.assessment,
+                          recommendation: result.sbarSummary.recommendation
+                            ? [result.sbarSummary.recommendation, ...prev.recommendation]
+                            : prev.recommendation,
+                        }));
+                        setActiveTab("sbar");
+                      }}
+                    />
                   </motion.div>
                 )}
               </AnimatePresence>

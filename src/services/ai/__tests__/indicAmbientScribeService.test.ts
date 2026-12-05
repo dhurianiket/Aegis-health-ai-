@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   transcribeAndScribeAmbientOpd,
+  transcribeIndicAudio,
+  transcribeAudioAndScribeOpd,
   generateHeuristicScribe,
+  __setAudioTranscribeFetchForTests,
 } from "../indicAmbientScribeService";
 import { __setNimFetchForTests } from "../nvidiaNimService";
+import { __setBedrockFetchForTests } from "../bedrockService";
 
 describe("Indic Vernacular Ambient OPD Scribe (Pillar 5)", () => {
   beforeEach(() => {
@@ -12,6 +16,8 @@ describe("Indic Vernacular Ambient OPD Scribe (Pillar 5)", () => {
 
   afterEach(() => {
     __setNimFetchForTests(null);
+    __setBedrockFetchForTests(null);
+    __setAudioTranscribeFetchForTests(null);
   });
 
   it("should transcribe and translate Hindi/Hinglish clinical conversation into structured SOAP & SBAR via NVIDIA NIM", async () => {
@@ -147,5 +153,121 @@ describe("Indic Vernacular Ambient OPD Scribe (Pillar 5)", () => {
     expect(heuristic.extractedVitals.symptoms).toContain("Chest Discomfort / Palpitations");
     expect(heuristic.extractedVitals.symptoms).toContain("Abdominal Pain / Gastric Distress");
     expect(heuristic.extractedVitals.symptoms).toContain("Pyrexia (Fever)");
+  });
+
+  it("should prefer AWS Mumbai mistral.mistral-large-3-675b-instruct when Bedrock is available", async () => {
+    const mockMistralScribe = {
+      detectedLanguage: "Marathi / Hinglish",
+      englishMedicalTranslation: "Patient reports exertional dyspnea and dry cough for 5 days.",
+      soapNotes: {
+        subjective: "5-day history of dyspnea on exertion and non-productive cough.",
+        objective: "SpO2 97% on room air, afebrile.",
+        assessment: "Possible reactive airway disease / bronchial asthma exacerbation.",
+        plan: "Spirometry and pulmonology review.",
+      },
+      sbarSummary: {
+        situation: "OPD presentation with 5-day exertional dyspnea.",
+        background: "No known cardiac disease.",
+        assessment: "Stable oxygenation; warrants airway evaluation.",
+        recommendation: "Order spirometry and review bronchodilator inhaler technique.",
+      },
+      extractedVitals: {
+        bloodPressure: "124/80 mmHg",
+        heartRate: 82,
+        temperature: "98.4 F",
+        symptoms: ["Exertional dyspnea", "Dry cough"],
+        medicationsMentioned: ["Salbutamol inhaler"],
+      },
+    };
+
+    __setBedrockFetchForTests(
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          output: { message: { content: [{ text: JSON.stringify(mockMistralScribe) }] } },
+          usage: { inputTokens: 180, outputTokens: 210, totalTokens: 390 },
+        }),
+      } as unknown as Response),
+    );
+
+    const result = await transcribeAndScribeAmbientOpd({
+      rawTranscript: "5 din se chalne par saans phool rahi hai aur sookhi khansi hai.",
+      sourceLanguageHint: "Hindi / Hinglish",
+    });
+
+    expect(result.audioEngine).toBe("Mistral Large 3 675B (Mumbai) Indic Clinical Scribe");
+    expect(result.detectedLanguage).toBe("Marathi / Hinglish");
+    expect(result.extractedVitals.symptoms).toContain("Exertional dyspnea");
+  });
+
+  it("should transcribe audio via /api/audio/transcribe (Vertex gemini-3.5-transcribe) and chain to SOAP/SBAR", async () => {
+    __setAudioTranscribeFetchForTests(
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          transcript: "Doctor sahab 2 din se tez bukhar aur sar dard hai.",
+          modelUsed: "gemini-3.5-transcribe",
+        }),
+      } as unknown as Response),
+    );
+    __setBedrockFetchForTests(
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        text: async () => "Bedrock unavailable",
+      } as unknown as Response),
+    );
+    __setNimFetchForTests(
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  detectedLanguage: "Hindi / Hinglish",
+                  englishMedicalTranslation: "High-grade fever and headache for 2 days.",
+                  soapNotes: {
+                    subjective: "2-day history of fever and headache.",
+                    objective: "Pending vitals.",
+                    assessment: "Acute febrile illness.",
+                    plan: "CBC and malaria/dengue panel.",
+                  },
+                  sbarSummary: {
+                    situation: "Acute fever with headache.",
+                    background: "2-day onset.",
+                    assessment: "Suspected viral fever.",
+                    recommendation: "Order febrile panel and hydrate.",
+                  },
+                  extractedVitals: {
+                    symptoms: ["Fever", "Headache"],
+                    medicationsMentioned: [],
+                  },
+                }),
+              },
+            },
+          ],
+        }),
+      } as unknown as Response),
+    );
+
+    const audioOnly = await transcribeIndicAudio({
+      audioBase64: "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=",
+      mimeType: "audio/wav",
+      languageHint: "Hindi / Hinglish",
+    });
+    expect(audioOnly.modelUsed).toBe("gemini-3.5-transcribe");
+
+    const full = await transcribeAudioAndScribeOpd({
+      audioBase64: "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=",
+      mimeType: "audio/wav",
+      sourceLanguageHint: "Hindi / Hinglish",
+    });
+    expect(full.transcriptionModel).toBe("gemini-3.5-transcribe");
+    expect(full.soapNotes.assessment).toContain("Acute febrile illness");
   });
 });

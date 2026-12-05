@@ -63,11 +63,14 @@ describe("CareMap & Key Management", () => {
     expect(screen.queryByRole("button", { name: /Save & Launch Care Map/i })).toBeNull();
   });
 
-  it("renders APIProvider when valid key is configured via environment", () => {
+  it("renders APIProvider and India clinical presets (NABL Labs, Jan Aushadhi, Emergency 24×7) when valid key is configured", () => {
     process.env.GOOGLE_MAPS_PLATFORM_KEY = "AIzaSyTestPlatformKey123";
     render(<CareMapContainer />);
 
     expect(screen.getByTestId("api-provider")).toBeDefined();
+    expect(screen.getByText(/NABL Labs/i)).toBeDefined();
+    expect(screen.getByText(/Jan Aushadhi/i)).toBeDefined();
+    expect(screen.getByText(/Emergency 24×7/i)).toBeDefined();
   });
 });
 

@@ -42,7 +42,7 @@
   - *Exports*: `CalendarSync`, `default`
   - *Imports*: `../../context/AuthContext`
 - **[`src/components/CareMap/CareMap.tsx`](./src/components/CareMap/CareMap.tsx)**
-  - *Exports*: `getStoredMapsKey`, `CareMapContainer`, `default`
+  - *Exports*: `getStoredMapsKey`, `CAREMAP_CLINICAL_CATEGORIES`, `CareMapContainer`, `default`
   - *Imports*: `../../context/ProfileContext`
 - **[`src/components/Chat/VirtualizedChatList.tsx`](./src/components/Chat/VirtualizedChatList.tsx)**
   - *Exports*: `ChatMessage`, `VirtualizedChatListProps`, `VirtualizedChatList`, `default`
@@ -271,6 +271,9 @@
 - **[`src/components/PWA/PWAInstallPrompt.tsx`](./src/components/PWA/PWAInstallPrompt.tsx)**
   - *Exports*: `PWAInstallPrompt`, `default`
   - *Imports*: `../../lib/pwa`
+- **[`src/components/Reports/AmbientOpdScribeWidget.tsx`](./src/components/Reports/AmbientOpdScribeWidget.tsx)**
+  - *Exports*: `AmbientOpdScribeWidget`, `default`
+  - *Imports*: `../../services/ai/indicAmbientScribeService`
 - **[`src/components/Reports/ClinicalHandover.tsx`](./src/components/Reports/ClinicalHandover.tsx)**
   - *Exports*: `ClinicalHandover`, `default`
   - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../services/export/sbarGenerationService`, `../../utils/dateUtils...`
@@ -399,8 +402,8 @@
   - *Exports*: `GeneticRiskAnalysis`, `analyzeSharedRisks`
   - *Imports*: `../../lib/geminiClient`, `../../types/medical`, `./promptFramework`, `../../utils/aiUtils`
 - **[`src/services/ai/indicAmbientScribeService.ts`](./src/services/ai/indicAmbientScribeService.ts)**
-  - *Exports*: `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, `generateHeuristicScribe`
-  - *Imports*: `./nvidiaNimService`, `../../utils/aiUtils`
+  - *Exports*: `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, `AudioTranscriptionResult`, `__setAudioTranscribeFetchForTests`, `generateHeuristicScribe`
+  - *Imports*: `./bedrockService`, `./nvidiaNimService`, `../../utils/aiUtils`, `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/ai/modelRegistry.ts`](./src/services/ai/modelRegistry.ts)**
   - *Exports*: `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature`
 - **[`src/services/ai/nvidiaNimService.ts`](./src/services/ai/nvidiaNimService.ts)**
@@ -465,8 +468,8 @@
 - **[`src/services/ai/specialists/safetyCore.ts`](./src/services/ai/specialists/safetyCore.ts)**
   - *Exports*: `PATIENT_DATA_TAG`, `PATIENT_DATA_OPEN`, `PATIENT_DATA_CLOSE`, `SAFETY_CORE`, `withSafetyCore`
 - **[`src/services/ai/specialists/specialistConsensus.ts`](./src/services/ai/specialists/specialistConsensus.ts)**
-  - *Exports*: `SpecialistAuditResult`
-  - *Imports*: `../nvidiaNimService`, `../../../utils/aiUtils`
+  - *Exports*: `SpecialistAuditStatus`, `RedFlagEmergencyType`, `SpecialistAuditResult`
+  - *Imports*: `../nvidiaNimService`, `../bedrockService`, `../../../utils/aiUtils`
 - **[`src/services/ai/specialists/specialistFactory.ts`](./src/services/ai/specialists/specialistFactory.ts)**
   - *Exports*: `SPECIALISTS`, `getSpecialist`, `getSpecialistSystemPrompt`
   - *Imports*: `../../../types/ai`, `./cardiologist`, `./endocrinologist`, `./neurologist`, `./gastroenterologist...`
@@ -528,7 +531,8 @@
 - **[`src/services/clinical/organHealthService.ts`](./src/services/clinical/organHealthService.ts)**
   - *Exports*: `OrganSystemKey`, `OrganHealthStatus`, `OrganSystemScore`, `OrganHealthOverview`, `LabObservationItem`, `calculateOrganSystemScores`
 - **[`src/services/clinical/snomedService.ts`](./src/services/clinical/snomedService.ts)**
-  - *Exports*: `SnomedConcept`, `SNOMED_DICTIONARY`, `getSnomedCoding`, `mapToSnomedCodeableConcepts`
+  - *Exports*: `SnomedConcept`, `RemoteNormalizedConcept`, `RemoteOntologyResult`, `SNOMED_DICTIONARY`, `__setOntologyFetchForTests`, `clearOntologyCacheForTests`, `getSnomedCoding`, `mapToSnomedCodeableConcepts`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/clinical/sourceGroundedService.ts`](./src/services/clinical/sourceGroundedService.ts)**
   - *Exports*: `MedicalSource`, `getSourceForMarker`, `UrgencyInfo`, `getUrgencyAndNextStep`, `ClinicalGuideline`, `CLINICAL_GUIDELINES`, `lookupRelevantGuidelines`, `buildGuidelinePromptAugmentation`
 - **[`src/services/clinical/wearableService.stress.test.ts`](./src/services/clinical/wearableService.stress.test.ts)**

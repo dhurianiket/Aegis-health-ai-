@@ -71,6 +71,14 @@ import {
 } from "./bedrockConverse";
 import { emitZeroPhiAiTelemetry } from "./telemetry";
 import { createVertexContextCache, validateContextCachePayload } from "./contextCache";
+import { transcribeAudioWithVertex, validateAudioTranscribePayload } from "./audioTranscribe";
+import { createGuardedVertexSseStream } from "./sseStream";
+import { deidentifyClinicalText, validateDeidPayload } from "./deidentify";
+import {
+  DEFAULT_COMPREHEND_REGION,
+  normalizeClinicalCodesWithComprehend,
+  validateNormalizeCodesPayload,
+} from "./comprehendMedical";
 
 export interface Env {
   GEMINI_API_KEY?: string;
@@ -88,6 +96,9 @@ export interface Env {
   BEDROCK_REGION?: string;
   BEDROCK_MANTLE_API_KEY?: string;
   BEDROCK_MANTLE_ENDPOINT?: string;
+  AWS_COMPREHEND_ACCESS_KEY_ID?: string;
+  AWS_COMPREHEND_SECRET_ACCESS_KEY?: string;
+  AWS_COMPREHEND_REGION?: string;
   TURNSTILE_SECRET?: string;
   TURNSTILE_ENFORCE?: string;
   LAB_WEBHOOK_SECRET?: string;
@@ -1189,6 +1200,12 @@ async function handleDynamicRoute(
           bedrockConfigured: Boolean(env.BEDROCK_API_KEY || env.BEDROCK_MANTLE_API_KEY),
           bedrockRegion: env.BEDROCK_REGION || DEFAULT_BEDROCK_CONVERSE_REGION,
           contextCacheConfigured: Boolean(env.GCP_VERTEX_SA_JSON),
+          audioTranscribeConfigured: Boolean(env.GCP_VERTEX_SA_JSON),
+          phiDeidentifyConfigured: true,
+          clinicalOntologiesConfigured: Boolean(
+            env.AWS_COMPREHEND_ACCESS_KEY_ID && env.AWS_COMPREHEND_SECRET_ACCESS_KEY,
+          ),
+          sseStreamingEnabled: true,
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
@@ -1328,6 +1345,293 @@ async function handleDynamicRoute(
       );
     }
 
+    // 2b-i. Clinical Audio Transcription Route (Vertex gemini-3.5-transcribe -> gemini-3.8-flash fallback)
+    if (url.pathname === "/api/audio/transcribe" && request.method === "POST") {
+      const audioStartMs = Date.now();
+      return handleAuthenticatedJsonCloudProxy(
+        request,
+        env,
+        corsHeaders,
+        requestId,
+        {
+          ratePrefix: "audio-transcribe",
+          ipMax: 20,
+          uidMax: 15,
+          maxBodyBytes: 12 * 1024 * 1024,
+          serviceLabel: "Clinical Audio Transcription",
+        },
+        validateAudioTranscribePayload,
+        async (validated, tokenInfo, resolvedProjectId, clientSignal) => {
+          const transcribeRes = await transcribeAudioWithVertex({
+            projectId: tokenInfo.projectId || resolvedProjectId,
+            location: env.GCP_VERTEX_LOCATION || "global",
+            accessToken: tokenInfo.token,
+            payload: validated,
+            signal: clientSignal,
+          });
+          if (!transcribeRes.ok) {
+            await emitZeroPhiAiTelemetry({
+              requestId,
+              route: "/api/audio/transcribe",
+              feature: "audio_transcribe",
+              provider: "vertex-ai",
+              model: "gemini-3.5-transcribe",
+              status: transcribeRes.status,
+              startMs: audioStartMs,
+              modelArmor: "off",
+              outputGuard: "off",
+            });
+            return {
+              ok: false,
+              status: transcribeRes.status,
+              error: "Audio Transcription Error",
+              message: transcribeRes.error,
+            };
+          }
+          await emitZeroPhiAiTelemetry({
+            requestId,
+            route: "/api/audio/transcribe",
+            feature: "audio_transcribe",
+            provider: "vertex-ai",
+            model: transcribeRes.modelUsed,
+            status: 200,
+            startMs: audioStartMs,
+            responsePayload: { usageMetadata: transcribeRes.usageMetadata },
+            modelArmor: "off",
+            outputGuard: "off",
+          });
+          return {
+            ok: true,
+            provider: "vertex-audio-transcribe",
+            body: {
+              transcript: transcribeRes.transcript,
+              modelUsed: transcribeRes.modelUsed,
+              usageMetadata: transcribeRes.usageMetadata,
+              request_id: requestId,
+            },
+          };
+        },
+      );
+    }
+
+    // 2b-ii. Server-Side Indian Clinical PHI De-Identification (`asia-south1` / NIM GLiNER2 / Deterministic)
+    if (url.pathname === "/api/clinical/deidentify" && request.method === "POST") {
+      const verifiedClientIp = getVerifiedClientIp(request);
+      const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `deid:ip:${verifiedClientIp}`, 60);
+      if (!ipLimit.allowed) {
+        return rateLimitExceededResponse(ipLimit.retryAfterSec, corsHeaders, requestId);
+      }
+
+      const authHeader = request.headers.get("Authorization") || "";
+      const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!bearerToken) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: "Missing Authorization Bearer token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+      const verified = await verifyFirebaseIdToken(bearerToken, projectId);
+      if (!verified.valid || !verified.uid) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: verified.error || "Invalid Firebase ID token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const userUid = verified.uid;
+      const uidLimit = await enforceRateLimit(env.USER_RATE_LIMITER, `deid:uid:${userUid}`, 40);
+      if (!uidLimit.allowed) {
+        return rateLimitExceededResponse(uidLimit.retryAfterSec, corsHeaders, requestId);
+      }
+
+      const parsedDeid = await parseSafeJsonBody(request, 64 * 1024, false);
+      if (!parsedDeid.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: parsedDeid.error, request_id: requestId }),
+          { status: parsedDeid.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const validatedDeid = validateDeidPayload(parsedDeid.data);
+      if (!validatedDeid.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: validatedDeid.error, request_id: requestId }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const clientSignal: AbortSignal | undefined = request.signal ?? undefined;
+      let gcpAccessToken: string | undefined;
+      let gcpProjectId = projectId;
+      if (validatedDeid.data.useCloudDeid && env.GCP_VERTEX_SA_JSON) {
+        try {
+          const tok = await getGcpAccessToken(env.GCP_VERTEX_SA_JSON);
+          gcpAccessToken = tok.token;
+          gcpProjectId = tok.projectId || projectId;
+        } catch {
+          // Deterministic + NIM scrubber remain active
+        }
+      }
+
+      const result = await deidentifyClinicalText({
+        text: validatedDeid.data.text,
+        gcpProjectId,
+        gcpLocation: env.HEALTHCARE_LOCATION || "asia-south1",
+        gcpAccessToken,
+        nimApiKey: env.NVIDIA_NIM_API_KEY,
+        useCloudDeid: validatedDeid.data.useCloudDeid,
+        signal: clientSignal,
+      });
+
+      return new Response(
+        JSON.stringify({
+          ...result,
+          request_id: requestId,
+        }),
+        {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Request-Id": requestId,
+          },
+        },
+      );
+    }
+
+    // 2b-iii. Clinical Ontology Normalization (Pre-De-ID -> Amazon Comprehend Medical SNOMED CT / ICD-10-CM / RxNorm)
+    if (url.pathname === "/api/clinical/normalize-codes" && request.method === "POST") {
+      const verifiedClientIp = getVerifiedClientIp(request);
+      const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `norm-codes:ip:${verifiedClientIp}`, 60);
+      if (!ipLimit.allowed) {
+        return rateLimitExceededResponse(ipLimit.retryAfterSec, corsHeaders, requestId);
+      }
+
+      const authHeader = request.headers.get("Authorization") || "";
+      const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!bearerToken) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: "Missing Authorization Bearer token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+      const verified = await verifyFirebaseIdToken(bearerToken, projectId);
+      if (!verified.valid || !verified.uid) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: verified.error || "Invalid Firebase ID token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const userUid = verified.uid;
+      const uidLimit = await enforceRateLimit(env.USER_RATE_LIMITER, `norm-codes:uid:${userUid}`, 40);
+      if (!uidLimit.allowed) {
+        return rateLimitExceededResponse(uidLimit.retryAfterSec, corsHeaders, requestId);
+      }
+
+      const parsedNorm = await parseSafeJsonBody(request, 16 * 1024, false);
+      if (!parsedNorm.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: parsedNorm.error, request_id: requestId }),
+          { status: parsedNorm.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const validatedNorm = validateNormalizeCodesPayload(parsedNorm.data);
+      if (!validatedNorm.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: validatedNorm.error, request_id: requestId }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      if (!env.AWS_COMPREHEND_ACCESS_KEY_ID || !env.AWS_COMPREHEND_SECRET_ACCESS_KEY) {
+        return new Response(
+          JSON.stringify({
+            error: "Service Unavailable",
+            message: "Amazon Comprehend Medical credentials are not configured on edge",
+            request_id: requestId,
+          }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const clientSignal: AbortSignal | undefined = request.signal ?? undefined;
+      let gcpAccessToken: string | undefined;
+      let gcpProjectId = projectId;
+      if (env.GCP_VERTEX_SA_JSON) {
+        try {
+          const tok = await getGcpAccessToken(env.GCP_VERTEX_SA_JSON);
+          gcpAccessToken = tok.token;
+          gcpProjectId = tok.projectId || projectId;
+        } catch {
+          // Deterministic + NIM de-id still executes
+        }
+      }
+
+      const normStartMs = Date.now();
+      const normRes = await normalizeClinicalCodesWithComprehend({
+        text: validatedNorm.data.text,
+        systems: validatedNorm.data.systems,
+        awsAccessKeyId: env.AWS_COMPREHEND_ACCESS_KEY_ID,
+        awsSecretAccessKey: env.AWS_COMPREHEND_SECRET_ACCESS_KEY,
+        region: env.AWS_COMPREHEND_REGION || DEFAULT_COMPREHEND_REGION,
+        gcpProjectId,
+        gcpLocation: env.HEALTHCARE_LOCATION || "asia-south1",
+        gcpAccessToken,
+        nimApiKey: env.NVIDIA_NIM_API_KEY,
+        signal: clientSignal,
+      });
+
+      if (!normRes.ok) {
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: "/api/clinical/normalize-codes",
+          feature: "clinical_ontologies",
+          provider: "aws-comprehend-medical",
+          model: validatedNorm.data.systems.join(","),
+          status: normRes.status,
+          startMs: normStartMs,
+          uid: userUid,
+          modelArmor: "off",
+          outputGuard: "off",
+        });
+        return new Response(
+          JSON.stringify({ error: "Ontology Normalization Error", message: normRes.error, request_id: requestId }),
+          { status: normRes.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      await emitZeroPhiAiTelemetry({
+        requestId,
+        route: "/api/clinical/normalize-codes",
+        feature: "clinical_ontologies",
+        provider: "aws-comprehend-medical",
+        model: validatedNorm.data.systems.join(","),
+        status: 200,
+        startMs: normStartMs,
+        uid: userUid,
+        modelArmor: "off",
+        outputGuard: "off",
+      });
+
+      return new Response(
+        JSON.stringify({
+          ...normRes.data,
+          request_id: requestId,
+        }),
+        {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Request-Id": requestId,
+            "X-AI-Provider": "aws-comprehend-medical",
+          },
+        },
+      );
+    }
+
     // 2c. Standalone Turnstile Token Verification
     if (url.pathname === "/api/turnstile/verify" && request.method === "POST") {
       const clientIp = getVerifiedClientIp(request);
@@ -1375,8 +1679,8 @@ async function handleDynamicRoute(
       );
     }
 
-    // 3. AI Generation Route
-    if (url.pathname === "/api/ai/generate" && request.method === "POST") {
+    // 3. AI Generation & SSE Streaming Route
+    if ((url.pathname === "/api/ai/generate" || url.pathname === "/api/ai/stream") && request.method === "POST") {
       const verifiedClientIp = getVerifiedClientIp(request);
       const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `ai:ip:${verifiedClientIp}`, 60);
       if (!ipLimit.allowed) {
@@ -1506,6 +1810,13 @@ async function handleDynamicRoute(
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
+      if (body.stream !== undefined && typeof body.stream !== "boolean") {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: "Invalid stream boolean flag", request_id: requestId }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const isStreamRequest = url.pathname === "/api/ai/stream" || body.stream === true;
 
       const toolsCheck = validateGeminiTools(body.tools);
       if (!toolsCheck.ok) {
@@ -1678,11 +1989,12 @@ async function handleDynamicRoute(
             "Authorization": `Bearer ${tokenInfo.token}`,
           };
 
+          const vertexMethodSuffix = isStreamRequest ? ":streamGenerateContent?alt=sse" : ":generateContent";
           const callVertexModel = (targetVertexModel: string) => {
             const gwUrl =
-              `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/google-vertex-ai/v1/projects/${encodeURIComponent(vertexProjectId)}/locations/${encodeURIComponent(vertexLocation)}/publishers/google/models/${encodeURIComponent(targetVertexModel)}:generateContent`;
+              `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/google-vertex-ai/v1/projects/${encodeURIComponent(vertexProjectId)}/locations/${encodeURIComponent(vertexLocation)}/publishers/google/models/${encodeURIComponent(targetVertexModel)}${vertexMethodSuffix}`;
             const directUrl =
-              `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(vertexProjectId)}/locations/${encodeURIComponent(vertexLocation)}/publishers/google/models/${encodeURIComponent(targetVertexModel)}:generateContent`;
+              `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(vertexProjectId)}/locations/${encodeURIComponent(vertexLocation)}/publishers/google/models/${encodeURIComponent(targetVertexModel)}${vertexMethodSuffix}`;
             return fetchWithGatewayFailover(
               gwUrl,
               vertexGatewayHeaders,
@@ -1741,8 +2053,9 @@ async function handleDynamicRoute(
           );
         }
 
-        const gatewayUrl = `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/google-ai-studio/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-        const directGoogleUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        const studioMethodSuffix = isStreamRequest ? ":streamGenerateContent?alt=sse" : ":generateContent";
+        const gatewayUrl = `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/google-ai-studio/v1beta/models/${encodeURIComponent(model)}${studioMethodSuffix}`;
+        const directGoogleUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}${studioMethodSuffix}`;
 
         const payload = JSON.stringify({
           contents: body.contents,
@@ -1786,6 +2099,55 @@ async function handleDynamicRoute(
           if (clientSignal?.aborted) return clientClosedResponse();
           throw directErr;
         }
+      }
+
+      // True Token-by-Token SSE Streaming with sentence-buffered Specialist Lounge dosing guard
+      const upstreamContentType = (upstreamResponse.headers.get("content-type") || "").toLowerCase();
+      if (isStreamRequest && upstreamResponse.ok && upstreamResponse.body && upstreamContentType.includes("text/event-stream")) {
+        const aigCacheStatus = upstreamResponse.headers.get("cf-aig-cache-status") || "BYPASS";
+        const guardedStream = createGuardedVertexSseStream(upstreamResponse.body, {
+          applyLoungeGuard: isLounge,
+          requestContents: body.contents,
+          onComplete: async (summary) => {
+            await emitZeroPhiAiTelemetry({
+              requestId,
+              route: url.pathname,
+              feature,
+              provider: providerUsed,
+              model: resolvedVertexModel,
+              status: 200,
+              startMs: aiStartMs,
+              responsePayload: {
+                usageMetadata: {
+                  promptTokenCount: summary.promptTokens,
+                  candidatesTokenCount: summary.outputTokens,
+                  cachedContentTokenCount: summary.cachedTokens,
+                },
+              },
+              uid: userUid,
+              modelArmor: modelArmorStatus,
+              outputGuard: summary.outputGuard,
+            });
+          },
+        });
+
+        return new Response(guardedStream, {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Auth-Method": authMethod,
+            "X-Request-Id": requestId,
+            "X-AI-Provider": providerUsed,
+            "X-AI-Gateway": usedGateway ? gatewayId : "direct-fallback",
+            "X-AI-Cache-Status": aigCacheStatus,
+            "X-Turnstile-Status": turnstileVerified ? "verified" : (env.TURNSTILE_SECRET ? "unverified" : "disabled"),
+            "X-Aegis-Stream": "sse",
+            "X-Aegis-Output-Guard": isLounge ? "stream-sentence-guarded" : "off",
+            "X-Model-Armor": modelArmorStatus,
+          },
+        });
       }
 
       let upstreamData = await upstreamResponse.json() as any;
