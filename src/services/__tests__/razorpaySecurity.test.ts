@@ -5,7 +5,7 @@ import {
   PLAN_CATALOG,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
-} from "../../../functions/src/razorpay";
+} from "../../../functions/src/razorpayCore";
 
 describe("Razorpay Server-Side Security & Authoritative Plan Pricing", () => {
   it("enforces authoritative INR paise pricing for all 4 plans", () => {

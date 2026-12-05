@@ -55,13 +55,22 @@ export function validateAudioTranscribePayload(
     return { ok: false, error: "audioBase64 is required" };
   }
 
-  // Strip optional data URI prefix (`data:audio/webm;base64,...`)
+  // Strip optional data URI prefix (`data:audio/webm;codecs=opus;base64,...`) in O(n) without regex backtracking
   let audioBase64 = rawAudio;
   let inferredMime: string | undefined;
-  const dataUriMatch = /^data:([^;,]+)(?:;[^,]+)*;base64,(.+)$/i.exec(rawAudio);
-  if (dataUriMatch) {
-    inferredMime = dataUriMatch[1];
-    audioBase64 = dataUriMatch[2].trim();
+  if (rawAudio.slice(0, 5).toLowerCase() === "data:") {
+    const commaIdx = rawAudio.indexOf(",");
+    if (commaIdx > 5 && commaIdx <= 128) {
+      const meta = rawAudio.slice(5, commaIdx);
+      const parts = meta
+        .split(";")
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (parts.length >= 2 && parts[parts.length - 1].toLowerCase() === "base64") {
+        inferredMime = parts[0];
+        audioBase64 = rawAudio.slice(commaIdx + 1).trim();
+      }
+    }
   }
 
   if (audioBase64.length > MAX_AUDIO_BASE64_LENGTH) {

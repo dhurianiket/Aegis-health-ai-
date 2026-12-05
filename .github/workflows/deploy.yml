@@ -29,11 +29,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: TypeScript typecheck (SPA)
-        run: npm run lint
-
       - name: Build Cloud Functions (TypeScript check)
         run: npm --prefix functions ci && npm --prefix functions run build
+
+      - name: TypeScript typecheck (SPA)
+        run: npm run lint
 
       - name: Run automated unit, clinical safety & Edge Worker test suites
         run: npm test

@@ -4,6 +4,7 @@ import worker, { resetJwksCacheForTest, resetRateLimitersForTest, type Env } fro
 import { resetGcpTokenCacheForTest } from "../gcpAuth";
 import { scrubIndianClinicalPhiDeterministic } from "../deidentify";
 import { signAwsSigV4JsonRequest } from "../comprehendMedical";
+import { validateAudioTranscribePayload } from "../audioTranscribe";
 import { SAFE_DOSING_REPLY } from "../dosingGuard";
 import { createTestSigner, GOOGLE_JWKS_URL, TEST_PROJECT_ID, type TestSigner } from "./helpers/firebaseTestToken";
 
@@ -157,16 +158,17 @@ describe("Phase 2 Edge Routes: Audio Transcribe, PHI De-ID, Comprehend Medical &
 
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const parsedUrl = new URL(url);
       if (url === GOOGLE_JWKS_URL) {
         return new Response(JSON.stringify(signer.jwks), { status: 200 });
       }
-      if (url.includes("oauth2.googleapis.com/token")) {
+      if (parsedUrl.hostname === "oauth2.googleapis.com" && parsedUrl.pathname === "/token") {
         return new Response(JSON.stringify({ access_token: "gcp-tok", expires_in: 3600 }), { status: 200 });
       }
-      if (url.includes("dlp.googleapis.com")) {
+      if (parsedUrl.hostname === "dlp.googleapis.com") {
         return new Response("DLP disabled", { status: 403 });
       }
-      if (url.includes("comprehendmedical.us-east-1.amazonaws.com")) {
+      if (parsedUrl.hostname === "comprehendmedical.us-east-1.amazonaws.com") {
         comprehendBodies.push(String(init?.body || ""));
         const target = String((init?.headers as Record<string, string>)?.["X-Amz-Target"] || "");
         if (target.includes("InferSNOMEDCT")) {
@@ -254,10 +256,11 @@ describe("Phase 2 Edge Routes: Audio Transcribe, PHI De-ID, Comprehend Medical &
     const encoder = new TextEncoder();
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const parsedUrl = new URL(url);
       if (url === GOOGLE_JWKS_URL) {
         return new Response(JSON.stringify(signer.jwks), { status: 200 });
       }
-      if (url.includes("oauth2.googleapis.com/token")) {
+      if (parsedUrl.hostname === "oauth2.googleapis.com" && parsedUrl.pathname === "/token") {
         return new Response(JSON.stringify({ access_token: "gcp-tok", expires_in: 3600 }), { status: 200 });
       }
       if (url.includes(":streamGenerateContent?alt=sse")) {
@@ -303,5 +306,24 @@ describe("Phase 2 Edge Routes: Audio Transcribe, PHI De-ID, Comprehend Medical &
     expect(rawSse).not.toContain("1000 mg");
     expect(rawSse).toContain('"aegisReplace":true');
     expect(rawSse).toContain(SAFE_DOSING_REPLY.slice(0, 40));
+  });
+
+  it("validateAudioTranscribePayload strips data URI prefixes in O(n) and rejects malformed ReDoS inputs quickly", () => {
+    const valid = validateAudioTranscribePayload({
+      audioBase64: "data:audio/webm;codecs=opus;base64,UklGRiQAAABXQVZF",
+    });
+    expect(valid.ok).toBe(true);
+    if (valid.ok) {
+      expect(valid.data.mimeType).toBe("audio/webm");
+      expect(valid.data.audioBase64).toBe("UklGRiQAAABXQVZF");
+    }
+
+    const t0 = Date.now();
+    const malformed = validateAudioTranscribePayload({
+      audioBase64: `data:audio/webm${";a".repeat(25_000)};base64`,
+      mimeType: "audio/webm",
+    });
+    expect(malformed.ok).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(250);
   });
 });

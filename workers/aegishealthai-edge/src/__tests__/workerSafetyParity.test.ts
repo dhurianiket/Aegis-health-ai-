@@ -75,13 +75,14 @@ describe("Phase 1: Edge Safety Parity, Zero-PHI Telemetry & Vertex Context Cache
   it("blocks prompt injections via Model Armor on POST /api/ai/nim and POST /api/ai/bedrock before upstream calls", async () => {
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
+      const host = new URL(url).hostname;
       if (url === GOOGLE_JWKS_URL) {
         return new Response(JSON.stringify(signer.jwks), { status: 200 });
       }
       if (url === "https://oauth2.googleapis.com/token") {
         return new Response(JSON.stringify({ access_token: "synthetic-token", expires_in: 3600 }), { status: 200 });
       }
-      if (url.includes("modelarmor.asia-south1.rep.googleapis.com")) {
+      if (host === "modelarmor.asia-south1.rep.googleapis.com") {
         return new Response(
           JSON.stringify({
             sanitizationResult: {
@@ -140,19 +141,20 @@ describe("Phase 1: Edge Safety Parity, Zero-PHI Telemetry & Vertex Context Cache
 
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
+      const host = new URL(url).hostname;
       if (url === GOOGLE_JWKS_URL) {
         return new Response(JSON.stringify(signer.jwks), { status: 200 });
       }
       if (url === "https://oauth2.googleapis.com/token") {
         return new Response(JSON.stringify({ access_token: "synthetic-token", expires_in: 3600 }), { status: 200 });
       }
-      if (url.includes("modelarmor.asia-south1.rep.googleapis.com")) {
+      if (host === "modelarmor.asia-south1.rep.googleapis.com") {
         return new Response(
           JSON.stringify({ sanitizationResult: { filterResults: {} } }),
           { status: 200 },
         );
       }
-      if (url.includes("bedrock-runtime.ap-south-1.amazonaws.com")) {
+      if (host === "bedrock-runtime.ap-south-1.amazonaws.com") {
         return new Response(
           JSON.stringify({
             output: {
@@ -239,13 +241,14 @@ describe("Phase 1: Edge Safety Parity, Zero-PHI Telemetry & Vertex Context Cache
     let sentCacheBody: Record<string, unknown> | null = null;
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      const host = new URL(url).hostname;
       if (url === GOOGLE_JWKS_URL) {
         return new Response(JSON.stringify(signer.jwks), { status: 200 });
       }
       if (url === "https://oauth2.googleapis.com/token") {
         return new Response(JSON.stringify({ access_token: "synthetic-token", expires_in: 3600 }), { status: 200 });
       }
-      if (url.includes("modelarmor.asia-south1.rep.googleapis.com")) {
+      if (host === "modelarmor.asia-south1.rep.googleapis.com") {
         return new Response(JSON.stringify({ sanitizationResult: { filterResults: {} } }), { status: 200 });
       }
       if (url.includes("/cachedContents")) {

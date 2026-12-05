@@ -348,18 +348,25 @@ function extractOwnedStoragePath(userId: string, data: Record<string, any> | und
     }
 
     // Firebase Storage download URL (.../o/users%2F<uid>%2F...?alt=media...)
-    if (trimmed.includes("firebasestorage.googleapis.com") || trimmed.includes("firebasestorage.app")) {
-      const match = /\/o\/([^?]+)/.exec(trimmed);
-      if (match?.[1]) {
-        try {
+    try {
+      const parsed = new URL(trimmed);
+      const host = parsed.hostname.toLowerCase();
+      const isFirebaseStorageHost =
+        parsed.protocol === "https:" &&
+        (host === "firebasestorage.googleapis.com" ||
+          host === "firebasestorage.app" ||
+          host.endsWith(".firebasestorage.app"));
+      if (isFirebaseStorageHost) {
+        const match = /\/o\/([^/?]+)/.exec(parsed.pathname);
+        if (match?.[1]) {
           const decoded = decodeURIComponent(match[1]);
           if (decoded.startsWith(expectedPrefix)) {
             return decoded;
           }
-        } catch {
-          // Ignore malformed URI encoding
         }
       }
+    } catch {
+      // Not a valid URL or malformed URI encoding
     }
   }
   return null;
