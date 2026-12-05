@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generatePhlebotomyRequisitionPdf } from '../phlebotomyRequisitionPdfService';
+import { generatePhlebotomyRequisitionPdf } from '../export/phlebotomyRequisitionPdfService';
 import { LabBookingConfirmation, LAB_PARTNERS, LAB_PACKAGES_CATALOG } from '../integrations/labBookingService';
 
 describe('phlebotomyRequisitionPdfService', () => {

@@ -3,7 +3,7 @@ import {
   getAllUsersUsage,
   getEstCost,
   syncGlobalStatsLive,
-} from "../../services/usageService";
+} from "../../services/billing/usageService";
 import { normalizeEmail, normalizeText } from "../../utils/security";
 import {
   ShieldAlert,
@@ -30,7 +30,7 @@ import {
   onSnapshot,
 } from "firebase/firestore";
 import { db } from "../../lib/firebase/config";
-import { getFormResponses } from "../../services/googleFormsService";
+import { getFormResponses } from "../../services/integrations/googleFormsService";
 import {
   BarChart,
   Bar,

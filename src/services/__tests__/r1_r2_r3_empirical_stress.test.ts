@@ -8,8 +8,8 @@ import {
   parseGoogleHealthExport,
   getHealthPermissions,
   saveHealthPermissions,
-} from '../healthSyncService';
-import { parseRawTelemetryStream, CLINICAL_BOUNDS, calculateSleepScore } from '../wearableService';
+} from '../clinical/healthSyncService';
+import { parseRawTelemetryStream, CLINICAL_BOUNDS, calculateSleepScore } from '../clinical/wearableService';
 
 vi.mock('../../lib/firebase/firestore', () => ({
   saveWearableTelemetry: vi.fn().mockResolvedValue('mock-doc-id-123'),

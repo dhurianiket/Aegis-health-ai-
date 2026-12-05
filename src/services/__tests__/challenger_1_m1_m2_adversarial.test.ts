@@ -19,7 +19,7 @@ import {
   FhirBundle,
   FhirObservation,
   FhirPatient,
-} from '../fhirService';
+} from '../clinical/fhirService';
 
 import {
   cleanDrugQuery,
@@ -28,14 +28,14 @@ import {
   getEnrichedDrugInteractions,
   CURATED_RXCUI_REGISTRY,
   CURATED_FDA_KNOWLEDGE_BASE,
-} from '../drugInteractionService';
+} from '../clinical/drugInteractionService';
 
 import {
   evaluateDrugLabContraindications,
   parseNumericValue,
   isMedInCategory,
   LabBiomarker,
-} from '../drugLabEngine';
+} from '../clinical/drugLabEngine';
 
 import { Medication } from '../../types/health';
 

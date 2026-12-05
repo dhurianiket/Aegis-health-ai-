@@ -1,6 +1,6 @@
 import React from "react";
 import { ShieldCheck, ExternalLink, Activity, FileText, Sparkles } from "lucide-react";
-import { CLINICAL_GUIDELINES } from "../../services/sourceGroundedService";
+import { CLINICAL_GUIDELINES } from "../../services/clinical/sourceGroundedService";
 import { sanitizeHref } from "../../utils/security";
 
 /**

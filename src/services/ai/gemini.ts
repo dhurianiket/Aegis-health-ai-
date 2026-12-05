@@ -11,7 +11,7 @@ import {
 import { CORE_SYSTEM_PROMPT, OUTPUT_FORMAT_JSON, safeGeminiCall } from "./promptFramework";
 import { safeJsonParse, getFriendlyErrorMessage } from "../../utils/aiUtils";
 import { auth } from "../../lib/firebase/config";
-import { trackUsage } from "../usageService";
+import { trackUsage } from "../billing/usageService";
 
 // Removed old getAI class wrapper and now using pre-initialized getAI from lib/geminiClient
 // Function is already available via import

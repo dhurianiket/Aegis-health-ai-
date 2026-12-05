@@ -32,7 +32,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { extractMedicalReports } from "../../services/ai/gemini";
 import { reconcileDualModelConsensus } from "../../services/ai/consensusExtractionService";
-import { trackStorageUsage, checkCanUploadReport } from "../../services/usageService";
+import { trackStorageUsage, checkCanUploadReport } from "../../services/billing/usageService";
 import {
   saveDocument,
   saveLabResult,
@@ -46,7 +46,7 @@ import { useProfile } from "../../context/ProfileContext";
 import { useClinicalContext } from "../../hooks/useClinicalContext";
 import { MedicationStatus, LabStatus } from "../../types/medical";
 import { useToast } from "../../context/ToastContext";
-import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/sourceGroundedService";
+import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/clinical/sourceGroundedService";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { storage } from "../../lib/firebase/config";
 import { getRecaptchaToken } from "../../utils/recaptcha";

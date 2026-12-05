@@ -31,7 +31,7 @@ import { AppNav } from "./components/Header/AppNav";
 import { SectionErrorBoundary } from "./components/ui/SectionErrorBoundary";
 import { trackPageView } from "./utils/analytics";
 import AuraCursorGuide from "./components/Avatars/AuraCursorGuide";
-import { getUserSubscription, UserSubscription } from "./services/usageService";
+import { getUserSubscription, UserSubscription } from "./services/billing/usageService";
 import { validateProfileName } from "./lib/validation";
 import { logger } from "./lib/logger";
 import { getDocuments } from "./lib/firebase/firestore";
@@ -163,7 +163,7 @@ export default function MainApp() {
           setSbarError(null);
           try {
             await getDocuments(user.uid, activeProfile.id);
-            const { generateSBAR } = await import("./services/sbarGenerationService");
+            const { generateSBAR } = await import("./services/export/sbarGenerationService");
             const data = await generateSBAR(
               user.uid,
               activeProfile as unknown as UserProfile,

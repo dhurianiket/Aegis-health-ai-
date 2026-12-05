@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateFoodInteractions, FOOD_RULES } from '../foodInteractionService';
+import { evaluateFoodInteractions, FOOD_RULES } from '../clinical/foodInteractionService';
 
 describe('Pillar 3: Food-Drug Contraindication Engine', () => {
   it('should detect Grapefruit + Statin contraindication', () => {

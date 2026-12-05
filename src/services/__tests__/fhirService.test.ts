@@ -12,7 +12,7 @@ import {
   convertToFHIRPatient,
   convertToFHIRObservation,
   convertReportToFHIRBundle,
-} from '../fhirService';
+} from '../clinical/fhirService';
 
 describe('FHIR R4 Service Suite', () => {
   describe('LOINC Dictionary & Terminology Resolver', () => {

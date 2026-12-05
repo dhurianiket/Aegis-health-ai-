@@ -53,8 +53,8 @@ import {
   generateDataProvenanceReceipt,
   downloadProvenanceReceiptJson,
   revokeAndWipeCareContext,
-} from '../../services/abdmService';
-import { downloadFhirJson } from '../../services/fhirService';
+} from '../../services/integrations/abdmService';
+import { downloadFhirJson } from '../../services/clinical/fhirService';
 
 interface AbdmConnectModalProps {
   isOpen: boolean;

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
-import { exportToPDF } from "../../services/pdfExportService";
+import { exportToPDF } from "../../services/export/pdfExportService";
 
 interface ExportButtonProps {
   variant?: "compact" | "full";

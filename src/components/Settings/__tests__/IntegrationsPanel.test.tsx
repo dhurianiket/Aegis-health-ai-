@@ -9,7 +9,7 @@ vi.mock('../../../context/AuthContext', () => ({
   }),
 }));
 
-vi.mock('../../../services/healthSyncService', () => ({
+vi.mock('../../../services/clinical/healthSyncService', () => ({
   syncAppleHealth: vi.fn().mockResolvedValue({ success: true, recordsSynced: 5 }),
   syncGoogleHealth: vi.fn().mockResolvedValue({ success: true, recordsSynced: 5 }),
   parseAppleHealthExport: vi.fn().mockReturnValue({ heartRate: 72, steps: 8000 }),

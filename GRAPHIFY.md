@@ -3,29 +3,29 @@
 > Automatically generated knowledge graph for Aegis Health AI.
 > Used by AI Coding Assistants for high-accuracy, low-token context retrieval.
 
-## 🚀 Architecture Overview
-- **Stack**: React 19 + Vite 6 + TypeScript 5.8 + Tailwind CSS 4 + Firebase Cloud Functions & Firestore.
-- **AI Engine**: Dual Gemini SDK pipeline via `geminiClient.ts` with model normalization & 503 retry interceptors.
-- **Routing**: Single-Page App with state-driven auth routing (`onAuthStateChanged`).
+## Architecture Overview
+- **Stack**: React 19 + Vite 6 + TypeScript 5.8 + Tailwind CSS 4 + Firebase Cloud Functions v2 & Firestore + Cloudflare Edge Worker (`aegishealthai-edge`).
+- **AI Engine**: Zero-client-secret Edge AI via `src/lib/geminiClient.ts` -> `POST /api/ai/generate` (Vertex AI Gemini 4 primary + AI Studio failover + Model Armor + Dosing Guard).
+- **Canonical Docs**: See `DEVELOPER_GUIDE.md` and the 17-document Blueprint under `docs/` (ADRs & lessons in `docs/DECISIONS.md`).
 
 ## 🌐 Module Node Index
 
 ### 🧩 Components
 - **[`src/components/ABDM/AbdmConnectModal.tsx`](./src/components/ABDM/AbdmConnectModal.tsx)**
   - *Exports*: `AbdmConnectModal`, `default`
-  - *Imports*: `../../context/AuthContext`, `../../services/abdmService`, `../../services/fhirService`
+  - *Imports*: `../../context/AuthContext`, `../../services/integrations/abdmService`, `../../services/clinical/fhirService`
 - **[`src/components/ABDM/AbdmScanShareModal.tsx`](./src/components/ABDM/AbdmScanShareModal.tsx)**
   - *Exports*: `AbdmScanShareModal`
-  - *Imports*: `../../services/abdmService`
+  - *Imports*: `../../services/integrations/abdmService`
 - **[`src/components/Admin/AdminDashboard.tsx`](./src/components/Admin/AdminDashboard.tsx)**
   - *Exports*: `AdminDashboard`, `default`
-  - *Imports*: `../../services/usageService`, `../../lib/firebase/config`, `../../services/googleFormsService`, `../../../package.json`, `../ui/SkeletonLoader...`
+  - *Imports*: `../../services/billing/usageService`, `../../utils/security`, `../../lib/firebase/config`, `../../services/integrations/googleFormsService`, `../../../package.json...`
 - **[`src/components/AIHelper/ChatCoach.tsx`](./src/components/AIHelper/ChatCoach.tsx)**
   - *Exports*: `ChatCoach`, `default`
   - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../hooks/useClinicalContext`, `../../services/ai/voiceService`, `../../lib/geminiUtils...`
 - **[`src/components/AIHelper/WearableCoachWidget.tsx`](./src/components/AIHelper/WearableCoachWidget.tsx)**
   - *Exports*: `WearableCoachWidgetProps`, `WearableCoachWidget`, `default`
-  - *Imports*: `../Common/HealthLogos`, `../../types/wearables`, `../../types/medical`, `../../services/biometricDiagnosticEngine`, `../../services/wearableService...`
+  - *Imports*: `../Common/HealthLogos`, `../../types/wearables`, `../../types/medical`, `../../services/clinical/biometricDiagnosticEngine`, `../../services/clinical/wearableService...`
 - **[`src/components/Auth/AuthLoginModal.tsx`](./src/components/Auth/AuthLoginModal.tsx)**
   - *Exports*: `AuthLoginModal`, `default`
   - *Imports*: `../../lib/firebase/config`, `../../context/AuthContext`
@@ -37,7 +37,7 @@
   - *Imports*: `../../data/avatars/avatarPresets`, `../../types/ai`
 - **[`src/components/Billing/PricingModal.tsx`](./src/components/Billing/PricingModal.tsx)**
   - *Exports*: `PricingModal`, `default`
-  - *Imports*: `../../services/razorpayService`, `../../services/usageService`, `../../services/couponService`, `../../context/AuthContext`
+  - *Imports*: `../../services/billing/razorpayService`, `../../services/billing/usageService`, `../../services/billing/couponService`, `../../context/AuthContext`
 - **[`src/components/CalendarSync/CalendarSync.tsx`](./src/components/CalendarSync/CalendarSync.tsx)**
   - *Exports*: `CalendarSync`, `default`
   - *Imports*: `../../context/AuthContext`
@@ -51,7 +51,7 @@
   - *Exports*: `Canvas3DMesh`
 - **[`src/components/Common/CitationBadge.tsx`](./src/components/Common/CitationBadge.tsx)**
   - *Exports*: `renderCitationLink`
-  - *Imports*: `../../services/sourceGroundedService`, `../../utils/security`
+  - *Imports*: `../../services/clinical/sourceGroundedService`, `../../utils/security`
 - **[`src/components/Common/HealthLogos.tsx`](./src/components/Common/HealthLogos.tsx)**
   - *Exports*: `AppleHealthLogo`, `GoogleHealthConnectLogo`
 - **[`src/components/Common/RegionalAudioPlayer.tsx`](./src/components/Common/RegionalAudioPlayer.tsx)**
@@ -59,7 +59,7 @@
   - *Imports*: `../../services/ai/regionalVoiceService`
 - **[`src/components/Dashboard/BiomarkerTrajectoryWidget.tsx`](./src/components/Dashboard/BiomarkerTrajectoryWidget.tsx)**
   - *Exports*: `BiomarkerTrajectoryWidget`
-  - *Imports*: `../../services/biomarkerTrajectoryService`
+  - *Imports*: `../../services/clinical/biomarkerTrajectoryService`
 - **[`src/components/Dashboard/ComparativeAnalysis.tsx`](./src/components/Dashboard/ComparativeAnalysis.tsx)**
   - *Exports*: `default`
   - *Imports*: `../../types/medical`, `../../utils/dateUtils`
@@ -89,10 +89,10 @@
   - *Exports*: `HeroMetricProps`, `HeroMetric`
 - **[`src/components/Dashboard/HolographicBodyScanner.tsx`](./src/components/Dashboard/HolographicBodyScanner.tsx)**
   - *Exports*: `HolographicBodyScannerProps`, `HolographicBodyScanner`, `default`
-  - *Imports*: `../../services/organHealthService`, `../../types/wearables`, `./ThreeBodyScanner3D`
+  - *Imports*: `../../services/clinical/organHealthService`, `../../types/wearables`, `./ThreeBodyScanner3D`, `../../lib/three/anatomy`
 - **[`src/components/Dashboard/LabBookingModal.tsx`](./src/components/Dashboard/LabBookingModal.tsx)**
   - *Exports*: `LabBookingModalProps`, `LabBookingModal`
-  - *Imports*: `../../services/integrations/labBookingService`, `../../services/phlebotomyRequisitionPdfService`
+  - *Imports*: `../../services/integrations/labBookingService`, `../../services/export/phlebotomyRequisitionPdfService`
 - **[`src/components/Dashboard/LabReportsSection.tsx`](./src/components/Dashboard/LabReportsSection.tsx)**
   - *Imports*: `../Reports/LabReportsSection`
 - **[`src/components/Dashboard/LabTrendChart.tsx`](./src/components/Dashboard/LabTrendChart.tsx)**
@@ -103,7 +103,7 @@
   - *Imports*: `../../lib/pretext`
 - **[`src/components/Dashboard/OrganHealthAvatar.tsx`](./src/components/Dashboard/OrganHealthAvatar.tsx)**
   - *Exports*: `OrganHealthAvatar`
-  - *Imports*: `../../services/organHealthService`
+  - *Imports*: `../../services/clinical/organHealthService`
 - **[`src/components/Dashboard/RemindersWidget.tsx`](./src/components/Dashboard/RemindersWidget.tsx)**
   - *Exports*: `RemindersWidget`, `default`
   - *Imports*: `../../types/health`, `../../services/reminderService`
@@ -112,7 +112,7 @@
   - *Imports*: `../../lib/firebase/config`, `../../context/AuthContext`, `../../utils/reportComparison`
 - **[`src/components/Dashboard/SBARPreview.tsx`](./src/components/Dashboard/SBARPreview.tsx)**
   - *Exports*: `SBARPreviewProps`, `SBARPreview`
-  - *Imports*: `../../services/pdfExportService`, `../../services/fhirService`, `../Common/RegionalAudioPlayer`, `../../services/opdConsultationPdfService`, `../../utils/dateUtils...`
+  - *Imports*: `../../services/export/pdfExportService`, `../../services/clinical/fhirService`, `../Common/RegionalAudioPlayer`, `../../services/export/opdConsultationPdfService`, `../../utils/dateUtils...`
 - **[`src/components/Dashboard/SmartAlertCard.tsx`](./src/components/Dashboard/SmartAlertCard.tsx)**
   - *Exports*: `SmartAlertCardProps`, `SmartAlertCard`
 - **[`src/components/Dashboard/SmartAlerts.tsx`](./src/components/Dashboard/SmartAlerts.tsx)**
@@ -120,13 +120,13 @@
   - *Imports*: `../ui/AlertBanner`, `../../context/AlertsContext`
 - **[`src/components/Dashboard/ThreeBodyScanner3D.tsx`](./src/components/Dashboard/ThreeBodyScanner3D.tsx)**
   - *Exports*: `ThreeBodyScanner3DProps`, `ThreeBodyScanner3D`
-  - *Imports*: `../../services/organHealthService`, `../../types/wearables`
+  - *Imports*: `../../services/clinical/organHealthService`, `../../types/wearables`, `../../lib/three/anatomy`, `../../lib/three/atlasEffects`
 - **[`src/components/Dashboard/TrendSparklines.tsx`](./src/components/Dashboard/TrendSparklines.tsx)**
   - *Exports*: `default`
   - *Imports*: `../../types/medical`, `../../utils/dateUtils`
 - **[`src/components/Dashboard/VisitPrepWidget.tsx`](./src/components/Dashboard/VisitPrepWidget.tsx)**
   - *Exports*: `VisitPrepWidget`, `default`
-  - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../services/googleFormsService`, `../../hooks/useClinicalContext`, `../Form/AutoSizeTextarea...`
+  - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../services/integrations/googleFormsService`, `../../hooks/useClinicalContext`, `../Form/AutoSizeTextarea...`
 - **[`src/components/ErrorBoundary.test.tsx`](./src/components/ErrorBoundary.test.tsx)**
   - *Imports*: `./ErrorBoundary`
 - **[`src/components/ErrorBoundary.tsx`](./src/components/ErrorBoundary.tsx)**
@@ -134,36 +134,36 @@
   - *Imports*: `../lib/logger`
 - **[`src/components/Export/ExportModal.tsx`](./src/components/Export/ExportModal.tsx)**
   - *Exports*: `ExportModal`, `default`
-  - *Imports*: `../../services/pdfExportService`, `../../services/fhirService`
+  - *Imports*: `../../services/export/pdfExportService`, `../../services/clinical/fhirService`, `../../services/clinical/cloudFhirService`
 - **[`src/components/Export/SBARPreview.tsx`](./src/components/Export/SBARPreview.tsx)**
   - *Exports*: `SBARPreview`, `default`
-  - *Imports*: `../../services/pdfExportService`, `../../services/fhirService`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/auditLogger`
+  - *Imports*: `../../services/export/pdfExportService`, `../../services/clinical/fhirService`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/auditLogger`
 - **[`src/components/Export/SharedProfile.tsx`](./src/components/Export/SharedProfile.tsx)**
   - *Exports*: `SharedProfile`, `default`
   - *Imports*: `../../lib/firebase/config`
 - **[`src/components/Export/ShareReport.tsx`](./src/components/Export/ShareReport.tsx)**
   - *Exports*: `ShareReport`, `default`
-  - *Imports*: `../ui/ExportButton`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../services/sbarGenerationService`, `../../types/medical...`
+  - *Imports*: `../ui/ExportButton`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../services/export/sbarGenerationService`, `../../types/medical...`
 - **[`src/components/Form/AutoSizeTextarea.tsx`](./src/components/Form/AutoSizeTextarea.tsx)**
   - *Exports*: `AutoSizeTextareaProps`, `AutoSizeTextarea`, `default`
   - *Imports*: `../../lib/pretext`
 - **[`src/components/Header/AppNav.tsx`](./src/components/Header/AppNav.tsx)**
   - *Exports*: `AppNavProps`, `AppNav`
-  - *Imports*: `../../lib/pwa`, `./BottomSheet`, `../../context/ProfileContext`, `../../context/AuthContext`
+  - *Imports*: `../../lib/pwa`, `./BottomSheet`, `../../context/ProfileContext`, `../../context/AuthContext`, `../../utils/security`
 - **[`src/components/Header/BottomSheet.tsx`](./src/components/Header/BottomSheet.tsx)**
   - *Exports*: `BottomSheet`
 - **[`src/components/Header/NotificationDropdown.tsx`](./src/components/Header/NotificationDropdown.tsx)**
   - *Exports*: `NotificationDropdown`, `default`
-  - *Imports*: `../../types/alerts`, `../../context/AlertsContext`
+  - *Imports*: `../../types/alerts`, `../../context/AlertsContext`, `../../utils/security`
 - **[`src/components/InfoPages/AboutUs.tsx`](./src/components/InfoPages/AboutUs.tsx)**
   - *Exports*: `AboutUs`, `default`
   - *Imports*: `./InfoPageLayout`, `../ui/SpotlightCard`, `../ui/DecryptedText`, `../ui/CountUp`
 - **[`src/components/InfoPages/BlogCBC.tsx`](./src/components/InfoPages/BlogCBC.tsx)**
   - *Exports*: `BlogCBC`, `default`
-  - *Imports*: `./InfoPageLayout`, `../ui/SpotlightCard`, `../ui/DecryptedText`
+  - *Imports*: `./InfoPageLayout`, `../ui/SpotlightCard`, `../ui/DecryptedText`, `../LandingPage/ShareInsightButton`
 - **[`src/components/InfoPages/BlogHbA1c.tsx`](./src/components/InfoPages/BlogHbA1c.tsx)**
   - *Exports*: `BlogHbA1c`, `default`
-  - *Imports*: `./InfoPageLayout`, `../ui/SpotlightCard`, `../ui/DecryptedText`
+  - *Imports*: `./InfoPageLayout`, `../ui/SpotlightCard`, `../ui/DecryptedText`, `../LandingPage/ShareInsightButton`
 - **[`src/components/InfoPages/EngineeringPlaybook.tsx`](./src/components/InfoPages/EngineeringPlaybook.tsx)**
   - *Exports*: `normalizeToFhirObservation`, `EngineeringPlaybook`, `default`
   - *Imports*: `./InfoPageLayout`, `../ui/SpotlightCard`, `../ui/DecryptedText`, `../ui/CountUp`
@@ -180,29 +180,66 @@
   - *Imports*: `./Settings/IntegrationsPanel`
 - **[`src/components/LabReports/VisualLabReportCard.tsx`](./src/components/LabReports/VisualLabReportCard.tsx)**
   - *Exports*: `LabObservationItem`, `LabReport`, `VisualLabReportCardProps`, `PLAIN_ENGLISH_EXPLANATIONS`, `getPlainEnglishSummary`, `FourZoneRangeBar`, `BiomarkerSparkline`, `VisualLabReportCard`, `default`
-  - *Imports*: `../../services/fhirService`, `../../services/sourceGroundedService`, `../../utils/dateUtils`
+  - *Imports*: `../../services/clinical/fhirService`, `../../services/clinical/sourceGroundedService`, `../../utils/dateUtils`
+- **[`src/components/LandingPage/BodyAtlas3D.tsx`](./src/components/LandingPage/BodyAtlas3D.tsx)**
+  - *Exports*: `AtlasLayerMode`, `BodyAtlas3DProps`, `BodyAtlas3D`, `default`
+  - *Imports*: `../../hooks/useGraphicsTier`, `../../lib/three/anatomy`, `./bodyAtlasData`, `./organKnowledge`, `../../lib/landingAnalytics`
+- **[`src/components/LandingPage/bodyAtlasData.ts`](./src/components/LandingPage/bodyAtlasData.ts)**
+  - *Exports*: `AtlasLanguage`, `AtlasMarkerStatus`, `AtlasLanguageOption`, `AtlasCameraTarget`, `AtlasLocalizedCopy`, `BodyAtlasMarker`, `ATLAS_LANGUAGES`, `BODY_ATLAS_MARKERS`, `getMarkerById`, `findMarkerByMeshName`, `buildSpokenExplanation`
+- **[`src/components/LandingPage/Faq.tsx`](./src/components/LandingPage/Faq.tsx)**
+  - *Exports*: `Faq`, `default`
+- **[`src/components/LandingPage/ForTechnicalReaders.tsx`](./src/components/LandingPage/ForTechnicalReaders.tsx)**
+  - *Exports*: `ForTechnicalReaders`, `default`
+- **[`src/components/LandingPage/FounderJourney.tsx`](./src/components/LandingPage/FounderJourney.tsx)**
+  - *Exports*: `FounderMilestone`, `FOUNDER_MILESTONES`, `FounderJourney`, `default`
+  - *Imports*: `./TiltSurface3D`
+- **[`src/components/LandingPage/HeroReportExplainer.tsx`](./src/components/LandingPage/HeroReportExplainer.tsx)**
+  - *Exports*: `TwinLabMode`, `HeroReportExplainerProps`, `HeroReportExplainer`, `default`
+  - *Imports*: `./bodyAtlasData`, `./organKnowledge`, `./ShareInsightButton`, `../../lib/landingAnalytics`
+- **[`src/components/LandingPage/HowItWorksStory.tsx`](./src/components/LandingPage/HowItWorksStory.tsx)**
+  - *Exports*: `HowItWorksStory`, `default`
 - **[`src/components/LandingPage/LandingPage.tsx`](./src/components/LandingPage/LandingPage.tsx)**
   - *Exports*: `LandingPage`, `default`
-  - *Imports*: `../../context/AuthContext`, `../ErrorBoundary`, `./LegalModal`, `../ui/SpotlightCard`, `../ui/DecryptedText...`
+  - *Imports*: `../../context/AuthContext`, `../ErrorBoundary`, `./LegalModal`, `../Auth/AuthLoginModal`, `./bodyAtlasData...`
 - **[`src/components/LandingPage/LegalModal.tsx`](./src/components/LandingPage/LegalModal.tsx)**
   - *Exports*: `LegalModal`, `default`
+- **[`src/components/LandingPage/organKnowledge.ts`](./src/components/LandingPage/organKnowledge.ts)**
+  - *Exports*: `OrganFactSource`, `OrganFtuUnit`, `OrganKnowledgeEntry`, `ORGAN_KNOWLEDGE`, `getOrganKnowledgeByMarkerId`, `HealthQuizQuestion`, `HEALTH_IQ_QUIZ`
+  - *Imports*: `./bodyAtlasData`
+- **[`src/components/LandingPage/OutcomeCards.tsx`](./src/components/LandingPage/OutcomeCards.tsx)**
+  - *Exports*: `OutcomeCards`, `default`
+  - *Imports*: `./TiltSurface3D`
+- **[`src/components/LandingPage/PrivacyPlain.tsx`](./src/components/LandingPage/PrivacyPlain.tsx)**
+  - *Exports*: `PrivacyPlain`, `default`
+  - *Imports*: `./TiltSurface3D`
 - **[`src/components/LandingPage/PrivacyPolicy.tsx`](./src/components/LandingPage/PrivacyPolicy.tsx)**
   - *Exports*: `PrivacyPolicy`, `default`
+- **[`src/components/LandingPage/ProblemReveal.tsx`](./src/components/LandingPage/ProblemReveal.tsx)**
+  - *Exports*: `ProblemRevealProps`, `ProblemReveal`, `default`
+  - *Imports*: `./bodyAtlasData`
+- **[`src/components/LandingPage/ProgramsShowcase.tsx`](./src/components/LandingPage/ProgramsShowcase.tsx)**
+  - *Exports*: `StartupProgram`, `STARTUP_PROGRAMS`, `ProgramsShowcase`, `default`
+  - *Imports*: `./TiltSurface3D`
+- **[`src/components/LandingPage/ShareInsightButton.tsx`](./src/components/LandingPage/ShareInsightButton.tsx)**
+  - *Exports*: `ShareInsightButtonProps`, `ShareInsightButton`, `default`
+  - *Imports*: `../../lib/landingAnalytics`
 - **[`src/components/LandingPage/TermsOfService.tsx`](./src/components/LandingPage/TermsOfService.tsx)**
   - *Exports*: `TermsOfService`, `default`
+- **[`src/components/LandingPage/TiltSurface3D.tsx`](./src/components/LandingPage/TiltSurface3D.tsx)**
+  - *Exports*: `TiltSurface3DProps`, `TiltSurface3D`, `default`
 - **[`src/components/Legal/PrivacyPolicy.tsx`](./src/components/Legal/PrivacyPolicy.tsx)**
   - *Exports*: `PrivacyPolicy`, `default`
 - **[`src/components/Legal/TermsOfService.tsx`](./src/components/Legal/TermsOfService.tsx)**
   - *Exports*: `TermsOfService`, `default`
 - **[`src/components/Medications/FoodInteractionMatrix.tsx`](./src/components/Medications/FoodInteractionMatrix.tsx)**
   - *Exports*: `FoodInteractionMatrix`
-  - *Imports*: `../../services/foodInteractionService`
+  - *Imports*: `../../services/clinical/foodInteractionService`
 - **[`src/components/Medications/InteractionMatrix.tsx`](./src/components/Medications/InteractionMatrix.tsx)**
   - *Exports*: `InteractionMatrix`, `default`
-  - *Imports*: `../../types/health`, `../../services/drugLabEngine`, `../../services/drugInteractionService`
+  - *Imports*: `../../types/health`, `../../services/clinical/drugLabEngine`, `../../services/clinical/drugInteractionService`
 - **[`src/components/Medications/Medications.tsx`](./src/components/Medications/Medications.tsx)**
   - *Exports*: `NewMedicationInput`, `buildNewMedication`, `Medications`, `default`
-  - *Imports*: `../../context/AuthContext`, `../../lib/firebase/config`, `../../lib/auditLogger`, `../../services/medicationService`, `../../types/health...`
+  - *Imports*: `../../context/AuthContext`, `../../lib/firebase/config`, `../../lib/auditLogger`, `../../services/clinical/medicationService`, `../../types/health...`
 - **[`src/components/Notifications/NotificationCenter.tsx`](./src/components/Notifications/NotificationCenter.tsx)**
   - *Exports*: `NotificationCenter`, `default`
   - *Imports*: `../../types/alerts`, `../ui/AlertBanner`
@@ -213,7 +250,7 @@
   - *Imports*: `../../lib/firebase/config`, `../../lib/auditLogger`
 - **[`src/components/Onboarding/FirstTimeClinicalOnboardingModal.tsx`](./src/components/Onboarding/FirstTimeClinicalOnboardingModal.tsx)**
   - *Exports*: `FirstTimeClinicalOnboardingModal`, `default`
-  - *Imports*: `../../types/medical`, `../../context/ProfileContext`, `../../services/dpdpPaediatricService`, `../../lib/firebase/config`
+  - *Imports*: `../../types/medical`, `../../context/ProfileContext`, `../../services/privacy/dpdpPaediatricService`, `../../lib/firebase/config`
 - **[`src/components/Onboarding/PostLoginTransition.tsx`](./src/components/Onboarding/PostLoginTransition.tsx)**
   - *Exports*: `PostLoginTransition`, `default`
   - *Imports*: `../../context/AuthContext`
@@ -224,22 +261,22 @@
   - *Imports*: `../../types/medical`, `../../lib/firebase/firestore`, `../../context/AuthContext`
 - **[`src/components/Profile/FamilyHub.tsx`](./src/components/Profile/FamilyHub.tsx)**
   - *Exports*: `FamilyHub`, `default`
-  - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../services/dpdpPaediatricService`, `../../lib/firebase/firestore`, `../../services/ai/geneticService...`
+  - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../services/privacy/dpdpPaediatricService`, `../../lib/firebase/firestore`, `../../services/ai/geneticService...`
 - **[`src/components/Profile/PaediatricAvatarPicker.tsx`](./src/components/Profile/PaediatricAvatarPicker.tsx)**
   - *Exports*: `PaediatricAvatarPicker`, `default`
   - *Imports*: `../../data/avatars/avatarPresets`, `../Avatars/ProceduralAvatar`
 - **[`src/components/Profile/ProfileManagement.tsx`](./src/components/Profile/ProfileManagement.tsx)**
   - *Exports*: `ProfileManagement`, `default`
-  - *Imports*: `../../context/ProfileContext`, `../../types/medical`, `../../lib/validation`, `../../lib/logger`, `../../services/usageService...`
+  - *Imports*: `../../context/ProfileContext`, `../../types/medical`, `../../lib/validation`, `../../lib/logger`, `../../services/billing/usageService...`
 - **[`src/components/PWA/PWAInstallPrompt.tsx`](./src/components/PWA/PWAInstallPrompt.tsx)**
   - *Exports*: `PWAInstallPrompt`, `default`
   - *Imports*: `../../lib/pwa`
 - **[`src/components/Reports/ClinicalHandover.tsx`](./src/components/Reports/ClinicalHandover.tsx)**
   - *Exports*: `ClinicalHandover`, `default`
-  - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../services/sbarGenerationService`, `../../utils/dateUtils...`
+  - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../services/export/sbarGenerationService`, `../../utils/dateUtils...`
 - **[`src/components/Reports/LabReportsSection.tsx`](./src/components/Reports/LabReportsSection.tsx)**
   - *Exports*: `LabReportsSection`, `default`
-  - *Imports*: `../../context/AuthContext`, `../../lib/firebase/config`, `../../context/ProfileContext`, `../../services/sourceGroundedService`, `../../utils/dateUtils...`
+  - *Imports*: `../../context/AuthContext`, `../../lib/firebase/config`, `../../context/ProfileContext`, `../../services/clinical/sourceGroundedService`, `../../utils/dateUtils...`
 - **[`src/components/Reports/ReportHistory.tsx`](./src/components/Reports/ReportHistory.tsx)**
   - *Exports*: `ReportHistory`, `default`
   - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../types/medical`, `../../utils/dateUtils...`
@@ -247,6 +284,7 @@
   - *Imports*: `../Export/SBARPreview`
 - **[`src/components/Search/ClinicalProtocolSearchModal.tsx`](./src/components/Search/ClinicalProtocolSearchModal.tsx)**
   - *Exports*: `ClinicalProtocol`, `CLINICAL_PROTOCOLS`, `ClinicalProtocolSearchModal`, `default`
+  - *Imports*: `../../utils/security`, `../../lib/geminiClient`, `../../services/clinical/clinicalSearchService`
 - **[`src/components/Security/TurnstileWidget.tsx`](./src/components/Security/TurnstileWidget.tsx)**
   - *Exports*: `TurnstileWidgetProps`, `TurnstileWidget`, `default`
   - *Imports*: `../../hooks/useTurnstile`
@@ -255,22 +293,22 @@
   - *Imports*: `../ABDM/AbdmConnectModal`
 - **[`src/components/Settings/HealthConnectModal.tsx`](./src/components/Settings/HealthConnectModal.tsx)**
   - *Exports*: `HealthConnectModal`, `default`
-  - *Imports*: `../Common/HealthLogos`, `../../services/healthSyncService`, `../../context/AuthContext`, `../../services/wearableService`
+  - *Imports*: `../Common/HealthLogos`, `../../services/clinical/healthSyncService`, `../../context/AuthContext`, `../../services/clinical/wearableService`
 - **[`src/components/Settings/IdentityLinkingCard.tsx`](./src/components/Settings/IdentityLinkingCard.tsx)**
   - *Exports*: `IdentityLinkingCard`, `default`
   - *Imports*: `../../context/AuthContext`, `../../lib/firebase/config`
 - **[`src/components/Settings/IntegrationsPanel.tsx`](./src/components/Settings/IntegrationsPanel.tsx)**
   - *Exports*: `IntegrationsPanel`, `default`
-  - *Imports*: `../Common/HealthLogos`, `../../services/integrationService`, `../../services/healthSyncService`, `../../context/AuthContext`, `./HealthConnectModal...`
+  - *Imports*: `../Common/HealthLogos`, `../../services/export/integrationService`, `../../services/clinical/healthSyncService`, `../../context/AuthContext`, `./HealthConnectModal...`
 - **[`src/components/Settings/SecurityAuditViewer.tsx`](./src/components/Settings/SecurityAuditViewer.tsx)**
   - *Exports*: `SecurityAuditViewer`
-  - *Imports*: `../../services/auditLogService`
+  - *Imports*: `../../services/privacy/auditLogService`
 - **[`src/components/Settings/SettingsPage.tsx`](./src/components/Settings/SettingsPage.tsx)**
   - *Exports*: `SettingsPage`, `default`
   - *Imports*: `../../lib/pwa`, `../../context/AuthContext`, `../../context/ProfileContext`, `./IntegrationsPanel`, `./IdentityLinkingCard...`
 - **[`src/components/Settings/ZeroKnowledgeVaultModal.tsx`](./src/components/Settings/ZeroKnowledgeVaultModal.tsx)**
   - *Exports*: `ZeroKnowledgeVaultModal`
-  - *Imports*: `../../services/zeroKnowledgeCryptoService`, `../../services/auditLogService`
+  - *Imports*: `../../services/privacy/zeroKnowledgeCryptoService`, `../../services/privacy/auditLogService`
 - **[`src/components/Specialists/DeleteLoungeDataDialog.tsx`](./src/components/Specialists/DeleteLoungeDataDialog.tsx)**
   - *Exports*: `DeleteLoungeDataDialog`, `default`
 - **[`src/components/Specialists/EmergencyTriageCard.tsx`](./src/components/Specialists/EmergencyTriageCard.tsx)**
@@ -287,7 +325,7 @@
   - *Imports*: `../../types/ai`, `../../services/integrations/labBookingService`
 - **[`src/components/Specialists/SpecialistLounge.tsx`](./src/components/Specialists/SpecialistLounge.tsx)**
   - *Exports*: `HighlightMatch`, `SPECIALIST_STARTER_PROMPTS`, `SpecialistLounge`, `default`
-  - *Imports*: `../../services/cacheService`, `../../services/sourceGroundedService`, `../Common/CitationBadge`, `../../types/ai`, `../../services/ai/specialists/specialistFactory...`
+  - *Imports*: `../../services/cacheService`, `../../services/clinical/sourceGroundedService`, `../Common/CitationBadge`, `../../types/ai`, `../../services/ai/specialists/specialistFactory...`
 - **[`src/components/Text/FixedSizeText.tsx`](./src/components/Text/FixedSizeText.tsx)**
   - *Exports*: `FixedSizeTextProps`, `FixedSizeText`, `default`
   - *Imports*: `../../lib/pretext`
@@ -306,7 +344,7 @@
   - *Exports*: `DecryptedText`, `default`
 - **[`src/components/ui/ExportButton.tsx`](./src/components/ui/ExportButton.tsx)**
   - *Exports*: `ExportButton`, `default`
-  - *Imports*: `../../services/pdfExportService`
+  - *Imports*: `../../services/export/pdfExportService`
 - **[`src/components/ui/LoadingSpinner.tsx`](./src/components/ui/LoadingSpinner.tsx)**
   - *Exports*: `LoadingSpinner`, `default`
 - **[`src/components/ui/MedicalSafetyBanner.tsx`](./src/components/ui/MedicalSafetyBanner.tsx)**
@@ -322,7 +360,7 @@
   - *Imports*: `../../services/ai/entityExtractorService`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../types/medical...`
 - **[`src/components/Upload/UploadCenter.tsx`](./src/components/Upload/UploadCenter.tsx)**
   - *Exports*: `generateSuggestedTags`, `UploadCenter`, `default`
-  - *Imports*: `../../services/ai/gemini`, `../../services/ai/consensusExtractionService`, `../../services/usageService`, `../../lib/firebase/firestore`, `./NoteAnalyzer...`
+  - *Imports*: `../../services/ai/gemini`, `../../services/ai/consensusExtractionService`, `../../services/billing/usageService`, `../../lib/firebase/firestore`, `./NoteAnalyzer...`
 
 ### ⚙️ Services & API Providers
 - **[`src/lib/firebase/config.ts`](./src/lib/firebase/config.ts)**
@@ -331,9 +369,6 @@
 - **[`src/lib/firebase/firestore.ts`](./src/lib/firebase/firestore.ts)**
   - *Exports*: `ClinicalSummaryRecord`, `subscribeToLatestTelemetry`
   - *Imports*: `./config`, `../../utils/dateUtils`, `../../services/lounge/loungeMessageModel`, `../../types/medical`, `../../types/wearables`
-- **[`src/services/abdmService.ts`](./src/services/abdmService.ts)**
-  - *Exports*: `generateScanAndShareQrPayload`, `DEFAULT_CARE_CONTEXTS`, `DEFAULT_CONSENT_REQUESTS`, `getAbdmProfile`, `saveAbdmProfile`, `disconnectAbdm`, `getLinkedCareContexts`, `saveLinkedCareContexts`, `getConsentRequests`, `saveConsentRequests`, `formatAbhaNumber`, `generateQrCodePayload`, `generateDataProvenanceReceipt`, `downloadProvenanceReceiptJson`
-  - *Imports*: `../types/abdm`, `./fhirService`
 - **[`src/services/ai/bedrockService.ts`](./src/services/ai/bedrockService.ts)**
   - *Exports*: `BEDROCK_MODELS`, `BedrockModelKey`, `BEDROCK_MANTLE_MODELS`, `BedrockMantleModelKey`, `DEFAULT_MANTLE_MODEL`, `DEFAULT_BEDROCK_REGION`, `DEFAULT_EXTRACTION_MODEL`, `DEFAULT_REASONING_MODEL`, `BedrockMessageContent`, `BedrockMessage`, `BedrockInferenceConfig`, `BedrockConverseParams`, `BedrockConverseResponse`, `BedrockError`, `__setBedrockFetchForTests`, `BedrockChatMessage`, `BedrockChatParams`, `BedrockChatResponse`, `AvailableBedrockModel`, `ClinicalConsensusParams`, `ClinicalConsensusResponse`, `UnifiedAIParams`, `UnifiedAIResponse`
   - *Imports*: `../../lib/geminiClient`, `./promptFramework`, `../../lib/authTokenProvider`
@@ -341,7 +376,7 @@
   - *Exports*: `CytochromeP450Clash`, `PharmacodynamicSynergy`, `BiochemicalClashAnalysis`, `calculateHeuristicClash`
   - *Imports*: `./nvidiaNimService`, `../../utils/aiUtils`
 - **[`src/services/ai/coachService.test.ts`](./src/services/ai/coachService.test.ts)**
-  - *Imports*: `./coachService`, `../../components/Common/CitationBadge`, `../../types/wearables`, `../biometricDiagnosticEngine`
+  - *Imports*: `./coachService`, `../../components/Common/CitationBadge`, `../../types/wearables`, `../clinical/biometricDiagnosticEngine`
 - **[`src/services/ai/coachService.ts`](./src/services/ai/coachService.ts)**
   - *Exports*: `COACH_SYSTEM_INSTRUCTION`, `buildCoachPromptAugmentation`, `CoachResponse`, `getCoachResponse`
   - *Imports*: `../../lib/geminiClient`, `../../types/ai`, `./contextService`, `./safetyGuardrail`, `./promptFramework...`
@@ -350,7 +385,7 @@
   - *Imports*: `./bedrockService`, `./nvidiaNimService`, `./promptFramework`, `../../utils/aiUtils`
 - **[`src/services/ai/contextService.ts`](./src/services/ai/contextService.ts)**
   - *Exports*: `getPatientContext`, `FormatContextOptions`, `formatContextForPrompt`
-  - *Imports*: `../../lib/firebase/firestore`, `../alertService`, `../../types/ai`, `../../types/medical`, `../../utils/dateUtils...`
+  - *Imports*: `../../lib/firebase/firestore`, `../clinical/alertService`, `../../types/ai`, `../../types/medical`, `../../utils/dateUtils...`
 - **[`src/services/ai/entityExtractorService.ts`](./src/services/ai/entityExtractorService.ts)**
   - *Exports*: `ExtractedClinicalEntities`, `extractClinicalEntities`
   - *Imports*: `../../lib/geminiClient`, `./promptFramework`, `../../utils/aiUtils`
@@ -367,10 +402,11 @@
   - *Exports*: `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, `NimChatMessage`, `NimCompletionParams`, `NimUsage`, `NimCompletionResponse`, `NimError`, `__setNimFetchForTests`
   - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/ai/promptFramework.ts`](./src/services/ai/promptFramework.ts)**
-  - *Exports*: `CORE_SYSTEM_PROMPT`, `OUTPUT_FORMAT_JSON`, `LabExtractionSchema`, `LabExtraction`, `normalizeObservation`, `GeminiQuotaError`, `GeminiInputError`, `GeminiTimeoutError`, `UnifiedLabValueSchema`, `UnifiedPrescriptionSchema`, `UnifiedExtractionResultSchema`, `UnifiedLabValue`, `UnifiedPrescription`, `UnifiedExtractionResult`
-  - *Imports*: `../../lib/geminiClient`, `../../utils/aiUtils`, `../../lib/firebase/config`, `../usageService`, `../cacheService`
+  - *Exports*: `CORE_SYSTEM_PROMPT`, `OUTPUT_FORMAT_JSON`, `LabExtractionSchema`, `LabExtraction`, `LAB_EXTRACTION_RESPONSE_SCHEMA`, `normalizeObservation`, `GeminiQuotaError`, `GeminiInputError`, `GeminiTimeoutError`, `UnifiedLabValueSchema`, `UnifiedPrescriptionSchema`, `UnifiedExtractionResultSchema`, `UnifiedLabValue`, `UnifiedPrescription`, `UnifiedExtractionResult`
+  - *Imports*: `../../lib/geminiClient`, `../../utils/aiUtils`, `../../lib/firebase/config`, `../billing/usageService`, `../cacheService`
 - **[`src/services/ai/regionalVoiceService.ts`](./src/services/ai/regionalVoiceService.ts)**
-  - *Exports*: `IndianLanguageOption`, `INDIAN_LANGUAGES`, `SpeechState`, `regionalVoiceService`
+  - *Exports*: `AudioPlaybackSource`, `IndianLanguageOption`, `INDIAN_LANGUAGES`, `SpeechState`, `regionalVoiceService`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/ai/safety/triage.ts`](./src/services/ai/safety/triage.ts)**
   - *Exports*: `TriageCategory`, `TriageResult`, `Helpline`, `EMERGENCY_HELPLINES`, `TRIAGE_PRIORITY`, `normalizeForTriage`, `triageMessage`, `EMERGENCY_TRANSCRIPT_HEADER`, `isEmergencyTranscript`, `buildEmergencyTranscript`
 - **[`src/services/ai/safetyGuardrail.test.ts`](./src/services/ai/safetyGuardrail.test.ts)**
@@ -399,7 +435,7 @@
   - *Imports*: `../../../lib/geminiClient`
 - **[`src/services/ai/specialists/loungePrompt.ts`](./src/services/ai/specialists/loungePrompt.ts)**
   - *Exports*: `LOUNGE_PROMPT_VERSION`, `IncomingReferralNote`, `LoungeSystemInstructionInput`, `LoungePatientDataInput`, `REFERRAL_PROTOCOL`, `SUMMARY_FORMAT_RULES`, `escapeDataBlockContent`, `buildLoungeSystemInstruction`, `buildPatientDataBlock`
-  - *Imports*: `../../../types/ai`, `../../lounge/pseudonymise`, `../../sourceGroundedService`, `./specialistFactory`, `./safetyCore`
+  - *Imports*: `../../../types/ai`, `../../lounge/pseudonymise`, `../../clinical/sourceGroundedService`, `./specialistFactory`, `./safetyCore`
 - **[`src/services/ai/specialists/nephrologist.ts`](./src/services/ai/specialists/nephrologist.ts)**
   - *Exports*: `getNephrologistPrompt`
   - *Imports*: `./safetyCore`
@@ -431,54 +467,102 @@
   - *Imports*: `../../../types/ai`, `./cardiologist`, `./endocrinologist`, `./neurologist`, `./gastroenterologist...`
 - **[`src/services/ai/voiceService.ts`](./src/services/ai/voiceService.ts)**
   - *Exports*: `VoiceServiceOptions`, `VoiceService`
-- **[`src/services/alertService.ts`](./src/services/alertService.ts)**
-  - *Exports*: `checkLabResultForAlerts`, `getConsolidatedAlerts`
-  - *Imports*: `../types/medical`, `../types/alerts`, `./medicationCheckService`
-- **[`src/services/auditLogService.ts`](./src/services/auditLogService.ts)**
-  - *Exports*: `AuditActionType`, `SecurityAuditRecord`, `getAuditLogs`, `clearAuditLogs`
-- **[`src/services/biomarkerTrajectoryService.ts`](./src/services/biomarkerTrajectoryService.ts)**
-  - *Exports*: `HistoricalPoint`, `TrajectoryDirection`, `TrajectoryRiskLevel`, `ForecastWindow`, `BiomarkerTrajectory`, `TrajectoryInput`, `computeBiomarkerTrajectory`
-  - *Imports*: `../utils/dateUtils`
-- **[`src/services/biometricDiagnosticEngine.stress.test.ts`](./src/services/biometricDiagnosticEngine.stress.test.ts)**
-  - *Imports*: `./biometricDiagnosticEngine`, `../types/wearables`, `../types/medical`
-- **[`src/services/biometricDiagnosticEngine.test.ts`](./src/services/biometricDiagnosticEngine.test.ts)**
-  - *Imports*: `./biometricDiagnosticEngine`, `../types/wearables`, `../types/medical`
-- **[`src/services/biometricDiagnosticEngine.ts`](./src/services/biometricDiagnosticEngine.ts)**
-  - *Exports*: `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, `BiometricDiagnosticCorrelation`, `evaluateBiometricDiagnosticCorrelation`
-  - *Imports*: `../types/wearables`, `../types/medical`
+- **[`src/services/billing/couponService.ts`](./src/services/billing/couponService.ts)**
+  - *Exports*: `CouponData`, `RedeemCouponResult`
+  - *Imports*: `../../lib/firebase/config`, `./usageService`, `../../utils/security`
+- **[`src/services/billing/razorpayService.ts`](./src/services/billing/razorpayService.ts)**
+  - *Exports*: `PaymentOrder`, `PaymentSuccessResult`, `loadRazorpayScript`
+- **[`src/services/billing/usageService.ts`](./src/services/billing/usageService.ts)**
+  - *Exports*: `UsageData`, `SubscriptionPlanId`, `UserSubscription`, `getUserSubscription`, `updateUserSubscription`, `checkCanUploadReport`, `getEstCost`, `markUserActive`, `trackUsage`, `trackStorageUsage`, `getUserUsageStats`, `getAllUsersUsage`, `syncGlobalStatsLive`
+  - *Imports*: `../../lib/firebase/config`, `../../utils/security`
 - **[`src/services/cacheService.ts`](./src/services/cacheService.ts)**
   - *Exports*: `CachedReport`
   - *Imports*: `../lib/firebase/firestore`
-- **[`src/services/couponService.ts`](./src/services/couponService.ts)**
-  - *Exports*: `CouponData`, `RedeemCouponResult`
-  - *Imports*: `../lib/firebase/config`, `./usageService`
-- **[`src/services/dpdpPaediatricService.ts`](./src/services/dpdpPaediatricService.ts)**
-  - *Exports*: `calculateAge`, `isMinor`, `createPaediatricConsent`, `validatePaediatricConsent`, `getPaediatricSafetyNotice`
-  - *Imports*: `../types/medical`
-- **[`src/services/drugInteractionService.ts`](./src/services/drugInteractionService.ts)**
+- **[`src/services/clinical/alertService.ts`](./src/services/clinical/alertService.ts)**
+  - *Exports*: `checkLabResultForAlerts`, `getConsolidatedAlerts`
+  - *Imports*: `../../types/medical`, `../../types/alerts`, `./medicationCheckService`
+- **[`src/services/clinical/biomarkerTrajectoryService.ts`](./src/services/clinical/biomarkerTrajectoryService.ts)**
+  - *Exports*: `HistoricalPoint`, `TrajectoryDirection`, `TrajectoryRiskLevel`, `ForecastWindow`, `BiomarkerTrajectory`, `TrajectoryInput`, `computeBiomarkerTrajectory`
+  - *Imports*: `../../utils/dateUtils`
+- **[`src/services/clinical/biometricDiagnosticEngine.stress.test.ts`](./src/services/clinical/biometricDiagnosticEngine.stress.test.ts)**
+  - *Imports*: `./biometricDiagnosticEngine`, `../../types/wearables`, `../../types/medical`
+- **[`src/services/clinical/biometricDiagnosticEngine.test.ts`](./src/services/clinical/biometricDiagnosticEngine.test.ts)**
+  - *Imports*: `./biometricDiagnosticEngine`, `../../types/wearables`, `../../types/medical`
+- **[`src/services/clinical/biometricDiagnosticEngine.ts`](./src/services/clinical/biometricDiagnosticEngine.ts)**
+  - *Exports*: `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, `BiometricDiagnosticCorrelation`, `evaluateBiometricDiagnosticCorrelation`
+  - *Imports*: `../../types/wearables`, `../../types/medical`
+- **[`src/services/clinical/clinicalSearchService.ts`](./src/services/clinical/clinicalSearchService.ts)**
+  - *Exports*: `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
+- **[`src/services/clinical/cloudFhirService.ts`](./src/services/clinical/cloudFhirService.ts)**
+  - *Exports*: `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`, `../../types/fhir`
+- **[`src/services/clinical/drugInteractionService.ts`](./src/services/clinical/drugInteractionService.ts)**
   - *Exports*: `RxCuiMatch`, `AdverseEventReaction`, `BlackBoxWarning`, `ClinicalCitation`, `OpenFdaAdverseEventSummary`, `EnrichedInteractionPair`, `EnrichedInteractionResult`, `CURATED_RXCUI_REGISTRY`, `CURATED_FDA_KNOWLEDGE_BASE`, `cleanDrugQuery`
-  - *Imports*: `./ai/biochemicalClashService`, `../types/health`, `./drugLabEngine`
-- **[`src/services/drugLabEngine.ts`](./src/services/drugLabEngine.ts)**
+  - *Imports*: `../ai/biochemicalClashService`, `../../types/health`, `./drugLabEngine`
+- **[`src/services/clinical/drugLabEngine.ts`](./src/services/clinical/drugLabEngine.ts)**
   - *Exports*: `LabBiomarker`, `DrugLabContraindication`, `BioRegimenSafetySummary`, `isMedInCategory`, `parseNumericValue`, `evaluateDrugLabContraindications`, `buildBioRegimenSafetySummary`
-  - *Imports*: `../types/health`
-- **[`src/services/emailNotificationService.ts`](./src/services/emailNotificationService.ts)**
-  - *Imports*: `../lib/firebase/config`
-- **[`src/services/fhirService.ts`](./src/services/fhirService.ts)**
+  - *Imports*: `../../types/health`
+- **[`src/services/clinical/environmentHealthService.ts`](./src/services/clinical/environmentHealthService.ts)**
+  - *Exports*: `AirQualityContext`, `AirQualityRequestOptions`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
+- **[`src/services/clinical/fhirService.ts`](./src/services/clinical/fhirService.ts)**
   - *Exports*: `FHIRResource`, `FHIRBundle`, `LoincMapping`, `LOINC_DICTIONARY`, `lookupLoincCode`, `mapProfileToPatient`, `mapLabToObservation`, `mapReportToDiagnosticReport`, `mapSbarToDocumentReference`, `exportToFhirBundle`, `validateFhirBundle`, `downloadFhirJson`, `convertToFHIRPatient`, `convertToFHIRObservation`, `convertReportToFHIRBundle`, `downloadFHIRBundle`
-  - *Imports*: `../types/fhir`, `./snomedService`
-- **[`src/services/foodInteractionService.ts`](./src/services/foodInteractionService.ts)**
+  - *Imports*: `../../types/fhir`, `./snomedService`
+- **[`src/services/clinical/foodInteractionService.ts`](./src/services/clinical/foodInteractionService.ts)**
   - *Exports*: `FoodSeverity`, `FoodContraindicationRule`, `DetectedFoodInteraction`, `FOOD_RULES`, `evaluateFoodInteractions`
-- **[`src/services/googleFormsService.ts`](./src/services/googleFormsService.ts)**
-  - *Exports*: `FormResponse`, `FormMetadata`, `getForm`, `getFormResponses`
-  - *Imports*: `../context/AuthContext`
-- **[`src/services/healthSyncService.ts`](./src/services/healthSyncService.ts)**
+- **[`src/services/clinical/healthSyncService.ts`](./src/services/clinical/healthSyncService.ts)**
   - *Exports*: `HealthProvider`, `HealthProviderConfig`, `HealthSyncState`, `SyncResult`, `getHealthSyncState`, `saveHealthSyncState`, `HealthPermissions`, `DEFAULT_PERMISSIONS`, `getHealthPermissions`, `saveHealthPermissions`, `parseAppleHealthExport`, `parseGoogleHealthExport`
-  - *Imports*: `../types/wearables`, `../lib/firebase/firestore`, `./wearableService`
+  - *Imports*: `../../types/wearables`, `../../lib/firebase/firestore`, `./wearableService`
+- **[`src/services/clinical/medicationCheckService.ts`](./src/services/clinical/medicationCheckService.ts)**
+  - *Exports*: `checkMedicationInteractions`
+  - *Imports*: `../../types/medical`, `../../types/alerts`, `../../lib/medicationInteractionDB`
+- **[`src/services/clinical/medicationService.ts`](./src/services/clinical/medicationService.ts)**
+  - *Imports*: `../../types/health`, `../../lib/firebase/config`, `../ai/promptFramework`, `./drugInteractionService`
+- **[`src/services/clinical/organHealthService.ts`](./src/services/clinical/organHealthService.ts)**
+  - *Exports*: `OrganSystemKey`, `OrganHealthStatus`, `OrganSystemScore`, `OrganHealthOverview`, `LabObservationItem`, `calculateOrganSystemScores`
+- **[`src/services/clinical/snomedService.ts`](./src/services/clinical/snomedService.ts)**
+  - *Exports*: `SnomedConcept`, `SNOMED_DICTIONARY`, `getSnomedCoding`, `mapToSnomedCodeableConcepts`
+- **[`src/services/clinical/sourceGroundedService.ts`](./src/services/clinical/sourceGroundedService.ts)**
+  - *Exports*: `MedicalSource`, `getSourceForMarker`, `UrgencyInfo`, `getUrgencyAndNextStep`, `ClinicalGuideline`, `CLINICAL_GUIDELINES`, `lookupRelevantGuidelines`, `buildGuidelinePromptAugmentation`
+- **[`src/services/clinical/wearableService.stress.test.ts`](./src/services/clinical/wearableService.stress.test.ts)**
+  - *Imports*: `./wearableService`, `../../types/wearables`
+- **[`src/services/clinical/wearableService.test.ts`](./src/services/clinical/wearableService.test.ts)**
+  - *Imports*: `./wearableService`, `../../types/wearables`
+- **[`src/services/clinical/wearableService.ts`](./src/services/clinical/wearableService.ts)**
+  - *Exports*: `CLINICAL_BOUNDS`, `calculateSleepScore`, `generateMockTelemetry`, `parseRawTelemetryStream`, `subscribeToWearableTelemetry`, `extractBiometricSamples`, `persistTelemetryToLocal`, `loadPersistedTelemetry`, `clearPersistedTelemetry`
+  - *Imports*: `../../types/wearables`
+- **[`src/services/export/integrationService.ts`](./src/services/export/integrationService.ts)**
+  - *Exports*: `exportToCSV`, `exportToFHIR`
+  - *Imports*: `../clinical/fhirService`
+- **[`src/services/export/opdConsultationPdfService.ts`](./src/services/export/opdConsultationPdfService.ts)**
+  - *Exports*: `OpdPdfInputData`
+  - *Imports*: `../integrations/abdmService`
+- **[`src/services/export/pdfExportService.ts`](./src/services/export/pdfExportService.ts)**
+  - *Exports*: `exportToPDF`, `generateTrendNarrative`, `SBAROutput`, `TrendSummary`, `LabObservation`
+  - *Imports*: `../../lib/geminiClient`, `../ai/promptFramework`, `../../utils/aiUtils`
+- **[`src/services/export/phlebotomyRequisitionPdfService.ts`](./src/services/export/phlebotomyRequisitionPdfService.ts)**
+  - *Exports*: `PhlebotomySlipOptions`
+  - *Imports*: `../integrations/labBookingService`
+- **[`src/services/export/qrCodeService.ts`](./src/services/export/qrCodeService.ts)**
+  - *Exports*: `ShareOptions`, `generateShareLink`
+  - *Imports*: `../../lib/firebase/config`
+- **[`src/services/export/sbarGenerationService.ts`](./src/services/export/sbarGenerationService.ts)**
+  - *Exports*: `generateSBAR`
+  - *Imports*: `../../types/medical`, `../../lib/geminiClient`, `../ai/contextService`, `../cacheService`, `../../lib/firebase/config...`
+- **[`src/services/integrations/abdmService.ts`](./src/services/integrations/abdmService.ts)**
+  - *Exports*: `generateScanAndShareQrPayload`, `DEFAULT_CARE_CONTEXTS`, `DEFAULT_CONSENT_REQUESTS`, `getAbdmProfile`, `saveAbdmProfile`, `disconnectAbdm`, `getLinkedCareContexts`, `saveLinkedCareContexts`, `getConsentRequests`, `saveConsentRequests`, `formatAbhaNumber`, `generateQrCodePayload`, `generateDataProvenanceReceipt`, `downloadProvenanceReceiptJson`
+  - *Imports*: `../../types/abdm`, `../clinical/fhirService`
+- **[`src/services/integrations/emailNotificationService.ts`](./src/services/integrations/emailNotificationService.ts)**
+  - *Imports*: `../../lib/firebase/config`
+- **[`src/services/integrations/googleFormsService.ts`](./src/services/integrations/googleFormsService.ts)**
+  - *Exports*: `FormResponse`, `FormMetadata`, `getForm`, `getFormResponses`
+  - *Imports*: `../../context/AuthContext`
 - **[`src/services/integrations/labBookingService.ts`](./src/services/integrations/labBookingService.ts)**
   - *Exports*: `LabPartnerId`, `LabPartnerInfo`, `LAB_PARTNERS`, `LabPackage`, `LAB_PACKAGES_CATALOG`, `LabBookingRequest`, `LabBookingConfirmation`, `getAvailableLabPackages`, `findRecommendedPackagesForBiomarkers`, `checkPincodeServiceability`
-- **[`src/services/integrationService.ts`](./src/services/integrationService.ts)**
-  - *Exports*: `exportToCSV`, `exportToFHIR`
-  - *Imports*: `./fhirService`
+- **[`src/services/integrations/measurementProtocolService.ts`](./src/services/integrations/measurementProtocolService.ts)**
+  - *Exports*: `GA_MEASUREMENT_ID`, `getGaApiSecret`, `GA_API_SECRET`, `MeasurementProtocolEvent`, `SendTelemetryOptions`, `getOrCreateClientId`
+  - *Imports*: `../../utils/analytics`
 - **[`src/services/lounge/loungeConsent.ts`](./src/services/lounge/loungeConsent.ts)**
   - *Exports*: `LOUNGE_CONSENT_PURPOSE`, `LOUNGE_CONSENT_VERSION`, `LOUNGE_CONSENT_DISCLOSURES`, `LoungeConsentRecord`, `isLoungeConsentCurrent`, `canSubmitLoungeConsent`
   - *Imports*: `../../lib/firebase/config`
@@ -489,63 +573,28 @@
   - *Imports*: `../../lib/firebase/config`, `../ai/specialists/specialistFactory`, `./loungeMessageModel`
 - **[`src/services/lounge/pseudonymise.ts`](./src/services/lounge/pseudonymise.ts)**
   - *Exports*: `REDACTION`, `redactIdentifiers`, `firstNameOnly`, `pseudonymiseName`, `pseudonymiseRecordText`
-- **[`src/services/measurementProtocolService.ts`](./src/services/measurementProtocolService.ts)**
-  - *Exports*: `GA_MEASUREMENT_ID`, `getGaApiSecret`, `GA_API_SECRET`, `MeasurementProtocolEvent`, `SendTelemetryOptions`, `getOrCreateClientId`
-  - *Imports*: `../utils/analytics`
-- **[`src/services/medicationCheckService.ts`](./src/services/medicationCheckService.ts)**
-  - *Exports*: `checkMedicationInteractions`
-  - *Imports*: `../types/medical`, `../types/alerts`, `../lib/medicationInteractionDB`
-- **[`src/services/medicationService.ts`](./src/services/medicationService.ts)**
-  - *Imports*: `../types/health`, `../lib/firebase/config`, `./ai/promptFramework`, `./drugInteractionService`
-- **[`src/services/opdConsultationPdfService.ts`](./src/services/opdConsultationPdfService.ts)**
-  - *Exports*: `OpdPdfInputData`
-  - *Imports*: `./abdmService`
-- **[`src/services/organHealthService.ts`](./src/services/organHealthService.ts)**
-  - *Exports*: `OrganSystemKey`, `OrganHealthStatus`, `OrganSystemScore`, `OrganHealthOverview`, `LabObservationItem`, `calculateOrganSystemScores`
-- **[`src/services/pdfExportService.ts`](./src/services/pdfExportService.ts)**
-  - *Exports*: `exportToPDF`, `generateTrendNarrative`, `SBAROutput`, `TrendSummary`, `LabObservation`
-  - *Imports*: `../lib/geminiClient`, `./ai/promptFramework`, `../utils/aiUtils`
-- **[`src/services/phlebotomyRequisitionPdfService.ts`](./src/services/phlebotomyRequisitionPdfService.ts)**
-  - *Exports*: `PhlebotomySlipOptions`
-  - *Imports*: `./integrations/labBookingService`
-- **[`src/services/qrCodeService.ts`](./src/services/qrCodeService.ts)**
-  - *Exports*: `ShareOptions`, `generateShareLink`
-  - *Imports*: `../lib/firebase/config`
-- **[`src/services/razorpayService.ts`](./src/services/razorpayService.ts)**
-  - *Exports*: `PaymentOrder`, `PaymentSuccessResult`, `loadRazorpayScript`
+- **[`src/services/privacy/auditLogService.ts`](./src/services/privacy/auditLogService.ts)**
+  - *Exports*: `AuditActionType`, `SecurityAuditRecord`, `getAuditLogs`, `clearAuditLogs`
+  - *Imports*: `../../lib/firebase/config`
+- **[`src/services/privacy/dpdpPaediatricService.ts`](./src/services/privacy/dpdpPaediatricService.ts)**
+  - *Exports*: `calculateAge`, `isMinor`, `createPaediatricConsent`, `validatePaediatricConsent`, `getPaediatricSafetyNotice`
+  - *Imports*: `../../lib/firebase/config`, `../../types/medical`
+- **[`src/services/privacy/zeroKnowledgeCryptoService.ts`](./src/services/privacy/zeroKnowledgeCryptoService.ts)**
+  - *Exports*: `EncryptedPayload`
 - **[`src/services/reminderService.ts`](./src/services/reminderService.ts)**
   - *Exports*: `checkAppointmentsForReminders`, `generateRemindersFromAlerts`
   - *Imports*: `../types/health`, `../types/alerts`, `../lib/firebase/config`
-- **[`src/services/sbarGenerationService.ts`](./src/services/sbarGenerationService.ts)**
-  - *Exports*: `generateSBAR`
-  - *Imports*: `../types/medical`, `../lib/geminiClient`, `./ai/contextService`, `./cacheService`, `../lib/firebase/config...`
-- **[`src/services/snomedService.ts`](./src/services/snomedService.ts)**
-  - *Exports*: `SnomedConcept`, `SNOMED_DICTIONARY`, `getSnomedCoding`, `mapToSnomedCodeableConcepts`
-- **[`src/services/sourceGroundedService.ts`](./src/services/sourceGroundedService.ts)**
-  - *Exports*: `MedicalSource`, `getSourceForMarker`, `UrgencyInfo`, `getUrgencyAndNextStep`, `ClinicalGuideline`, `CLINICAL_GUIDELINES`, `lookupRelevantGuidelines`, `buildGuidelinePromptAugmentation`
 - **[`src/services/uploadPipeline.ts`](./src/services/uploadPipeline.ts)**
   - *Exports*: `UploadPipelineResult`, `executeFullUploadPipeline`
-  - *Imports*: `./ai/promptFramework`, `../lib/firebase/firestore`, `../utils/trendAnalysis`, `./alertService`, `../types/medical...`
-- **[`src/services/usageService.ts`](./src/services/usageService.ts)**
-  - *Exports*: `UsageData`, `SubscriptionPlanId`, `UserSubscription`, `getUserSubscription`, `updateUserSubscription`, `checkCanUploadReport`, `getEstCost`, `markUserActive`, `trackUsage`, `trackStorageUsage`, `getUserUsageStats`, `getAllUsersUsage`, `syncGlobalStatsLive`
-  - *Imports*: `../lib/firebase/config`
-- **[`src/services/wearableService.stress.test.ts`](./src/services/wearableService.stress.test.ts)**
-  - *Imports*: `./wearableService`, `../types/wearables`
-- **[`src/services/wearableService.test.ts`](./src/services/wearableService.test.ts)**
-  - *Imports*: `./wearableService`, `../types/wearables`
-- **[`src/services/wearableService.ts`](./src/services/wearableService.ts)**
-  - *Exports*: `CLINICAL_BOUNDS`, `calculateSleepScore`, `generateMockTelemetry`, `parseRawTelemetryStream`, `subscribeToWearableTelemetry`, `extractBiometricSamples`, `persistTelemetryToLocal`, `loadPersistedTelemetry`, `clearPersistedTelemetry`
-  - *Imports*: `../types/wearables`
-- **[`src/services/zeroKnowledgeCryptoService.ts`](./src/services/zeroKnowledgeCryptoService.ts)**
-  - *Exports*: `EncryptedPayload`
+  - *Imports*: `./ai/promptFramework`, `../lib/firebase/firestore`, `../utils/trendAnalysis`, `./clinical/alertService`, `../types/medical...`
 
 ### 🔄 React Context Providers
 - **[`src/context/AlertsContext.tsx`](./src/context/AlertsContext.tsx)**
   - *Exports*: `AlertsProvider`, `useAlerts`
-  - *Imports*: `./AuthContext`, `./ProfileContext`, `../lib/firebase/firestore`, `../types/alerts`, `../services/alertService...`
+  - *Imports*: `./AuthContext`, `./ProfileContext`, `../lib/firebase/firestore`, `../types/alerts`, `../services/clinical/alertService...`
 - **[`src/context/AuthContext.tsx`](./src/context/AuthContext.tsx)**
   - *Exports*: `getAccessToken`, `AuthContext`, `AuthProvider`, `useAuth`
-  - *Imports*: `../lib/firebase/config`, `../services/usageService`
+  - *Imports*: `../lib/firebase/config`, `../services/billing/usageService`
 - **[`src/context/ProfileContext.tsx`](./src/context/ProfileContext.tsx)**
   - *Exports*: `Profile`, `ProfileContext`, `ProfileProvider`, `useProfile`
   - *Imports*: `./AuthContext`, `../lib/firebase/config`, `../types/medical`, `../data/sandboxDemoData`
@@ -562,19 +611,21 @@
 ### 🪝 Custom Hooks
 - **[`src/hooks/clinicalContextScope.ts`](./src/hooks/clinicalContextScope.ts)**
   - *Exports*: `ProfileScopedRecord`, `ProfileLike`, `ScopedMedication`, `ClinicalDocumentData`, `toMillis`, `resolvePrimaryProfileId`, `belongsToProfile`, `scopeToProfile`, `selectActiveMedications`, `extractLabBiomarkers`, `scopeMedicationsForProfile`, `scopeInteractionsToMedications`
-  - *Imports*: `../types/health`, `../services/drugLabEngine`
+  - *Imports*: `../types/health`, `../services/clinical/drugLabEngine`
 - **[`src/hooks/useClinicalContext.ts`](./src/hooks/useClinicalContext.ts)**
   - *Exports*: `useClinicalContext`
-  - *Imports*: `../context/ProfileContext`, `../context/AuthContext`, `../utils/calculateBMI`, `../services/googleFormsService`, `../lib/firebase/config...`
+  - *Imports*: `../context/ProfileContext`, `../context/AuthContext`, `../utils/calculateBMI`, `../services/integrations/googleFormsService`, `../lib/firebase/config...`
 - **[`src/hooks/useCoach.ts`](./src/hooks/useCoach.ts)**
   - *Exports*: `useCoach`
-  - *Imports*: `../services/ai/coachService`, `../services/ai/contextService`, `../services/ai/safetyGuardrail`, `../types/ai`, `../types/medical...`
+  - *Imports*: `../services/ai/coachService`, `../services/ai/contextService`, `../services/ai/safetyGuardrail`, `../services/privacy/dpdpPaediatricService`, `../types/ai...`
+- **[`src/hooks/useGraphicsTier.ts`](./src/hooks/useGraphicsTier.ts)**
+  - *Exports*: `GraphicsTier`, `GraphicsEnvironment`, `detectGraphicsTier`, `useGraphicsTier`
 - **[`src/hooks/useTurnstile.ts`](./src/hooks/useTurnstile.ts)**
   - *Exports*: `UseTurnstileOptions`, `UseTurnstileReturn`, `useTurnstile`
   - *Imports*: `../lib/turnstileTokenProvider`
 - **[`src/hooks/useWearableTelemetry.ts`](./src/hooks/useWearableTelemetry.ts)**
   - *Exports*: `UseWearableTelemetryResult`, `useWearableTelemetry`
-  - *Imports*: `../context/AuthContext`, `../lib/firebase/firestore`, `../services/wearableService`, `../services/healthSyncService`, `../types/wearables`
+  - *Imports*: `../context/AuthContext`, `../lib/firebase/firestore`, `../services/clinical/wearableService`, `../services/clinical/healthSyncService`, `../types/wearables`
 
 ### 📐 TypeScript Schemas & Types
 - **[`src/types/abdm.ts`](./src/types/abdm.ts)**
@@ -609,6 +660,8 @@
 - **[`src/lib/geminiUtils.ts`](./src/lib/geminiUtils.ts)**
   - *Exports*: `Type`
   - *Imports*: `./geminiClient`
+- **[`src/lib/landingAnalytics.ts`](./src/lib/landingAnalytics.ts)**
+  - *Exports*: `LandingAnalyticsEvent`, `trackLandingEvent`
 - **[`src/lib/logger.ts`](./src/lib/logger.ts)**
   - *Exports*: `logger`
 - **[`src/lib/medicationInteractionDB.ts`](./src/lib/medicationInteractionDB.ts)**
@@ -617,6 +670,11 @@
   - *Exports*: `PretextPrepared`, `prepareText`, `measureHeight`, `measureWidth`, `measureLines`
 - **[`src/lib/pwa.ts`](./src/lib/pwa.ts)**
   - *Exports*: `registerServiceWorker`, `isStandalone`, `isIOS`, `isAndroid`
+- **[`src/lib/three/anatomy.ts`](./src/lib/three/anatomy.ts)**
+  - *Exports*: `AnatomySex`, `NIH_ANATOMY_GLB_PATH`, `NIH_ANATOMY_GLB_FALLBACK_PATH`, `NIH_ANATOMY_MODELS`, `getAnatomyGlbPaths`, `AnatomicalMeshMeta`, `ANATOMICAL_ORGAN_MAP`, `VALID_ANATOMY_MESH_NAMES`, `XRAY_VERTEX_SHADER`, `XRAY_FRAGMENT_SHADER`, `BodyShellUniforms`, `createBodyShellMaterial`, `extractNormalizedGeometry`
+  - *Imports*: `../../services/clinical/organHealthService`
+- **[`src/lib/three/atlasEffects.ts`](./src/lib/three/atlasEffects.ts)**
+  - *Exports*: `computeCardiacPulse`, `computeBreathScale`, `ProjectedPoint2D`, `projectWorldToScreen`, `createOrganHaloSprite`, `createHolographicPedestal`, `createAmbientParticles`
 - **[`src/lib/turnstileTokenProvider.ts`](./src/lib/turnstileTokenProvider.ts)**
   - *Exports*: `TurnstileTokenProvider`, `setTurnstileTokenProvider`, `setCachedTurnstileToken`, `hasTurnstileTokenProvider`
 - **[`src/lib/utils.ts`](./src/lib/utils.ts)**
@@ -631,16 +689,13 @@
   - *Exports*: `calculateBMI`
 - **[`src/utils/dateUtils.ts`](./src/utils/dateUtils.ts)**
   - *Exports*: `parseSafeTimestamp`
-- **[`src/utils/geminiClient.ts`](./src/utils/geminiClient.ts)**
-  - *Exports*: `default`
-  - *Imports*: `../lib/geminiClient`
 - **[`src/utils/recaptcha.ts`](./src/utils/recaptcha.ts)**
   - *Exports*: `getRecaptchaToken`, `__resetRecaptchaStateForTests`
 - **[`src/utils/reportComparison.ts`](./src/utils/reportComparison.ts)**
   - *Exports*: `ComparisonRow`, `compareReports`
   - *Imports*: `./trendAnalysis`
 - **[`src/utils/security.ts`](./src/utils/security.ts)**
-  - *Exports*: `sanitizeHref`, `isSafeUrl`
+  - *Exports*: `sanitizeHref`, `isSafeUrl`, `normalizeEmail`, `normalizeText`
 - **[`src/utils/trendAnalysis.ts`](./src/utils/trendAnalysis.ts)**
   - *Exports*: `CLINICAL_STABILITY_THRESHOLDS`, `TrendSummary`, `computeTrend`, `computeAllTrends`, `formatTrendForPrompt`
   - *Imports*: `../types/health`
@@ -651,7 +706,7 @@
 ### ⚙️ Configuration
 - **[`src/App.tsx`](./src/App.tsx)**
   - *Exports*: `App`, `default`
-  - *Imports*: `./components/LandingPage/LandingPage`, `./components/Auth/AuthLoginModal`, `./lib/firebase/config`, `./components/Onboarding/SplashScreen`, `./components/Onboarding/PostLoginTransition...`
+  - *Imports*: `./context/AuthContext`, `./components/LandingPage/LandingPage`
 - **[`src/data/avatars/avatarPresets.ts`](./src/data/avatars/avatarPresets.ts)**
   - *Exports*: `AvatarExpression`, `AvatarAnimationState`, `AvatarHeadShape`, `AvatarHairStyle`, `AvatarAccessory`, `AvatarEyeStyle`, `AvatarPalette`, `AvatarGeometry`, `ProceduralAvatarDefinition`, `PaediatricAvatarConfig`, `SKIN_TONE_OPTIONS`, `AURA_AVATAR_DEFINITION`, `SPECIALIST_AVATARS`, `PAEDIATRIC_AVATAR_PRESETS`, `resolveProfileAvatar`
   - *Imports*: `../../types/ai`
@@ -660,6 +715,9 @@
   - *Imports*: `../types/medical`
 - **[`src/main.tsx`](./src/main.tsx)**
   - *Imports*: `./lib/pwa`, `./App`, `./context/AuthContext`, `./context/ProfileContext`, `./context/AlertsContext...`
+- **[`src/MainApp.tsx`](./src/MainApp.tsx)**
+  - *Exports*: `MainApp`, `default`
+  - *Imports*: `./components/Auth/AuthLoginModal`, `./components/Onboarding/SplashScreen`, `./components/Onboarding/PostLoginTransition`, `./context/AuthContext`, `./context/ProfileContext...`
 - **[`src/vite-env.d.ts`](./src/vite-env.d.ts)**
 
 ## 🔗 Key Data Flow Relationships

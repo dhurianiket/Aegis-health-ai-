@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { setAuthTokenProvider } from "../../lib/authTokenProvider";
-import { fetchLocalAirQuality } from "../environmentHealthService";
+import { fetchLocalAirQuality } from "../clinical/environmentHealthService";
 
 describe("environmentHealthService", () => {
   beforeEach(() => {

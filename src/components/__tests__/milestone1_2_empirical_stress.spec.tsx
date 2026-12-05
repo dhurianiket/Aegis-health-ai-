@@ -19,8 +19,8 @@ import {
   PLAIN_ENGLISH_EXPLANATIONS,
   LabReport,
 } from '../LabReports/VisualLabReportCard';
-import { calculateOrganSystemScores } from '../../services/organHealthService';
-import { exportToFhirBundle, validateFhirBundle, downloadFhirJson } from '../../services/fhirService';
+import { calculateOrganSystemScores } from '../../services/clinical/organHealthService';
+import { exportToFhirBundle, validateFhirBundle, downloadFhirJson } from '../../services/clinical/fhirService';
 
 describe('Milestone 1 Empirical Stress: HolographicBodyScanner (3D Anatomical Body & Organ Scanner)', () => {
   beforeEach(() => {

@@ -1,4 +1,46 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Strictly Validated Collections)
+// ===============================================================
+//
+// Collection: users/{userId}/profiles/{profileId}/specialistChats/{chatId}/messages/{messageId}
+//   - role: string ('user' | 'assistant', required)
+//   - content: string (<= 20000 chars, required)
+//   - createdAt: timestamp (required)
+//   - expireAt: timestamp (> createdAt, <= createdAt + 400d, required)
+//   - seq: int (0..99999, required)
+//   - schemaVersion: int (== 2, required)
+//   - kind: string ('triage', optional)
+//
+// Collection: users/{userId}/profiles/{profileId}/consents/{purpose}
+//   - purpose: string (== 'specialist_lounge_ai', required)
+//   - version: string (1..40 chars, required)
+//   - accepted: bool (== true, required)
+//   - isMinorProfile: bool (required)
+//   - guardianConfirmed: bool (true if isMinorProfile, required)
+//   - acceptedAt: timestamp (== request.time, required)
+//
+// Collection: users/{userId}/auditLogs/{logId}  [Append-only, immutable]
+//   - action: string (1..100 chars, required)
+//   - resourceId: string (1..200 chars, required)
+//   - timestamp: timestamp (== request.time, required)
+//   - actor: string (== userId, required)
+//   - details: string (<= 1000 chars, optional)
+//   - sha256Checksum: string (== 64 chars, optional)
+//   - previousHash: string (<= 64 chars, optional)
+//   - source: string (<= 64 chars, optional)
+//
+// Collection: users/{userId}/erasureRequests/{requestId}  [DPDP Act 2023 Sec 12]
+//   - receiptId: string (1..80 chars, required)
+//   - profileId: string (1..128 chars, required)
+//   - requestedAt: timestamp (== request.time, required)
+//   - scheduledEraseAt: timestamp (>= request.time, <= request.time + 73h, required)
+//   - status: string (== 'PENDING_SCHEDULED_PURGE' on create, required)
+//   - mode: string ('scheduled_72h' | 'immediate', optional)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -12,7 +54,9 @@ service cloud.firestore {
 
     function isStrictlyValidatedPath(p) {
       return string(p).matches('^/?profiles/[^/]+/specialistChats/[^/]+/messages/[^/]+$')
-        || string(p).matches('^/?profiles/[^/]+/consents/[^/]+$');
+        || string(p).matches('^/?profiles/[^/]+/consents/[^/]+$')
+        || string(p).matches('^/?auditLogs/[^/]+$')
+        || string(p).matches('^/?erasureRequests/[^/]+$');
     }
 
     function isValidLoungeMessage(d) {
@@ -40,6 +84,32 @@ service cloud.firestore {
         && d.acceptedAt == request.time;
     }
 
+    function isValidAuditLog(userId, d) {
+      return d.keys().hasAll(['action', 'resourceId', 'timestamp', 'actor'])
+        && d.keys().hasOnly(['action', 'resourceId', 'timestamp', 'actor', 'details', 'sha256Checksum', 'previousHash', 'source'])
+        && d.actor is string && d.actor == userId
+        && d.action is string && d.action.size() > 0 && d.action.size() <= 100
+        && d.resourceId is string && d.resourceId.size() > 0 && d.resourceId.size() <= 200
+        && d.timestamp is timestamp && d.timestamp == request.time
+        && (!('details' in d) || (d.details is string && d.details.size() <= 1000))
+        && (!('sha256Checksum' in d) || (d.sha256Checksum is string && d.sha256Checksum.size() == 64))
+        && (!('previousHash' in d) || (d.previousHash is string && d.previousHash.size() <= 64))
+        && (!('source' in d) || (d.source is string && d.source.size() <= 64));
+    }
+
+    function isValidErasureRequest(d) {
+      return d.keys().hasAll(['receiptId', 'profileId', 'requestedAt', 'scheduledEraseAt', 'status'])
+        && d.keys().hasOnly(['receiptId', 'profileId', 'requestedAt', 'scheduledEraseAt', 'status', 'mode'])
+        && d.receiptId is string && d.receiptId.size() > 0 && d.receiptId.size() <= 80
+        && d.profileId is string && d.profileId.size() > 0 && d.profileId.size() <= 128
+        && d.requestedAt is timestamp && d.requestedAt == request.time
+        && d.scheduledEraseAt is timestamp
+        && d.scheduledEraseAt >= request.time
+        && d.scheduledEraseAt <= request.time + duration.value(73, 'h')
+        && d.status == 'PENDING_SCHEDULED_PURGE'
+        && (!('mode' in d) || d.mode in ['scheduled_72h', 'immediate']);
+    }
+
     // User root document and recursively all its nested subcollections
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
@@ -60,6 +130,23 @@ service cloud.firestore {
       match /profiles/{profileId}/consents/{purpose} {
         allow read, delete: if isOwner(userId) || isAdmin();
         allow create, update: if isOwner(userId) && isValidConsent(purpose, request.resource.data);
+      }
+
+      // Append-only immutable audit logs: owner may append valid server-timestamped
+      // records and read them; neither owner nor client admin may update or delete.
+      match /auditLogs/{logId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidAuditLog(userId, request.resource.data);
+        allow update, delete: if false;
+      }
+
+      // DPDP Act 2023 Sec 12 right-to-erasure requests: owner may create a valid
+      // pending request within the 72h (+1h skew) SLA window and read receipts;
+      // only admins may update status or delete.
+      match /erasureRequests/{requestId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidErasureRequest(request.resource.data);
+        allow update, delete: if isAdmin();
       }
 
       // Everything else under the user: owner/admin. Writes to the strictly

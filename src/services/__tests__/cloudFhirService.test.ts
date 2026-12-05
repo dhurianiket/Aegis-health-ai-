@@ -4,7 +4,7 @@ import {
   syncFhirBundleToCloud,
   getCloudFhirStatus,
   deleteCloudFhirRecords,
-} from "../cloudFhirService";
+} from "../clinical/cloudFhirService";
 import type { FhirBundle } from "../../types/fhir";
 
 const SAMPLE_BUNDLE: FhirBundle = {

@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 // User-facing copy and prompts must not present the AI as a doctor.
 const FILES = [
   "src/services/ai/coachService.ts",
-  "src/services/sbarGenerationService.ts",
+  "src/services/export/sbarGenerationService.ts",
   "src/services/ai/promptFramework.ts",
   "src/components/LandingPage/LandingPage.tsx",
   "src/components/AIHelper/ChatCoach.tsx",

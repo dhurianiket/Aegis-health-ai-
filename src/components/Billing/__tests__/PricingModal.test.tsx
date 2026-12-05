@@ -9,7 +9,7 @@ vi.mock('../../../context/AuthContext', () => ({
   }),
 }));
 
-vi.mock('../../../services/razorpayService', () => ({
+vi.mock('../../../services/billing/razorpayService', () => ({
   initiateRazorpayPayment: vi.fn().mockImplementation((order, userInfo, onSuccess) => {
     onSuccess({
       razorpay_payment_id: 'pay_mock_123',
@@ -20,7 +20,7 @@ vi.mock('../../../services/razorpayService', () => ({
   }),
 }));
 
-vi.mock('../../../services/usageService', () => ({
+vi.mock('../../../services/billing/usageService', () => ({
   updateUserSubscription: vi.fn().mockResolvedValue({
     planId: 'b2c_monthly',
     planName: 'Aegis Pro Monthly',

@@ -32,7 +32,7 @@ import { HeroMetric } from "./HeroMetric";
 import SkeletonLoader, { DashboardSkeleton } from "../ui/SkeletonLoader";
 import { SpotlightCard } from "../ui/SpotlightCard";
 import { parseSafeTimestamp } from "../../utils/dateUtils";
-import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/sourceGroundedService";
+import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/clinical/sourceGroundedService";
 import { useWearableTelemetry } from "../../hooks/useWearableTelemetry";
 
 // Lazy-loaded components for faster initial dashboard render
@@ -67,7 +67,7 @@ import RemindersWidget from "./RemindersWidget";
 import VisitPrepWidget from "./VisitPrepWidget";
 import { FirstTimeClinicalOnboardingModal } from "../Onboarding/FirstTimeClinicalOnboardingModal";
 import { AbdmScanShareModal } from "../ABDM/AbdmScanShareModal";
-import { getAbdmProfile, AbhaProfile } from "../../services/abdmService";
+import { getAbdmProfile, AbhaProfile } from "../../services/integrations/abdmService";
 import { DEMO_DOCUMENTS, DEMO_HEALTH_SCORES, DEMO_INSIGHTS } from "../../data/sandboxDemoData";
 
 const ATTENTION_STATUSES = new Set(["high", "abnormal", "low", "critical"]);

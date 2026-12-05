@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { checkCanUploadReport, getUserSubscription } from '../../../services/usageService';
+import { checkCanUploadReport, getUserSubscription } from '../../../services/billing/usageService';
 
 vi.mock('../../../lib/firebase/config', () => ({
   db: {},

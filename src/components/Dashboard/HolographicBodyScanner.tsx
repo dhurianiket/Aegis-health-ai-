@@ -24,7 +24,7 @@ import {
   OrganSystemScore,
   OrganSystemKey,
   LabObservationItem,
-} from '../../services/organHealthService';
+} from '../../services/clinical/organHealthService';
 import { WearableBiometrics } from '../../types/wearables';
 import { ThreeBodyScanner3D } from './ThreeBodyScanner3D';
 import type { AnatomySex } from '../../lib/three/anatomy';

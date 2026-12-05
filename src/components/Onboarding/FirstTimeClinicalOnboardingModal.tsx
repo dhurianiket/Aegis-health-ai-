@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Gender, UserProfile } from '../../types/medical';
 import { useProfile } from '../../context/ProfileContext';
-import { calculateAge, isMinor, createPaediatricConsent } from '../../services/dpdpPaediatricService';
+import { calculateAge, isMinor, createPaediatricConsent } from '../../services/privacy/dpdpPaediatricService';
 import { updateProfile as updateFirebaseUserProfile } from 'firebase/auth';
 import { auth } from '../../lib/firebase/config';
 

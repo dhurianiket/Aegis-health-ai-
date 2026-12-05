@@ -2,11 +2,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { useProfile } from '../context/ProfileContext';
 import { useAuth } from '../context/AuthContext';
 import { calculateBMI } from '../utils/calculateBMI';
-import { getForm, getFormResponses } from '../services/googleFormsService';
+import { getForm, getFormResponses } from '../services/integrations/googleFormsService';
 import { db } from '../lib/firebase/config';
 import { collection, query, where, onSnapshot, type Query, type DocumentData } from 'firebase/firestore';
 
-import { evaluateDrugLabContraindications, LabBiomarker } from '../services/drugLabEngine';
+import { evaluateDrugLabContraindications, LabBiomarker } from '../services/clinical/drugLabEngine';
 import {
   resolvePrimaryProfileId,
   selectActiveMedications,

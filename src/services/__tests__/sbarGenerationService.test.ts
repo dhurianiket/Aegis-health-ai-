@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { generateSBAR } from "../sbarGenerationService";
+import { generateSBAR } from "../export/sbarGenerationService";
 import { MedicationStatus } from "../../types/medical";
 
 // Mock the AI SDK

@@ -2,9 +2,9 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useProfile } from "../../context/ProfileContext";
 import { getDocuments } from "../../lib/firebase/firestore";
-import { generateSBAR } from "../../services/sbarGenerationService";
+import { generateSBAR } from "../../services/export/sbarGenerationService";
 import { parseSafeTimestamp } from "../../utils/dateUtils";
-import { generateDoctorReport, SBAROutput, TrendSummary, LabObservation } from "../../services/pdfExportService";
+import { generateDoctorReport, SBAROutput, TrendSummary, LabObservation } from "../../services/export/pdfExportService";
 import { format } from "date-fns";
 import {
   FileText,
@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { logAuditEvent } from "../../lib/auditLogger";
-import { exportToFhirBundle, downloadFhirJson } from "../../services/fhirService";
+import { exportToFhirBundle, downloadFhirJson } from "../../services/clinical/fhirService";
 import { DEMO_DOCUMENTS, DEMO_SBAR, DEMO_PROFILE } from "../../data/sandboxDemoData";
 
 const DOCTOR_QUESTIONS_CHECKLIST = [

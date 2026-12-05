@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { computeBiomarkerTrajectory } from '../biomarkerTrajectoryService';
-import { calculateOrganSystemScores } from '../organHealthService';
+import { computeBiomarkerTrajectory } from '../clinical/biomarkerTrajectoryService';
+import { calculateOrganSystemScores } from '../clinical/organHealthService';
 
 describe('Pillar 2: 30-60-90 Day Risk Trajectory Engine', () => {
   it('should compute linear & EMA trend slopes and project values for +30d, +60d, +90d', () => {

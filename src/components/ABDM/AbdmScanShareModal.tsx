@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { QrCode, X, Copy, Check, Maximize2, Minimize2, ShieldCheck, Hospital, Sparkles } from 'lucide-react';
-import { AbhaProfile, generateScanAndShareQrPayload } from '../../services/abdmService';
+import { AbhaProfile, generateScanAndShareQrPayload } from '../../services/integrations/abdmService';
 
 interface AbdmScanShareModalProps {
   isOpen: boolean;

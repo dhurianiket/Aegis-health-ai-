@@ -70,7 +70,7 @@ vi.mock("../../services/reminderService", () => ({
   updateReminderStatus: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("../../services/googleFormsService", () => ({
+vi.mock("../../services/integrations/googleFormsService", () => ({
   getForm: vi.fn().mockResolvedValue(null),
   getFormResponses: vi.fn().mockResolvedValue([]),
 }));

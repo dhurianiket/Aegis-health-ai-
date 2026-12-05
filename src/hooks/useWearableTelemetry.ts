@@ -23,8 +23,8 @@ import {
   generateMockTelemetry,
   persistTelemetryToLocal,
   clearPersistedTelemetry,
-} from '../services/wearableService';
-import { getHealthSyncState } from '../services/healthSyncService';
+} from '../services/clinical/wearableService';
+import { getHealthSyncState } from '../services/clinical/healthSyncService';
 import { WearableBiometrics } from '../types/wearables';
 
 export interface UseWearableTelemetryResult {

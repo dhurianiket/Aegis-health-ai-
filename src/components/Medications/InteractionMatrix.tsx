@@ -5,12 +5,12 @@ import {
   DrugLabContraindication, 
   evaluateDrugLabContraindications,
   buildBioRegimenSafetySummary
-} from "../../services/drugLabEngine";
+} from "../../services/clinical/drugLabEngine";
 import {
   fetchOpenFdaAdverseEvents,
   resolveRxCuiFuzzy,
   OpenFdaAdverseEventSummary,
-} from "../../services/drugInteractionService";
+} from "../../services/clinical/drugInteractionService";
 import { 
   AlertTriangle, 
   CheckCircle2, 

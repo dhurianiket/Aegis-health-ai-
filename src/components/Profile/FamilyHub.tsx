@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useProfile } from "../../context/ProfileContext";
-import { isMinor, calculateAge } from "../../services/dpdpPaediatricService";
+import { isMinor, calculateAge } from "../../services/privacy/dpdpPaediatricService";
 import { getFamilyRelations, db } from "../../lib/firebase/firestore";
 import {
   collection,

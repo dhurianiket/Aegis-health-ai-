@@ -52,3 +52,8 @@ functions/lib/
 .cache_ggshield
 firestore-debug.log
 ui-debug.log
+
+# Playwright test artifacts
+test-results/
+playwright-report/
+blob-report/

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { AppleHealthLogo, GoogleHealthConnectLogo } from "../Common/HealthLogos";
 import { motion } from "motion/react";
-import { exportToCSV, exportToFHIR } from "../../services/integrationService";
+import { exportToCSV, exportToFHIR } from "../../services/export/integrationService";
 import {
   getHealthSyncState,
   saveHealthSyncState,
@@ -24,12 +24,12 @@ import {
   parseGoogleHealthExport,
   HealthSyncState,
   HealthProvider,
-} from "../../services/healthSyncService";
+} from "../../services/clinical/healthSyncService";
 import { useAuth } from "../../context/AuthContext";
 import HealthConnectModal from "./HealthConnectModal";
 import AbdmConnectModal from "./AbdmConnectModal";
 import { AbdmScanShareModal } from "../ABDM/AbdmScanShareModal";
-import { getAbdmProfile, AbhaProfile } from "../../services/abdmService";
+import { getAbdmProfile, AbhaProfile } from "../../services/integrations/abdmService";
 import { QrCode, ShieldCheck } from "lucide-react";
 import { ZeroKnowledgeVaultModal } from "./ZeroKnowledgeVaultModal";
 import { SecurityAuditViewer } from "./SecurityAuditViewer";

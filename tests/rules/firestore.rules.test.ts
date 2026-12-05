@@ -126,4 +126,79 @@ describe.skipIf(!hasEmulator)("firestore.rules — Lounge messages & consent", (
     await assertFails(setDoc(doc(alice(), CONSENT_PATH), validConsent({ note: "x" })));
     await assertFails(setDoc(doc(bob(), CONSENT_PATH), validConsent()));
   });
+
+  it("auditLogs: owner can append valid server-timestamped entries, but nobody can update or delete them", async () => {
+    const auditPath = "users/alice/auditLogs/log1";
+    const adminDb = env.authenticatedContext("admin-user", { admin: true }).firestore();
+
+    await assertSucceeds(
+      setDoc(doc(alice(), auditPath), {
+        action: "VAULT_UNLOCKED",
+        resourceId: "AUDIT-1",
+        timestamp: serverTimestamp(),
+        actor: "alice",
+        sha256Checksum: "a".repeat(64),
+        previousHash: "0".repeat(64),
+        source: "auditLogService",
+      }),
+    );
+    await assertSucceeds(getDoc(doc(alice(), auditPath)));
+    await assertFails(getDoc(doc(bob(), auditPath)));
+    // Tamper-proof immutability: neither owner nor admin can update/delete
+    await assertFails(updateDoc(doc(alice(), auditPath), { action: "TAMPERED" }));
+    await assertFails(deleteDoc(doc(alice(), auditPath)));
+    await assertFails(updateDoc(doc(adminDb, auditPath), { action: "TAMPERED" }));
+    await assertFails(deleteDoc(doc(adminDb, auditPath)));
+    // Reject spoofed actor or client-chosen backdated timestamp
+    await assertFails(
+      setDoc(doc(alice(), "users/alice/auditLogs/log2"), {
+        action: "VAULT_UNLOCKED",
+        resourceId: "AUDIT-2",
+        timestamp: Timestamp.fromDate(new Date("2020-01-01")),
+        actor: "alice",
+      }),
+    );
+    await assertFails(
+      setDoc(doc(alice(), "users/alice/auditLogs/log3"), {
+        action: "VAULT_UNLOCKED",
+        resourceId: "AUDIT-3",
+        timestamp: serverTimestamp(),
+        actor: "bob",
+      }),
+    );
+  });
+
+  it("erasureRequests: owner can file valid DPDP 72h request, cannot tamper/delete; admin can update status", async () => {
+    const reqPath = "users/alice/erasureRequests/ERASE-DPDP-001";
+    const adminDb = env.authenticatedContext("admin-user", { admin: true }).firestore();
+    const in72h = Timestamp.fromDate(new Date(Date.now() + 72 * 60 * 60 * 1000));
+
+    await assertSucceeds(
+      setDoc(doc(alice(), reqPath), {
+        receiptId: "ERASE-DPDP-001",
+        profileId: "p1",
+        requestedAt: serverTimestamp(),
+        scheduledEraseAt: in72h,
+        status: "PENDING_SCHEDULED_PURGE",
+        mode: "scheduled_72h",
+      }),
+    );
+    await assertSucceeds(getDoc(doc(alice(), reqPath)));
+    await assertFails(getDoc(doc(bob(), reqPath)));
+    // Owner cannot modify or delete erasure request
+    await assertFails(updateDoc(doc(alice(), reqPath), { status: "COMPLETED" }));
+    await assertFails(deleteDoc(doc(alice(), reqPath)));
+    // Admin can update completion status
+    await assertSucceeds(updateDoc(doc(adminDb, reqPath), { status: "COMPLETED" }));
+    // Reject invalid status on create
+    await assertFails(
+      setDoc(doc(alice(), "users/alice/erasureRequests/ERASE-DPDP-002"), {
+        receiptId: "ERASE-DPDP-002",
+        profileId: "p1",
+        requestedAt: serverTimestamp(),
+        scheduledEraseAt: in72h,
+        status: "COMPLETED",
+      }),
+    );
+  });
 });

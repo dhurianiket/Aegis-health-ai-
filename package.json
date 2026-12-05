@@ -16,7 +16,9 @@
     "graphify": "tsx scripts/graphify.ts",
     "graphify:full": "npm run graphify && graphify update",
     "check:secrets": "node scripts/check-client-env.mjs --dist",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-aegis-rules \"vitest run tests/rules\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-aegis-rules \"vitest run tests/rules\"",
+    "docs:sync": "node scripts/sync-docs.mjs",
+    "docs:check": "node scripts/sync-docs.mjs --check"
   },
   "dependencies": {
     "@chenglou/pretext": "^0.0.7",

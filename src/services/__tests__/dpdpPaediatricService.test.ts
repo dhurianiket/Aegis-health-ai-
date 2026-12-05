@@ -6,7 +6,7 @@ import {
   validatePaediatricConsent,
   request72HourErasure,
   getPaediatricSafetyNotice,
-} from '../dpdpPaediatricService';
+} from '../privacy/dpdpPaediatricService';
 import { runSafetyCheck } from '../ai/safetyGuardrail';
 import { UserProfile } from '../../types/medical';
 

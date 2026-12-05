@@ -1,0 +1,52 @@
+name: Auto-Sync Developer Guide
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'DEVELOPER_GUIDE.md'
+      - 'docs/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: docs-auto-sync-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs_sync:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check developer docs drift (Pull Request)
+        if: github.event_name == 'pull_request'
+        run: node scripts/sync-docs.mjs --check
+
+      - name: Auto-sync developer docs (main / manual dispatch)
+        if: github.event_name != 'pull_request'
+        run: |
+          node scripts/sync-docs.mjs
+          if [ -n "$(git status --porcelain DEVELOPER_GUIDE.md docs/)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add DEVELOPER_GUIDE.md docs/
+            git commit -m "chore(docs): auto-sync developer guide with codebase [skip ci]"
+            git push
+          else
+            echo "Developer guide is already in sync."
+          fi

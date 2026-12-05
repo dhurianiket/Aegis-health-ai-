@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { generateScanAndShareQrPayload, AbhaProfile } from '../abdmService';
+import { generateScanAndShareQrPayload, AbhaProfile } from '../integrations/abdmService';
 import { INDIAN_LANGUAGES, regionalVoiceService } from '../ai/regionalVoiceService';
-import { getSnomedCoding, SNOMED_DICTIONARY, mapToSnomedCodeableConcepts } from '../snomedService';
-import { exportToFhirBundle } from '../fhirService';
+import { getSnomedCoding, SNOMED_DICTIONARY, mapToSnomedCodeableConcepts } from '../clinical/snomedService';
+import { exportToFhirBundle } from '../clinical/fhirService';
 
 describe('Pillar 1: ABDM OPD Counter Scan & Share Subsystem', () => {
   it('should generate NHA ABDM M1 compliant OPD Scan & Share JSON payload', () => {

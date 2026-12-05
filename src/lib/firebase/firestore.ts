@@ -15,7 +15,8 @@ import {
   startAfter,
   onSnapshot,
 } from "firebase/firestore";
-import { auth, db } from "./config";
+import { auth, db, storage } from "./config";
+import { ref, deleteObject } from "firebase/storage";
 export { auth, db };
 import { parseSafeTimestamp } from "../../utils/dateUtils";
 import { parseMessageDocs } from "../../services/lounge/loungeMessageModel";
@@ -325,14 +326,66 @@ export async function saveHealthScore(userId: string, scoreData: any) {
   }
 }
 
+function extractOwnedStoragePath(userId: string, data: Record<string, any> | undefined): string | null {
+  if (!data) return null;
+  const candidates = [data.storagePath, data.filePath, data.fileUrl];
+  const expectedPrefix = `users/${userId}/`;
+
+  for (const raw of candidates) {
+    if (typeof raw !== "string" || !raw.trim()) continue;
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("local://")) continue;
+
+    // Direct storage relative path (e.g. "users/<uid>/uploads/file.pdf")
+    if (trimmed.startsWith(expectedPrefix)) {
+      return trimmed;
+    }
+
+    // gs://bucket/users/<uid>/...
+    if (trimmed.startsWith("gs://")) {
+      const idx = trimmed.indexOf(expectedPrefix);
+      if (idx !== -1) return trimmed.slice(idx);
+    }
+
+    // Firebase Storage download URL (.../o/users%2F<uid>%2F...?alt=media...)
+    if (trimmed.includes("firebasestorage.googleapis.com") || trimmed.includes("firebasestorage.app")) {
+      const match = /\/o\/([^?]+)/.exec(trimmed);
+      if (match?.[1]) {
+        try {
+          const decoded = decodeURIComponent(match[1]);
+          if (decoded.startsWith(expectedPrefix)) {
+            return decoded;
+          }
+        } catch {
+          // Ignore malformed URI encoding
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export async function deleteDocumentRecord(userId: string, docId: string) {
   const pathString = `users/${userId}/documents/${docId}`;
   try {
-    // 1. Get doc to find storage path
+    // 1. Inspect doc to locate any owned Firebase Storage blob before deleting metadata
     const docRef = doc(db, "users", userId, "documents", docId);
-    // Storage deletion skipped - using local:// URLs
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const ownedStoragePath = extractOwnedStoragePath(userId, snap.data() as Record<string, any>);
+      if (ownedStoragePath) {
+        try {
+          await deleteObject(ref(storage, ownedStoragePath));
+        } catch (storageErr: any) {
+          const code = storageErr?.code || "";
+          if (code !== "storage/object-not-found") {
+            console.warn(`[Storage Cleanup] Failed to remove blob ${ownedStoragePath}:`, code || storageErr);
+          }
+        }
+      }
+    }
 
-    // 2. Delete Firestore doc
+    // 2. Delete Firestore document metadata
     await deleteDoc(docRef);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, pathString);

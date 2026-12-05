@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getAI } from "../../lib/geminiClient";
 import { safeJsonParse } from "../../utils/aiUtils";
 import { auth } from "../../lib/firebase/config";
-import { trackUsage } from "../usageService";
+import { trackUsage } from "../billing/usageService";
 import { generateSourceHash, getCachedReport, saveCachedReport } from "../cacheService";
 
 export const CORE_SYSTEM_PROMPT = `

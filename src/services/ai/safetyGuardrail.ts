@@ -14,10 +14,14 @@ const FORBIDDEN_PHRASES = [
 const MANDATORY_DISCLAIMERS = [
   "Not a medical diagnosis",
   "Consult your physician",
+  "In case of emergency, call 112",
+  "call 112",
+  "call 108",
+  "112 / 108",
   "In case of emergency, call 911",
 ];
 
-const FALLBACK_DISCLAIMER = "\n\n---\n*DISCLAIMER: This information is for educational purposes only and is not a medical diagnosis. Always consult your physician before making any changes to your treatment plan.*";
+const FALLBACK_DISCLAIMER = "\n\n---\n*DISCLAIMER: This information is for educational purposes only and is not a medical diagnosis. Always consult your physician before making any changes to your treatment plan. In a medical emergency in India, call 112 or 108 immediately.*";
 const PAEDIATRIC_DISCLAIMER = "\n\n---\n*PAEDIATRIC SAFETY NOTICE (DPDP Act 2023 Sec 9): Paediatric reference ranges and dosages vary strictly by age and weight. Never alter paediatric treatment without direct guidance from a certified paediatrician.*";
 
 export interface SafetyCheckResult {

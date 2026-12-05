@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import AdminDashboard from "../AdminDashboard";
-import * as usageService from "../../../services/usageService";
+import * as usageService from "../../../services/billing/usageService";
 import * as firestore from "firebase/firestore";
 import * as authContext from "../../../context/AuthContext";
 
@@ -12,7 +12,7 @@ vi.mock("../../../lib/firebase/config", () => ({
 }));
 
 // Mock Google Forms Service
-vi.mock("../../../services/googleFormsService", () => ({
+vi.mock("../../../services/integrations/googleFormsService", () => ({
   getFormResponses: vi.fn().mockResolvedValue({ responses: [] }),
 }));
 
@@ -22,8 +22,8 @@ vi.mock("../../../context/AuthContext", () => ({
 }));
 
 // Mock usageService
-vi.mock("../../../services/usageService", async () => {
-  const actual = await vi.importActual<typeof usageService>("../../../services/usageService");
+vi.mock("../../../services/billing/usageService", async () => {
+  const actual = await vi.importActual<typeof usageService>("../../../services/billing/usageService");
   return {
     ...actual,
     getAllUsersUsage: vi.fn(),

@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { generateSourceHash, getCachedReport, saveCachedReport } from "../../services/cacheService";
-import { lookupRelevantGuidelines } from "../../services/sourceGroundedService";
+import { lookupRelevantGuidelines } from "../../services/clinical/sourceGroundedService";
 import { renderCitationLink } from "../Common/CitationBadge";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { SpecialistId } from "../../types/ai";
@@ -25,7 +25,7 @@ import { appendLoungeMessages, deleteLoungeData, loadLoungeMessages } from "../.
 import type { LoungeMessageInput } from "../../services/lounge/loungeMessageModel";
 import { getLoungeConsent, isLoungeConsentCurrent, saveLoungeConsent } from "../../services/lounge/loungeConsent";
 import { firstNameOnly } from "../../services/lounge/pseudonymise";
-import { isMinor } from "../../services/dpdpPaediatricService";
+import { isMinor } from "../../services/privacy/dpdpPaediatricService";
 import ReferralSuggestionChips, { type ReferralSuggestionStatus } from "./ReferralSuggestionChips";
 import { parseReferralSuggestions, stripReferralTags, type ReferralSuggestion } from "../../services/ai/specialists/referrals";
 import {

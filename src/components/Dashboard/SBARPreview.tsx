@@ -22,10 +22,10 @@ import {
   Droplets,
   ArrowRight
 } from "lucide-react";
-import { exportToPDF } from "../../services/pdfExportService";
-import { exportToFhirBundle, downloadFhirJson } from "../../services/fhirService";
+import { exportToPDF } from "../../services/export/pdfExportService";
+import { exportToFhirBundle, downloadFhirJson } from "../../services/clinical/fhirService";
 import { RegionalAudioPlayer } from "../Common/RegionalAudioPlayer";
-import { exportOpdConsultationPdf } from "../../services/opdConsultationPdfService";
+import { exportOpdConsultationPdf } from "../../services/export/opdConsultationPdfService";
 import { parseSafeTimestamp } from "../../utils/dateUtils";
 import { LabBookingModal } from "./LabBookingModal";
 

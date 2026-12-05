@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkMedicationInteractions } from "../medicationCheckService";
+import { checkMedicationInteractions } from "../clinical/medicationCheckService";
 import { MedicationStatus } from "../../types/medical";
 
 describe("MedicationCheckService", () => {

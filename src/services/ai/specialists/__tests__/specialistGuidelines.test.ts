@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { SpecialistId } from "../../../../types/ai";
 import { SPECIALISTS } from "../specialistFactory";
-import { CLINICAL_GUIDELINES, lookupRelevantGuidelines } from "../../../sourceGroundedService";
+import { CLINICAL_GUIDELINES, lookupRelevantGuidelines } from "../../../clinical/sourceGroundedService";
 
 const ALL_SPECIALIST_IDS = Object.keys(SPECIALISTS) as SpecialistId[];
 

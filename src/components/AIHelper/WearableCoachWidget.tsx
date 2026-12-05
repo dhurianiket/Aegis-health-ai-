@@ -31,15 +31,15 @@ import { LabResult, MedicalDocument } from "../../types/medical";
 import {
   evaluateBiometricDiagnosticCorrelation,
   BiometricDiagnosticCorrelation,
-} from "../../services/biometricDiagnosticEngine";
-import { generateMockTelemetry, connectWebBluetooth } from "../../services/wearableService";
+} from "../../services/clinical/biometricDiagnosticEngine";
+import { generateMockTelemetry, connectWebBluetooth } from "../../services/clinical/wearableService";
 import {
   syncAppleHealth,
   syncGoogleHealth,
   getHealthSyncState,
   HealthProvider,
   HealthSyncState,
-} from "../../services/healthSyncService";
+} from "../../services/clinical/healthSyncService";
 import { useAuth } from "../../context/AuthContext";
 import HealthConnectModal from "../Settings/HealthConnectModal";
 

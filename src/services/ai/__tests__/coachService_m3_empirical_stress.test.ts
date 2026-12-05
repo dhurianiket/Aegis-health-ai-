@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { buildCoachPromptAugmentation, getCoachResponse, COACH_SYSTEM_INSTRUCTION } from "../coachService";
-import { evaluateBiometricDiagnosticCorrelation } from "../../biometricDiagnosticEngine";
+import { evaluateBiometricDiagnosticCorrelation } from "../../clinical/biometricDiagnosticEngine";
 import { WearableBiometrics } from "../../../types/wearables";
 import { LabResult, MedicalDocument } from "../../../types/medical";
 import { GoogleGenAI } from "@google/genai";

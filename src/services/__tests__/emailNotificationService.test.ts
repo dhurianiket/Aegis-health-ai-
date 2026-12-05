@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { sendLoginSecurityAlert } from "../emailNotificationService";
+import { sendLoginSecurityAlert } from "../integrations/emailNotificationService";
 
 vi.mock("firebase/functions", () => ({
   httpsCallable: vi.fn(),

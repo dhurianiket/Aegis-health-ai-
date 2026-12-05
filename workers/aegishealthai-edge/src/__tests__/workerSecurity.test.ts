@@ -394,3 +394,22 @@ describe("Worker JWT algorithm and claim hardening", () => {
     expect(resNonRsa.status).toBe(401);
   });
 });
+
+describe("Worker CORS preflight — DELETE support for /api/fhir/records", () => {
+  it("allows DELETE in Access-Control-Allow-Methods for allowed production origins", async () => {
+    const res = await worker.fetch(
+      new Request("https://api.example.test/api/fhir/records", {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://aegishealthai.co.in",
+          "Access-Control-Request-Method": "DELETE",
+        },
+      }),
+      BASE_ENV,
+      {},
+    );
+    expect(res.status).toBe(204);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://aegishealthai.co.in");
+    expect(res.headers.get("Access-Control-Allow-Methods")).toContain("DELETE");
+  });
+});

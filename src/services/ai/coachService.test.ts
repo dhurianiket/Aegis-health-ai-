@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { COACH_SYSTEM_INSTRUCTION, buildCoachPromptAugmentation } from "./coachService";
 import { renderCitationLink } from "../../components/Common/CitationBadge";
 import { WearableBiometrics } from "../../types/wearables";
-import { BiometricDiagnosticCorrelation } from "../biometricDiagnosticEngine";
+import { BiometricDiagnosticCorrelation } from "../clinical/biometricDiagnosticEngine";
 
 describe("Coach Service System Prompt Safety Guardrails & Baseline Rules", () => {
   it("should contain mandatory clinical safety rules", () => {

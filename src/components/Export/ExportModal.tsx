@@ -15,9 +15,9 @@ import {
   Loader2,
 } from "lucide-react";
 import { format, subDays, subMonths, subYears } from "date-fns";
-import { exportToPDF } from "../../services/pdfExportService";
-import { exportToFhirBundle, downloadFhirJson } from "../../services/fhirService";
-import { syncFhirBundleToCloud } from "../../services/cloudFhirService";
+import { exportToPDF } from "../../services/export/pdfExportService";
+import { exportToFhirBundle, downloadFhirJson } from "../../services/clinical/fhirService";
+import { syncFhirBundleToCloud } from "../../services/clinical/cloudFhirService";
 
 interface ExportModalProps {
   onClose: () => void;

@@ -1,7 +1,7 @@
 import type { SpecialistId } from "../../../types/ai";
 import { pseudonymiseRecordText } from "../../lounge/pseudonymise";
-import type { ClinicalGuideline } from "../../sourceGroundedService";
-import { buildGuidelinePromptAugmentation } from "../../sourceGroundedService";
+import type { ClinicalGuideline } from "../../clinical/sourceGroundedService";
+import { buildGuidelinePromptAugmentation } from "../../clinical/sourceGroundedService";
 import { getSpecialist, SPECIALISTS } from "./specialistFactory";
 import { PATIENT_DATA_CLOSE, PATIENT_DATA_OPEN, PATIENT_DATA_TAG } from "./safetyCore";
 

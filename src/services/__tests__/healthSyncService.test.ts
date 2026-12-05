@@ -6,7 +6,7 @@ import {
   syncGoogleHealth,
   parseAppleHealthExport,
   parseGoogleHealthExport,
-} from '../healthSyncService';
+} from '../clinical/healthSyncService';
 
 vi.mock('../../lib/firebase/firestore', () => ({
   saveWearableTelemetry: vi.fn().mockResolvedValue('test-doc-id'),

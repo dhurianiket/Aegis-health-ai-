@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { 
   evaluateDrugLabContraindications, 
   LabBiomarker 
-} from '../drugLabEngine';
+} from '../clinical/drugLabEngine';
 import { 
   LabExtractionSchema, 
   UnifiedExtractionResultSchema, 

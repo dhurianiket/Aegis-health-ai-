@@ -35,8 +35,8 @@ vi.mock("../../../lib/geminiClient", () => ({
   default: () => ({ chats: { create: createMock }, models: { generateContent: vi.fn() } }),
   isEdgeConfigured: () => true,
 }));
-vi.mock("../../../services/usageService", () => ({ trackUsage: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("../../../services/medicationService", () => ({ getActiveMedications: getActiveMedicationsMock }));
+vi.mock("../../../services/billing/usageService", () => ({ trackUsage: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../../../services/clinical/medicationService", () => ({ getActiveMedications: getActiveMedicationsMock }));
 vi.mock("../../../services/reminderService", () => ({ getUpcomingReminders: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../../lib/firebase/firestore", () => ({
   saveCoachChat: saveCoachChatMock,

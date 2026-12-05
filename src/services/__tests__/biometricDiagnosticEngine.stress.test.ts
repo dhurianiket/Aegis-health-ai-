@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   evaluateBiometricDiagnosticCorrelation,
-} from '../biometricDiagnosticEngine';
+} from '../clinical/biometricDiagnosticEngine';
 import { WearableBiometrics } from '../../types/wearables';
 import { LabResult, MedicalDocument } from '../../types/medical';
 

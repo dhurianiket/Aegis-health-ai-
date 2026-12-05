@@ -8,6 +8,14 @@
 # Manual full scan of staged changes:  pre-commit run --all-files
 # Never bypass with `git commit --no-verify`. See SECURITY.md.
 repos:
+  - repo: local
+    hooks:
+      - id: docs-auto-sync
+        name: Auto-sync Developer Guide & docs/*
+        entry: node scripts/sync-docs.mjs --check
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
   - repo: https://github.com/gitguardian/ggshield
     rev: v1.55.0
     hooks:

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { OrganSystemKey } from '../../services/organHealthService';
+import type { OrganSystemKey } from '../../services/clinical/organHealthService';
 
 export type AnatomySex = 'male' | 'female';
 

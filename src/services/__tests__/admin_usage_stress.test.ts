@@ -5,7 +5,7 @@ import {
   getUserUsageStats,
   markUserActive,
   trackUsage,
-} from "../usageService";
+} from "../billing/usageService";
 import * as firestore from "firebase/firestore";
 
 vi.mock("firebase/firestore", async () => {

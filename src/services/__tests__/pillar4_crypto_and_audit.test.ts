@@ -3,12 +3,12 @@ import {
   encryptZeroKnowledge,
   decryptZeroKnowledge,
   hashPassphrase,
-} from '../zeroKnowledgeCryptoService';
+} from '../privacy/zeroKnowledgeCryptoService';
 import {
   logSecurityEvent,
   getAuditLogs,
   clearAuditLogs,
-} from '../auditLogService';
+} from '../privacy/auditLogService';
 
 describe('Pillar 4: WebCrypto AES-256-GCM Zero-Knowledge Engine', () => {
   it('should encrypt and decrypt plaintext accurately using WebCrypto subtle API', async () => {

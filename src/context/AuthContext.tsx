@@ -14,7 +14,7 @@ import {
   browserLocalPersistence
 } from "firebase/auth";
 import { auth, googleProvider } from "../lib/firebase/config";
-import { markUserActive } from "../services/usageService";
+import { markUserActive } from "../services/billing/usageService";
 
 let cachedAccessToken: string | null = null;
 try {
@@ -130,7 +130,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                 const sessionNotifiedKey = `aegis_session_notified_${activeUser.uid}`;
                 if (!sessionStorage.getItem(sessionNotifiedKey)) {
                   sessionStorage.setItem(sessionNotifiedKey, "true");
-                  import("../services/emailNotificationService")
+                  import("../services/integrations/emailNotificationService")
                     .then((m) => m.sendLoginSecurityAlert())
                     .catch(() => {});
                 }

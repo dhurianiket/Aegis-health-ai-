@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Lock, Key, FileCode, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
-import { getAuditLogs, clearAuditLogs, SecurityAuditRecord } from '../../services/auditLogService';
+import { getAuditLogs, clearAuditLogs, SecurityAuditRecord } from '../../services/privacy/auditLogService';
 
 export const SecurityAuditViewer: React.FC = () => {
   const [logs, setLogs] = useState<SecurityAuditRecord[]>([]);

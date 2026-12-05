@@ -17,7 +17,7 @@ import { useProfile } from "../../context/ProfileContext";
 import { Gender, UserProfile } from "../../types/medical";
 import { validateProfileName } from "../../lib/validation";
 import { logger } from "../../lib/logger";
-import { getUserUsageStats } from "../../services/usageService";
+import { getUserUsageStats } from "../../services/billing/usageService";
 import { auth } from "../../lib/firebase/config";
 import { version } from "../../../package.json";
 import CycleTrackingSettings from "./CycleTrackingSettings";
@@ -27,7 +27,7 @@ import {
   calculateAge,
   createPaediatricConsent,
   request72HourErasure,
-} from "../../services/dpdpPaediatricService";
+} from "../../services/privacy/dpdpPaediatricService";
 import PaediatricAvatarPicker from "./PaediatricAvatarPicker";
 import { ProceduralAvatar } from "../Avatars/ProceduralAvatar";
 import {

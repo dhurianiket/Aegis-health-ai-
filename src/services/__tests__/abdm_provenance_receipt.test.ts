@@ -9,7 +9,7 @@ import {
   AbhaProfile,
   CareContext,
   ConsentRequest,
-} from '../abdmService';
+} from '../integrations/abdmService';
 
 describe('ABDM Data Provenance Receipt & Cryptographic Audit Trail', () => {
   const mockProfile: AbhaProfile = {

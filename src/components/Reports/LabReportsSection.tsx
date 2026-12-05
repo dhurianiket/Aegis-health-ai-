@@ -4,7 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { db } from "../../lib/firebase/config";
 import { collection, onSnapshot, query, orderBy, where } from "firebase/firestore";
 import { useProfile } from "../../context/ProfileContext";
-import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/sourceGroundedService";
+import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/clinical/sourceGroundedService";
 import { parseSafeTimestamp } from "../../utils/dateUtils";
 import {
   FileText,
@@ -24,7 +24,7 @@ import { format } from "date-fns";
 import LabTrendChart from "../Dashboard/LabTrendChart"; // We can reuse this or copy its logic for Trends View
 import VisualLabReportCard from "../LabReports/VisualLabReportCard";
 
-import { exportToFhirBundle, downloadFhirJson } from "../../services/fhirService";
+import { exportToFhirBundle, downloadFhirJson } from "../../services/clinical/fhirService";
 
 interface LabReport {
   id: string;

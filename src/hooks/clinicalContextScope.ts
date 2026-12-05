@@ -13,7 +13,7 @@
  * Keep this module free of Firebase/React imports so it is unit-testable.
  */
 import type { Medication } from "../types/health";
-import type { LabBiomarker } from "../services/drugLabEngine";
+import type { LabBiomarker } from "../services/clinical/drugLabEngine";
 
 export interface ProfileScopedRecord {
   profileId?: string | null;

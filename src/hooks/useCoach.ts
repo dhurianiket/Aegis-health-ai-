@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { getCoachResponse } from "../services/ai/coachService";
 import { getPatientContext } from "../services/ai/contextService";
 import { runSafetyCheck } from "../services/ai/safetyGuardrail";
+import { isMinor } from "../services/privacy/dpdpPaediatricService";
 import { ChatMessage } from "../types/ai";
 import { UserProfile } from "../types/medical";
 import { getFriendlyErrorMessage } from "../utils/aiUtils";
@@ -85,9 +86,10 @@ export function useCoach(userId: string, activeProfile: UserProfile | null) {
           });
         }
 
-        // Final safety check
-        const safety = runSafetyCheck(assistantContent);
-        if (!safety.passed) {
+        // Final safety check (enforce DPDP Sec 9 paediatric safety notice for minor profiles)
+        const minorProfile = isMinor(activeProfile?.dob) || activeProfile?.paediatricConsent?.isMinor === true;
+        const safety = runSafetyCheck(assistantContent, { isMinor: minorProfile });
+        if (!safety.passed || safety.modifiedContent !== assistantContent) {
           setMessages((prev) => {
             const newMessages = [...prev];
             const lastMsg = newMessages[newMessages.length - 1];

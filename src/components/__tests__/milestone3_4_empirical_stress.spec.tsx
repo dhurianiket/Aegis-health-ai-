@@ -4,8 +4,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { FoodInteractionMatrix } from '../Medications/FoodInteractionMatrix';
 import InteractionMatrix from '../Medications/InteractionMatrix';
 import { Medication, DrugInteraction } from '../../types/health';
-import { LabBiomarker } from '../../services/drugLabEngine';
-import { evaluateFoodInteractions } from '../../services/foodInteractionService';
+import { LabBiomarker } from '../../services/clinical/drugLabEngine';
+import { evaluateFoodInteractions } from '../../services/clinical/foodInteractionService';
 
 // 1. Mock ResizeObserver for JSDOM
 if (typeof window !== 'undefined' && !window.ResizeObserver) {
@@ -17,8 +17,8 @@ if (typeof window !== 'undefined' && !window.ResizeObserver) {
 }
 
 // Mock OpenFDA API calls to avoid async network timeouts during stress tests
-vi.mock('../../services/drugInteractionService', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../services/drugInteractionService')>();
+vi.mock('../../services/clinical/drugInteractionService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/clinical/drugInteractionService')>();
   return {
     ...actual,
     fetchOpenFdaAdverseEvents: vi.fn().mockImplementation(async (query: string) => ({

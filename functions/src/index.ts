@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
 import { beforeUserCreated, HttpsError as AuthBlockingError } from "firebase-functions/v2/identity";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { hasForbiddenKeys, isPlainObject } from "./validation";
 
 initializeApp();
@@ -183,9 +186,13 @@ export const beforeCreate = beforeUserCreated(async (event) => {
       throw new AuthBlockingError("invalid-argument", "Invalid email address format.");
     }
 
-    // 1. Block RFC 2606 and RFC 6761 reserved test/scanner domains (e.g. pentest-probe@test.invalid)
+    // 1. Block RFC 2606 and RFC 6761 reserved test/scanner domains (e.g. pentest-probe@test.invalid, user@example.com)
     const blockedTlds = [".invalid", ".test", ".example", ".localhost"];
-    if (blockedTlds.some((tld) => domain.endsWith(tld) || domain === tld.slice(1))) {
+    const blockedReservedDomains = new Set(["example.com", "example.org", "example.net"]);
+    if (
+      blockedReservedDomains.has(domain) ||
+      blockedTlds.some((tld) => domain.endsWith(tld) || domain === tld.slice(1))
+    ) {
       console.warn(`[SecurityAudit] Blocked automated scanner/test email: ${rawEmail}`);
       throw new AuthBlockingError(
         "invalid-argument",
@@ -314,5 +321,108 @@ export const notifyLogin = onCall(
     });
 
     return { success: result.success, emailId: result.id };
+  }
+);
+
+/**
+ * DPDP Act 2023 Section 12 — Authenticated Server-Side Right to Erasure Callable.
+ * Records a tamper-proof server-timestamped erasure request under `users/{uid}/erasureRequests/{receiptId}`
+ * and, when `immediate: true`, executes verified cascading deletion of profile-scoped Firestore records
+ * and owned Firebase Storage blobs.
+ */
+export const requestDpdpErasure = onCall(
+  async (request: CallableRequest<{
+    profileId?: string;
+    receiptId?: string;
+    immediate?: boolean;
+  }>) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Authentication required to submit a DPDP erasure request.");
+    }
+
+    const raw = (request.data ?? {}) as unknown;
+    if (!isPlainObject(raw) || hasForbiddenKeys(raw)) {
+      throw new HttpsError("invalid-argument", "Invalid or unsafe erasure request payload.");
+    }
+
+    const profileId = typeof raw.profileId === "string" ? raw.profileId.trim() : "";
+    if (!profileId || profileId.length > 128 || !/^[A-Za-z0-9_-]+$/.test(profileId)) {
+      throw new HttpsError("invalid-argument", "Valid profileId is required for erasure.");
+    }
+
+    const uid = request.auth.uid;
+    const rawReceipt = typeof raw.receiptId === "string" ? raw.receiptId.trim() : "";
+    const receiptId =
+      rawReceipt && /^[A-Za-z0-9_-]{4,80}$/.test(rawReceipt)
+        ? rawReceipt
+        : `ERASE-DPDP-${Date.now().toString().slice(-6)}-${randomUUID().slice(0, 4).toUpperCase()}`;
+
+    const immediate = raw.immediate === true;
+    const scheduledDate = new Date(Date.now() + 72 * 60 * 60 * 1000);
+    const firestore = getFirestore();
+    const requestRef = firestore.doc(`users/${uid}/erasureRequests/${receiptId}`);
+
+    await requestRef.set({
+      receiptId,
+      profileId,
+      requestedAt: FieldValue.serverTimestamp(),
+      scheduledEraseAt: Timestamp.fromDate(scheduledDate),
+      status: immediate ? "IN_PROGRESS" : "PENDING_SCHEDULED_PURGE",
+      mode: immediate ? "immediate" : "scheduled_72h",
+    });
+
+    let deletedDocs = 0;
+    let deletedBlobs = 0;
+
+    if (immediate) {
+      const scopedCollections = ["documents", "labResults", "medications", "summaries", "wearableTelemetry"];
+      const bucket = getStorage().bucket();
+
+      for (const colName of scopedCollections) {
+        const snap = await firestore
+          .collection(`users/${uid}/${colName}`)
+          .where("profileId", "==", profileId)
+          .get();
+
+        for (const docSnap of snap.docs) {
+          const data = docSnap.data();
+          const candidatePath =
+            typeof data.storagePath === "string" && data.storagePath.startsWith(`users/${uid}/`)
+              ? data.storagePath
+              : null;
+          if (candidatePath) {
+            try {
+              await bucket.file(candidatePath).delete({ ignoreNotFound: true });
+              deletedBlobs += 1;
+            } catch (err) {
+              console.warn(`[DPDP Erasure] Storage delete warning for ${candidatePath}:`, err);
+            }
+          }
+          await docSnap.ref.delete();
+          deletedDocs += 1;
+        }
+      }
+
+      // Recursively delete profile subcollections (specialistChats/messages, consents) & profile doc
+      const profileRef = firestore.doc(`users/${uid}/profiles/${profileId}`);
+      await firestore.recursiveDelete(profileRef);
+      deletedDocs += 1;
+
+      await requestRef.update({
+        status: "COMPLETED",
+        completedAt: FieldValue.serverTimestamp(),
+        deletedDocs,
+        deletedBlobs,
+      });
+    }
+
+    return {
+      success: true,
+      receiptId,
+      scheduledEraseAt: scheduledDate.toISOString(),
+      status: immediate ? "COMPLETED" : "PENDING_SCHEDULED_PURGE",
+      deletedDocs,
+      deletedBlobs,
+    };
   }
 );

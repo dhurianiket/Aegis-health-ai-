@@ -6,13 +6,13 @@ import {
   saveHealthSyncState,
   syncAppleHealth,
   syncGoogleHealth,
-} from '../healthSyncService';
+} from '../clinical/healthSyncService';
 import {
   CLINICAL_BOUNDS,
   calculateSleepScore,
   parseRawTelemetryStream,
   generateMockTelemetry,
-} from '../wearableService';
+} from '../clinical/wearableService';
 
 vi.mock('../../lib/firebase/firestore', () => ({
   saveWearableTelemetry: vi.fn().mockResolvedValue('mock-doc-id'),

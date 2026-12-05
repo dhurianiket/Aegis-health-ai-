@@ -1,34 +1,37 @@
-# Contributing Guidelines
+# Contributing to Aegis Health AI
 
-## Getting Started
+Thank you for contributing! Before opening a PR, please review the canonical project documentation in [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) and [`docs/`](docs/).
 
-1. Install dependencies with `npm install`
-2. Set up your `.env` file according to `.env.example`
-3. Run the development server with `npm run dev`
+## 1. Local Setup
 
-## Code Style
+1. Ensure Node.js `22` (`.nvmrc`) is active.
+2. Install dependencies: `npm ci`
+3. Copy `.env.example` to `.env.local` and fill in public `VITE_*` keys only (see [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md)).
+4. Install pre-commit secret scanning & doc-sync hooks:
+   ```bash
+   pip install pre-commit ggshield && pre-commit install
+   ```
+5. Start the local dev server (`http://127.0.0.1:3000`): `npm run dev`
 
-- Use TypeScript for all new files.
-- Favor standard React hooks (`useState`, `useEffect`, `useMemo`).
-- Utilize global contexts for shared state where applicable, but prefer localized state for specific components.
-- Tailwind CSS should be used for styling. Keep custom CSS to a minimum.
-- Ensure components are lazy-loaded within `App.tsx` if they aren't required for initial paint.
-- All dynamic routes/components must be wrapped in `ErrorBoundary`.
+## 2. Engineering & Style Standards
 
-## Submission Process
+- Follow [`docs/CODE_STYLE.md`](docs/CODE_STYLE.md) and [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+- Keep all code strictly typed in TypeScript (`strict: true`); use `React.lazy()` for non-initial routes/tabs (never Vite `manualChunks`); wrap tabs in `SectionErrorBoundary` and AI surfaces in `AIErrorBoundary`.
+- Preserve all clinical AI safety guardrails and fail-closed multi-profile scoping documented in [`docs/SECURITY.md`](docs/SECURITY.md) and [`docs/AGENTS.md`](docs/AGENTS.md).
+- Synchronize `package-lock.json` (`npm install`) whenever modifying `package.json`.
 
-1. Create a feature branch.
-2. Implement your changes.
-3. Write/update tests if applicable.
-4. Run `npm run lint` and `npm run build` to verify there are no basic errors.
-5. Create a pull request explaining your changes.
-
-## Secrets & pre-commit scanning
-
-Read [`SECURITY.md`](SECURITY.md#secrets-policy) before contributing. Install the secret-scanning hook once per clone:
+## 3. Verification & Pull Request Checklist
 
 ```bash
-pip install pre-commit ggshield && pre-commit install
+npm run lint                         # TypeScript typecheck
+npm --prefix functions run build     # If functions/ modified
+npm test                             # Vitest SPA + Edge Worker suites
+npm run test:rules                   # If firestore.rules modified
+npm run build                        # Full build + prerender + dist secret scan
+npm run docs:sync && npm run docs:check
+ggshield secret scan pre-commit
 ```
 
-Never commit `.env*` files (except `.env.example`), keys, or service-account JSON, and never put secrets in `VITE_*` variables.
+- Never bypass hooks with `git commit --no-verify`.
+- Update relevant `/docs/*.md` files when behavior, schemas, routes, or security controls change.
+- See [`SECURITY.md`](SECURITY.md) for our binding secrets policy and vulnerability reporting process.

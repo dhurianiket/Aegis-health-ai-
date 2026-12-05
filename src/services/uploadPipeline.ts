@@ -1,7 +1,7 @@
 import { classifyDocument, extractLabData, generateSBAR } from "./ai/promptFramework";
 import { saveDocument, saveLabResult, getLabHistory, saveReportHistory } from "../lib/firebase/firestore";
 import { computeAllTrends, formatTrendForPrompt } from "../utils/trendAnalysis";
-import { getConsolidatedAlerts } from "./alertService";
+import { getConsolidatedAlerts } from "./clinical/alertService";
 import { LabStatus } from "../types/medical";
 import { LabObservation } from "../types/health";
 import { getUpcomingReminders, generateRemindersFromAlerts, createReminder } from "./reminderService";
@@ -163,7 +163,7 @@ export const executeFullUploadPipeline = async (
     const suggestedReminders = generateRemindersFromAlerts(alerts, existingReminders);
     await Promise.all(suggestedReminders.map((r) => createReminder(userId, r)));
 
-    const { getActiveMedications, checkInteractions } = await import("./medicationService");
+    const { getActiveMedications, checkInteractions } = await import("./clinical/medicationService");
     const activeMeds = await getActiveMedications(userId);
     if (activeMeds.length >= 2) {
       const rxcuis = activeMeds.filter((m) => m.rxcui != null).map((m) => m.rxcui as string);

@@ -22,7 +22,7 @@ vi.mock("../../../context/ProfileContext", () => ({ useProfile: () => state.ctx 
 vi.mock("../../../hooks/useClinicalContext", () => ({
   useClinicalContext: () => ({ labBiomarkers: [], drugLabContraindications: [] }),
 }));
-vi.mock("../../../services/medicationService", () => ({
+vi.mock("../../../services/clinical/medicationService", () => ({
   getActiveMedications: getActiveMedicationsMock,
   getInteractions: getInteractionsMock,
   saveMedication: vi.fn(),

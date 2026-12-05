@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AbdmConnectModal from '../ABDM/AbdmConnectModal';
 import ProfileManagement from '../Profile/ProfileManagement';
-import * as abdmService from '../../services/abdmService';
+import * as abdmService from '../../services/integrations/abdmService';
 
 // Mock ResizeObserver for AutoSizeTextarea in JSDOM
 global.ResizeObserver = class {

@@ -28,7 +28,7 @@ import {
   computeAllTrends,
   formatTrendForPrompt,
 } from "../../utils/trendAnalysis";
-import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/sourceGroundedService";
+import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/clinical/sourceGroundedService";
 import { AIErrorBoundary } from "../ui/AIErrorBoundary";
 import { LabObservation } from "../../types/health";
 import { DEMO_DOCUMENTS } from "../../data/sandboxDemoData";

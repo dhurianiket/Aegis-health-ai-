@@ -15,7 +15,7 @@ import {
   simulateConsentRevocation,
   simulateEncryptedDataTransfer,
   disconnectAbdm,
-} from '../abdmService';
+} from '../integrations/abdmService';
 
 describe('ABDM (Ayushman Bharat Digital Mission) Gateway Simulator Suite', () => {
   const testUserId = 'test-patient-user-123';

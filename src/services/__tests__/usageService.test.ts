@@ -8,7 +8,7 @@ import {
   getUserSubscription,
   updateUserSubscription,
   checkCanUploadReport,
-} from "../usageService";
+} from "../billing/usageService";
 import * as firestore from "firebase/firestore";
 
 vi.mock("firebase/firestore", async () => {

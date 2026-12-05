@@ -97,7 +97,7 @@ vi.mock("../../lib/firebase/firestore", () => ({
   updateReferralStatus: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("../../services/medicationService", () => ({
+vi.mock("../../services/clinical/medicationService", () => ({
   getActiveMedications: vi.fn(() => Promise.resolve([
     {
       id: "med-1",

@@ -13,7 +13,7 @@ vi.mock("../../../context/ProfileContext", () => ({
 vi.mock("../../../hooks/useClinicalContext", () => ({
   useClinicalContext: () => ({ labBiomarkers: [], drugLabContraindications: [] }),
 }));
-vi.mock("../../../services/medicationService", () => ({
+vi.mock("../../../services/clinical/medicationService", () => ({
   getActiveMedications: vi.fn().mockResolvedValue([]),
   getInteractions: vi.fn().mockResolvedValue([]),
   saveMedication: saveMedicationMock,

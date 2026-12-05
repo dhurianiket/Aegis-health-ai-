@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ThreeBodyScanner3D } from '../ThreeBodyScanner3D';
-import { calculateOrganSystemScores } from '../../../services/organHealthService';
+import { calculateOrganSystemScores } from '../../../services/clinical/organHealthService';
 
 describe('ThreeBodyScanner3D WebGL Medical Digital Twin', () => {
   const mockOverview = calculateOrganSystemScores([]);

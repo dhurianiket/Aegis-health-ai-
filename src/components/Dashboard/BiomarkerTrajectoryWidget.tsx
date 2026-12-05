@@ -15,7 +15,7 @@ import {
   computeBiomarkerTrajectory,
   BiomarkerTrajectory,
   HistoricalPoint,
-} from '../../services/biomarkerTrajectoryService';
+} from '../../services/clinical/biomarkerTrajectoryService';
 
 interface BiomarkerTrajectoryWidgetProps {
   labHistory?: {

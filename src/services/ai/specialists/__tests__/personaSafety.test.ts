@@ -3,7 +3,7 @@ import type { SpecialistId } from "../../../../types/ai";
 import { SPECIALISTS } from "../specialistFactory";
 import { SAFETY_CORE, PATIENT_DATA_OPEN } from "../safetyCore";
 import { buildLoungeSystemInstruction, REFERRAL_PROTOCOL, SUMMARY_FORMAT_RULES } from "../loungePrompt";
-import { CLINICAL_GUIDELINES } from "../../../sourceGroundedService";
+import { CLINICAL_GUIDELINES } from "../../../clinical/sourceGroundedService";
 
 const IDS = Object.keys(SPECIALISTS) as SpecialistId[];
 

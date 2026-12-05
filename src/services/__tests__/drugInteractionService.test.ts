@@ -6,7 +6,7 @@ import {
   getEnrichedDrugInteractions,
   CURATED_RXCUI_REGISTRY,
   CURATED_FDA_KNOWLEDGE_BASE,
-} from '../drugInteractionService';
+} from '../clinical/drugInteractionService';
 
 describe('Enhanced RxNav & OpenFDA Pharmacology Safety Matrix Suite', () => {
   beforeEach(() => {

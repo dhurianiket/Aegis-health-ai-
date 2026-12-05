@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { db } from "../../lib/firebase/config";
 import { doc, updateDoc } from "firebase/firestore";
 import { logAuditEvent } from "../../lib/auditLogger";
-import { getActiveMedications, getInteractions, saveMedication, lookupRxCUI } from "../../services/medicationService";
+import { getActiveMedications, getInteractions, saveMedication, lookupRxCUI } from "../../services/clinical/medicationService";
 import { Medication, DrugInteraction } from "../../types/health";
 import InteractionMatrix from "./InteractionMatrix";
 
@@ -238,7 +238,7 @@ export default function Medications({
       const remainingMeds = await getActiveMedications(user.uid);
       const rxcuis = remainingMeds.map(m => m.rxcui).filter(Boolean) as string[];
       
-      const { checkInteractions } = await import("../../services/medicationService");
+      const { checkInteractions } = await import("../../services/clinical/medicationService");
       if (rxcuis.length >= 2) {
         const newInteractions = await checkInteractions(rxcuis);
         const { getDocs, collection, deleteDoc, addDoc } = await import('firebase/firestore');

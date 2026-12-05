@@ -26,9 +26,9 @@ import {
   getHealthPermissions,
   saveHealthPermissions,
   HealthPermissions,
-} from '../../services/healthSyncService';
+} from '../../services/clinical/healthSyncService';
 import { useAuth } from '../../context/AuthContext';
-import { CLINICAL_BOUNDS } from '../../services/wearableService';
+import { CLINICAL_BOUNDS } from '../../services/clinical/wearableService';
 
 interface HealthConnectModalProps {
   isOpen: boolean;

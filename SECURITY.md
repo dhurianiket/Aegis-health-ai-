@@ -1,8 +1,10 @@
 # Security Policy
 
+> For the full defense-in-depth security, privacy, and 8-layer clinical AI safety architecture, see **[`docs/SECURITY.md`](docs/SECURITY.md)** and **[`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md)**.
+
 ## Reporting a vulnerability
 
-Please report security issues privately to **aniket@aegishealthai.co.in**.
+Please report security issues privately to **founder@aegishealthai.co.in** (matching `/.well-known/security.txt`).
 Do **not** open a public issue, PR, or discussion for a vulnerability, and do not include
 real secrets, tokens, or patient data in your report — describe the location instead.
 We aim to acknowledge reports within 72 hours.
@@ -66,4 +68,4 @@ pre-commit install                # installs the hook from .pre-commit-config.ya
    server-side secret.
 3. **If it was committed**, purge it from git history (`git filter-repo` / BFG), force-push only
    after coordinating, and ask GitHub Support to clear cached views if needed.
-4. Check provider logs for misuse, then note the incident (without the value) in `LESSONS.md`.
+4. Check provider logs for misuse, then note the incident (without the value) in [`docs/DECISIONS.md`](docs/DECISIONS.md).

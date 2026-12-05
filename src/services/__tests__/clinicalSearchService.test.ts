@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { setAuthTokenProvider } from "../../lib/authTokenProvider";
-import { searchClinicalProtocols } from "../clinicalSearchService";
+import { searchClinicalProtocols } from "../clinical/clinicalSearchService";
 
 describe("clinicalSearchService", () => {
   beforeEach(() => {

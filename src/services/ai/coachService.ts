@@ -5,7 +5,7 @@ import { runSafetyCheck } from "./safetyGuardrail";
 import { CORE_SYSTEM_PROMPT } from "./promptFramework";
 import { getFriendlyErrorMessage } from "../../utils/aiUtils";
 import { WearableBiometrics } from "../../types/wearables";
-import { BiometricDiagnosticCorrelation } from "../biometricDiagnosticEngine";
+import { BiometricDiagnosticCorrelation } from "../clinical/biometricDiagnosticEngine";
 
 export const COACH_SYSTEM_INSTRUCTION = `${CORE_SYSTEM_PROMPT}
 

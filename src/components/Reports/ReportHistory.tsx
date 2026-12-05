@@ -5,7 +5,7 @@ import { useProfile } from "../../context/ProfileContext";
 import { getReportHistory, getDocuments } from "../../lib/firebase/firestore";
 import { ReportHistoryEntry, MedicalDocument } from "../../types/medical";
 import { parseSafeTimestamp } from "../../utils/dateUtils";
-import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/sourceGroundedService";
+import { getSourceForMarker, getUrgencyAndNextStep } from "../../services/clinical/sourceGroundedService";
 import {
   FileText,
   Calendar,

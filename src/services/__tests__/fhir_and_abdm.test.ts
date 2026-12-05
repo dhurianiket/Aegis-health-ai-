@@ -3,12 +3,12 @@ import {
   convertToFHIRPatient,
   convertToFHIRObservation,
   convertReportToFHIRBundle,
-} from '../fhirService';
+} from '../clinical/fhirService';
 import {
   confirmAbdmOtp,
   linkAbdmCareContext,
   getAbdmProfile,
-} from '../abdmService';
+} from '../integrations/abdmService';
 
 describe('FHIR R4 & ABDM Service Suite', () => {
   it('1. Converts patient entity to valid FHIR R4 Patient resource', () => {

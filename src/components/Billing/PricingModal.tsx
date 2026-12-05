@@ -11,9 +11,9 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { initiateRazorpayPayment, PaymentOrder } from '../../services/razorpayService';
-import { updateUserSubscription } from '../../services/usageService';
-import { redeemCoupon } from '../../services/couponService';
+import { initiateRazorpayPayment, PaymentOrder } from '../../services/billing/razorpayService';
+import { updateUserSubscription } from '../../services/billing/usageService';
+import { redeemCoupon } from '../../services/billing/couponService';
 import { useAuth } from '../../context/AuthContext';
 
 interface PricingModalProps {

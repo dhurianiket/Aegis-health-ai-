@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Stethoscope, Loader2, FileDown, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useProfile } from '../../context/ProfileContext';
-import { getForm, getFormResponses } from '../../services/googleFormsService';
+import { getForm, getFormResponses } from '../../services/integrations/googleFormsService';
 import { useClinicalContext } from '../../hooks/useClinicalContext';
 import AutoSizeTextarea from '../Form/AutoSizeTextarea';
 import getAI from '../../lib/geminiClient';

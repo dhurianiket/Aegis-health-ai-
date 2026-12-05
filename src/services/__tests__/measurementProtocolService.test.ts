@@ -3,7 +3,7 @@ import {
   sendMeasurementProtocolEvent,
   getOrCreateClientId,
   GA_MEASUREMENT_ID,
-} from '../measurementProtocolService';
+} from '../integrations/measurementProtocolService';
 
 describe('GA4 Measurement Protocol Service', () => {
   beforeEach(() => {

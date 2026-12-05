@@ -18,12 +18,12 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { format } from 'date-fns';
-import { exportToFhirBundle, downloadFhirJson } from '../../services/fhirService';
+import { exportToFhirBundle, downloadFhirJson } from '../../services/clinical/fhirService';
 import {
   getSourceForMarker,
   getUrgencyAndNextStep,
   lookupRelevantGuidelines,
-} from '../../services/sourceGroundedService';
+} from '../../services/clinical/sourceGroundedService';
 import { parseSafeTimestamp } from '../../utils/dateUtils';
 
 export interface LabObservationItem {

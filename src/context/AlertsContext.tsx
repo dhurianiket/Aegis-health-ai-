@@ -3,7 +3,7 @@ import { useAuth } from "./AuthContext";
 import { useProfile } from "./ProfileContext";
 import { getLabHistory, getMedications } from "../lib/firebase/firestore";
 import { HealthAlert } from "../types/alerts";
-import { getConsolidatedAlerts } from "../services/alertService";
+import { getConsolidatedAlerts } from "../services/clinical/alertService";
 import { LabResult, Medication } from "../types/medical";
 
 interface AlertsContextType {

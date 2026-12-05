@@ -4,8 +4,8 @@ import {
   encryptZeroKnowledge,
   decryptZeroKnowledge,
   EncryptedPayload,
-} from '../../services/zeroKnowledgeCryptoService';
-import { logSecurityEvent } from '../../services/auditLogService';
+} from '../../services/privacy/zeroKnowledgeCryptoService';
+import { logSecurityEvent } from '../../services/privacy/auditLogService';
 
 export const ZeroKnowledgeVaultModal: React.FC = () => {
   const [passphrase, setPassphrase] = useState<string>('');

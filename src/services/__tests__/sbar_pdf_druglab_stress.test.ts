@@ -5,7 +5,7 @@ import {
   isMedInCategory,
   parseNumericValue,
   LabBiomarker
-} from "../drugLabEngine";
+} from "../clinical/drugLabEngine";
 import { 
   generateDoctorReport, 
   exportToPDF, 
@@ -13,8 +13,8 @@ import {
   SBAROutput,
   TrendSummary,
   LabObservation
-} from "../pdfExportService";
-import { generateSBAR } from "../sbarGenerationService";
+} from "../export/pdfExportService";
+import { generateSBAR } from "../export/sbarGenerationService";
 import { Medication } from "../../types/health";
 import { MedicationStatus } from "../../types/medical";
 

@@ -31,8 +31,8 @@ import {
   CareContext,
   ConsentRequest,
   AbhaProfile,
-} from '../abdmService';
-import { validateFhirBundle } from '../fhirService';
+} from '../integrations/abdmService';
+import { validateFhirBundle } from '../clinical/fhirService';
 
 describe('Challenger 2: ABDM Gateway Adversarial & Cryptographic Stress Suite', () => {
   const TEST_USER = 'challenger-test-patient-789';

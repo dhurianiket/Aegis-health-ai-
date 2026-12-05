@@ -25,7 +25,7 @@ const h = vi.hoisted(() => ({
 vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: { uid: "u1" } }) }));
 vi.mock("../../context/ProfileContext", () => ({ useProfile: () => h.profileState }));
 vi.mock("../../lib/firebase/config", () => ({ db: {} }));
-vi.mock("../../services/googleFormsService", () => ({ getForm: vi.fn(), getFormResponses: vi.fn() }));
+vi.mock("../../services/integrations/googleFormsService", () => ({ getForm: vi.fn(), getFormResponses: vi.fn() }));
 vi.mock("firebase/firestore", () => ({
   collection: (_db: unknown, ...path: string[]) => ({ sub: path[path.length - 1] }),
   where: (field: string, _op: string, value: string) => ({ field, value }),

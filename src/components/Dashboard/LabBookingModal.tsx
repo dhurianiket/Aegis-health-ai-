@@ -26,7 +26,7 @@ import {
   createLabBooking,
   findRecommendedPackagesForBiomarkers,
 } from '../../services/integrations/labBookingService';
-import { downloadPhlebotomyRequisitionPdf } from '../../services/phlebotomyRequisitionPdfService';
+import { downloadPhlebotomyRequisitionPdf } from '../../services/export/phlebotomyRequisitionPdfService';
 
 export interface LabBookingModalProps {
   isOpen: boolean;

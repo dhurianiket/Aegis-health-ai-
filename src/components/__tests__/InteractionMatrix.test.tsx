@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { FoodInteractionMatrix } from '../Medications/FoodInteractionMatrix';
 import InteractionMatrix from '../Medications/InteractionMatrix';
 import { Medication, DrugInteraction } from '../../types/health';
-import { LabBiomarker } from '../../services/drugLabEngine';
+import { LabBiomarker } from '../../services/clinical/drugLabEngine';
 
 describe('Milestone 3 (R3): Visual Drug-Lab & Food Interaction Safety Matrix', () => {
   beforeEach(() => {

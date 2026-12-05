@@ -19,7 +19,7 @@ import { isAbortError } from "../../lib/geminiClient";
 import {
   searchClinicalProtocols,
   type ClinicalSearchResponse,
-} from "../../services/clinicalSearchService";
+} from "../../services/clinical/clinicalSearchService";
 
 export interface ClinicalProtocol {
   id: string;

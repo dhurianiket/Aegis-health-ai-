@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { FileText, Copy, Check, X, Download, FileDown, AlertTriangle, Activity } from "lucide-react";
-import { exportToPDF, generateDoctorReport, SBAROutput, TrendSummary, LabObservation } from "../../services/pdfExportService";
-import { exportToFhirBundle, downloadFhirJson } from "../../services/fhirService";
+import { exportToPDF, generateDoctorReport, SBAROutput, TrendSummary, LabObservation } from "../../services/export/pdfExportService";
+import { exportToFhirBundle, downloadFhirJson } from "../../services/clinical/fhirService";
 import { useAuth } from "../../context/AuthContext";
 import { useProfile } from "../../context/ProfileContext";
 import { logAuditEvent } from "../../lib/auditLogger";

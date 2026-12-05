@@ -3,7 +3,7 @@ import { Apple, AlertTriangle, ShieldCheck, Info, Clock, Utensils, Filter } from
 import {
   evaluateFoodInteractions,
   DetectedFoodInteraction,
-} from '../../services/foodInteractionService';
+} from '../../services/clinical/foodInteractionService';
 
 interface FoodInteractionMatrixProps {
   activeMedications?: string[];

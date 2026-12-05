@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OrganHealthOverview, OrganSystemKey } from '../../services/organHealthService';
+import { OrganHealthOverview, OrganSystemKey } from '../../services/clinical/organHealthService';
 import { WearableBiometrics } from '../../types/wearables';
 import {
   ANATOMICAL_ORGAN_MAP,

@@ -10,7 +10,6 @@ interface GraphNode {
 
 const SRC_DIR = path.resolve('src');
 const OUTPUT_FILE = path.resolve('GRAPHIFY.md');
-const LESSONS_FILE = path.resolve('LESSONS.md');
 
 function getCategory(filePath: string): GraphNode['category'] {
   const rel = path.relative(SRC_DIR, filePath);
@@ -89,10 +88,10 @@ function generateGraphifyMarkdown(nodes: GraphNode[]): string {
   md += `> Automatically generated knowledge graph for Aegis Health AI.\n`;
   md += `> Used by AI Coding Assistants for high-accuracy, low-token context retrieval.\n\n`;
 
-  md += `## 🚀 Architecture Overview\n`;
-  md += `- **Stack**: React 19 + Vite 6 + TypeScript 5.8 + Tailwind CSS 4 + Firebase Cloud Functions & Firestore.\n`;
-  md += `- **AI Engine**: Dual Gemini SDK pipeline via \`geminiClient.ts\` with model normalization & 503 retry interceptors.\n`;
-  md += `- **Routing**: Single-Page App with state-driven auth routing (\`onAuthStateChanged\`).\n\n`;
+  md += `## Architecture Overview\n`;
+  md += `- **Stack**: React 19 + Vite 6 + TypeScript 5.8 + Tailwind CSS 4 + Firebase Cloud Functions v2 & Firestore + Cloudflare Edge Worker (\`aegishealthai-edge\`).\n`;
+  md += `- **AI Engine**: Zero-client-secret Edge AI via \`src/lib/geminiClient.ts\` -> \`POST /api/ai/generate\` (Vertex AI Gemini 4 primary + AI Studio failover + Model Armor + Dosing Guard).\n`;
+  md += `- **Canonical Docs**: See \`DEVELOPER_GUIDE.md\` and the 17-document Blueprint under \`docs/\` (ADRs & lessons in \`docs/DECISIONS.md\`).\n\n`;
 
   md += `## 🌐 Module Node Index\n\n`;
 
@@ -140,19 +139,6 @@ function main() {
 
   fs.writeFileSync(OUTPUT_FILE, markdown, 'utf-8');
   console.log(`Graphify: Generated ${OUTPUT_FILE} (${nodes.length} nodes indexed).`);
-
-  if (!fs.existsSync(LESSONS_FILE)) {
-    const lessonsInitial = `# LESSONS — Graphify AI Reflection & Dead-End Memory\n\n` +
-      `This file logs verified implementation rules, past bugs, and dead-ends to prevent repeat mistakes across AI sessions.\n\n` +
-      `## Invariants & Verified Patterns\n` +
-      `1. **No Next.js / No Firebase App Hosting**: Strictly React + Vite + TypeScript + Firebase Client / Functions.\n` +
-      `2. **Gemini Interceptor Mandatory**: All Gemini AI calls MUST use \`geminiClient.ts\` for model normalization & 503 fallback.\n` +
-      `3. **Recharts Envelope Rule**: Recharts MUST be wrapped in strict \`h-[300px]\` height envelopes.\n` +
-      `4. **Real-time Firestore Sync**: Clinical data MUST use real-time \`onSnapshot\` listeners (\`useClinicalContext.ts\`).\n` +
-      `5. **Lockfile Synchronization**: Always run \`npm install\` when updating \`package.json\` dependencies.\n`;
-    fs.writeFileSync(LESSONS_FILE, lessonsInitial, 'utf-8');
-    console.log(`Graphify: Generated ${LESSONS_FILE}.`);
-  }
 }
 
 main();

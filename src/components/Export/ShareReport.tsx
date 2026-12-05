@@ -25,9 +25,9 @@ import { motion, AnimatePresence } from "motion/react";
 import ExportButton from "../ui/ExportButton";
 import { useAuth } from "../../context/AuthContext";
 import { useProfile } from "../../context/ProfileContext";
-import { generateSBAR } from "../../services/sbarGenerationService";
+import { generateSBAR } from "../../services/export/sbarGenerationService";
 import { UserProfile } from "../../types/medical";
-import { exportOpdConsultationPdf } from "../../services/opdConsultationPdfService";
+import { exportOpdConsultationPdf } from "../../services/export/opdConsultationPdfService";
 import { parseSafeTimestamp } from "../../utils/dateUtils";
 import {
   getClinicalSummary,

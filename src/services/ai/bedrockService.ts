@@ -127,11 +127,16 @@ export function __setBedrockFetchForTests(fetchImpl: typeof fetch | null): void 
 }
 
 /**
- * Extracts plain text from a Bedrock converse response structure
+ * Extracts plain text from either Bedrock Converse OR OpenAI-compatible Bedrock Mantle responses
  */
 function extractBedrockText(output: any): string {
   if (!output) return "";
   if (typeof output.text === "string") return output.text;
+  // OpenAI-compatible Bedrock Mantle response shape
+  const mantleContent = output?.choices?.[0]?.message?.content;
+  if (typeof mantleContent === "string") {
+    return mantleContent.trim();
+  }
   const messageContent = output?.message?.content || output?.output?.message?.content;
   if (Array.isArray(messageContent)) {
     return messageContent
@@ -207,9 +212,10 @@ export async function converseBedrock(
     };
   }
 
-  // In browser/production: Route via secure backend endpoint
+  // In browser/production: Route via secure Edge Worker OpenAI-compatible Mantle proxy
   try {
-    const endpointUrl = typeof window !== "undefined"
+    const isBrowser = typeof window !== "undefined";
+    const endpointUrl = isBrowser
       ? `${(import.meta as any).env?.VITE_EDGE_API_URL || "https://api.aegishealthai.co.in"}/api/bedrock/converse`
       : `https://bedrock-runtime.${region}.amazonaws.com/model/${encodeURIComponent(modelId)}/converse`;
 
@@ -223,10 +229,28 @@ export async function converseBedrock(
       headers["Authorization"] = `Bearer ${authToken}`;
     }
 
+    // Align browser Edge Worker request payload with Worker's OpenAI Mantle contract
+    const requestPayload = isBrowser
+      ? {
+          model: modelId,
+          messages: [
+            ...(params.systemPrompt ? [{ role: "system", content: params.systemPrompt }] : []),
+            ...params.messages.map((m) => ({
+              role: m.role,
+              content: Array.isArray(m.content)
+                ? m.content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n").trim()
+                : String(m.content ?? ""),
+            })),
+          ],
+          temperature: params.inferenceConfig?.temperature ?? 0.1,
+          max_tokens: params.inferenceConfig?.maxTokens ?? 4096,
+        }
+      : body;
+
     const response = await fetchImpl(endpointUrl, {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      body: JSON.stringify(requestPayload),
     });
 
     if (!response.ok) {

@@ -18,7 +18,7 @@ import {
   OrganSystemScore,
   OrganSystemKey,
   LabObservationItem,
-} from '../../services/organHealthService';
+} from '../../services/clinical/organHealthService';
 
 interface OrganHealthAvatarProps {
   labObservations?: LabObservationItem[];

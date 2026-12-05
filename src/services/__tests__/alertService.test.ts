@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   checkLabResultForAlerts,
   getConsolidatedAlerts,
-} from "../alertService";
+} from "../clinical/alertService";
 import {
   LabResult,
   DocumentType,

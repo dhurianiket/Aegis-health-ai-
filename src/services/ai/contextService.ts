@@ -7,7 +7,7 @@ import {
   getCoachChat,
   getActiveReferrals,
 } from "../../lib/firebase/firestore";
-import { getConsolidatedAlerts } from "../alertService";
+import { getConsolidatedAlerts } from "../clinical/alertService";
 import {
   PatientContext,
   SpecialistConsultation,

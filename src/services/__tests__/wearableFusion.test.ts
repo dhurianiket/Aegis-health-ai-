@@ -20,8 +20,8 @@ import {
   loadPersistedTelemetry,
   clearPersistedTelemetry,
   CLINICAL_BOUNDS,
-} from '../wearableService';
-import { evaluateBiometricDiagnosticCorrelation } from '../biometricDiagnosticEngine';
+} from '../clinical/wearableService';
+import { evaluateBiometricDiagnosticCorrelation } from '../clinical/biometricDiagnosticEngine';
 import type { WearableBiometrics } from '../../types/wearables';
 import type { LabResult } from '../../types/medical';
 

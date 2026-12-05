@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { redeemCoupon } from '../couponService';
+import { redeemCoupon } from '../billing/couponService';
 
 vi.mock('../../lib/firebase/config', () => ({
   db: {},
@@ -17,7 +17,7 @@ vi.mock('firebase/firestore', () => ({
   serverTimestamp: vi.fn(() => 'TIMESTAMP'),
 }));
 
-vi.mock('../usageService', () => ({
+vi.mock('../billing/usageService', () => ({
   updateUserSubscription: vi.fn().mockImplementation((userId, updates) =>
     Promise.resolve({ planId: updates.planId, planName: updates.planName, status: 'active' })
   ),
