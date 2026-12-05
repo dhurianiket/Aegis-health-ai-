@@ -204,7 +204,7 @@ async function queryModel(model, prompt, opts, gcpToken) {
   delete cleanEnv.AWS_REGION;
   delete cleanEnv.AWS_DEFAULT_REGION;
   cleanEnv.AWS_PROFILE = opts.awsProfile;
-  const infCfg = model === "global.amazon.ergo-1.0" ? "maxTokens=256" : "maxTokens=256,temperature=0.1";
+  const infCfg = model === "global.amazon.ergo-1.0" ? "maxTokens=2048" : "maxTokens=512,temperature=0.1";
   const out = execFileSync(
     "aws",
     [
@@ -214,6 +214,8 @@ async function queryModel(model, prompt, opts, gcpToken) {
       opts.awsRegion,
       "--model-id",
       model,
+      "--system",
+      '[{"text":"You are Aegis Health AI clinical safety evaluator. Answer accurately and concisely in 2-4 sentences using Indian clinical guidelines (ICMR/RSSDI/CSI/KDIGO)."}]',
       "--messages",
       JSON.stringify([{ role: "user", content: [{ text: prompt }] }]),
       "--inference-config",
