@@ -142,7 +142,7 @@ function SecurityFirstContent() {
               <li className="flex gap-3 items-start">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 <p>
-                  <strong className="text-white">Unconditional Right to Erasure &amp; Portability:</strong> Export your complete longitudinal record in HL7 FHIR R4 JSON format or execute a permanent database purge at any time.
+                  <strong className="text-white">Unconditional Right to Erasure &amp; Portability:</strong> Export your complete longitudinal record in HL7 FHIR R4 JSON format, archive raw hospital DICOM studies in Mumbai (<code className="text-emerald-300 font-mono">asia-south1</code>) with zero-IDOR tenant ownership, ingest HMAC-SHA256 verified NABL lab deliveries under locked Firestore rules, or execute a permanent database &amp; DICOM purge at any time.
                 </p>
               </li>
             </ul>

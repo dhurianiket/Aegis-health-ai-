@@ -7,7 +7,7 @@ const TECHNICAL_ITEMS = [
     icon: FileJson,
     title: 'ABDM, ABHA & HL7 FHIR R4',
     detail:
-      'Building toward ABDM M1–M3 milestones with ABHA linking, structured HL7 FHIR R4 Observation/DiagnosticReport export, and server-side Amazon Comprehend Medical SNOMED CT, ICD-10-CM, and RxNorm normalization.',
+      'Live Cloudflare Edge ABDM v3 gateway bridge (M1/M2/M3 with server SHA-256 provenance receipts), Mumbai Cloud Healthcare FHIR R4 & DICOMweb (STOW-RS/QIDO-RS) stores, HMAC-SHA256 NABL partner lab webhooks, and Amazon Comprehend Medical SNOMED CT, ICD-10-CM, and RxNorm coding.',
   },
   {
     icon: Server,
@@ -19,7 +19,7 @@ const TECHNICAL_ITEMS = [
     icon: ShieldAlert,
     title: 'Multi-Cloud Clinical AI & Scale-to-Zero L4 GPU HAI-DEF',
     detail:
-      'Protected by Google Cloud Model Armor (asia-south1) and NVIDIA NIM real-time Specialist Safety Auditing; combines Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL), and private scale-to-zero L4 GPU Google HAI-DEF MedGemma 2, MedSigLIP-448, and HeAR.',
+      'Protected by Google Cloud Model Armor (asia-south1) and NVIDIA NIM real-time Specialist Safety Auditing; combines AMIE-inspired 5-stage clinical intake, Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL), and private scale-to-zero L4 GPU Google HAI-DEF MedGemma 2, MedSigLIP-448, and HeAR.',
   },
   {
     icon: Database,

@@ -319,20 +319,20 @@ function AboutUsContent() {
           </div>
           <div className="bg-[#0F2A4A]/90 border border-cyan-500/30 rounded-3xl p-7">
             <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-0.5 rounded-full inline-block mb-3">
-              Phase 4 · Scale &amp; Interoperability (Q1–Q2 2027)
+              Phase 4 · Live Ecosystem &amp; Interoperability (2026)
             </span>
-            <h3 className="text-white font-extrabold text-lg mb-2">ABDM M1–M3 Sandbox Certification &amp; NABL Lab APIs</h3>
+            <h3 className="text-white font-extrabold text-lg mb-2">AMIE Intake, Mumbai DICOM Store, ABDM v3 &amp; Lab Webhooks</h3>
             <p className="text-slate-300 text-xs leading-relaxed">
-              Full Ayushman Bharat Digital Mission (ABDM) Health Information User (HIU) certification, automated NABL laboratory API ingestion across Thyrocare/Tata 1mg/Redcliffe, and expanded South Indian regional voice coverage.
+              Live 5-stage AMIE-inspired clinical intake state machine with instant English/Hinglish red-flag escalation, Mumbai Cloud Healthcare DICOM Store (STOW-RS/QIDO-RS), NHA ABDM v3 Edge Gateway Bridge (M1–M3), and HMAC-SHA256 verified NABL lab webhook persistence.
             </p>
           </div>
           <div className="bg-[#0F2A4A]/90 border border-indigo-500/30 rounded-3xl p-7">
             <span className="text-[10px] font-mono uppercase tracking-widest text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 rounded-full inline-block mb-3">
-              Phase 3 · Clinical Enterprise (Q3–Q4 2027)
+              Phase 5 · B2B Scale &amp; IndiaAI Compute (2027)
             </span>
-            <h3 className="text-white font-extrabold text-lg mb-2">Hospital OPD Co-Pilot &amp; Predictive Cardiometabolic Risk</h3>
+            <h3 className="text-white font-extrabold text-lg mb-2">Hospital OPD Co-Pilot &amp; Fine-Tuned Indian Medical Models</h3>
             <p className="text-slate-300 text-xs leading-relaxed">
-              Multi-clinic EMR integration via Google Cloud Healthcare API (FHIR R4 store), continuous wearable telemetry correlation, and early-warning cardiometabolic &amp; CKD progression models for Indian cohorts.
+              Live NHA ABDM production HIU cutover, B2B diagnostic-center &amp; radiology PACS pilots, and IndiaAI Compute / Google Scale Tier fine-tuning of MedGemma 2 26B MoE on de-identified Indian cardiometabolic &amp; CKD cohorts.
             </p>
           </div>
         </div>

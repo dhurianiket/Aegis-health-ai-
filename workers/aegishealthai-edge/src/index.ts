@@ -87,6 +87,27 @@ import {
   validateMedSigLipPayload,
   validatePrivateCloudRunUrl,
 } from "./haiDefMedical";
+import {
+  MAX_DICOM_UPLOAD_BYTES,
+  buildDicomOwnershipTransaction,
+  buildHealthcareDicomBaseUrl,
+  buildStowRsMultipartBody,
+  extractBasicDicomMetadata,
+  extractStudyUidFromStowResponse,
+  isValidDicomUid,
+  parseOwnedDicomStudiesFromFhirBundle,
+  summarizeDicomStudyMetadata,
+  validateDicomPart10Bytes,
+} from "./dicomCloud";
+import {
+  computeAbdmReceiptSha256,
+  getAbdmGatewaySessionToken,
+  getAbdmGatewayStatus,
+  validateAbdmConsentNotifyPayload,
+  validateAbdmLinkContextPayload,
+  validateAbdmOtpRequestPayload,
+  validateAbdmOtpVerifyPayload,
+} from "./abdmBridge";
 
 export interface Env {
   GEMINI_API_KEY?: string;
@@ -95,6 +116,13 @@ export interface Env {
   HEALTHCARE_LOCATION?: string;
   HEALTHCARE_DATASET_ID?: string;
   HEALTHCARE_FHIR_STORE_ID?: string;
+  HEALTHCARE_DICOM_STORE_ID?: string;
+  ABDM_BASE_URL?: string;
+  ABDM_CLIENT_ID?: string;
+  ABDM_CLIENT_SECRET?: string;
+  ABDM_CM_ID?: string;
+  ABDM_HIP_ID?: string;
+  INBOUND_LAB_WEBHOOK_FUNCTION_URL?: string;
   MODEL_ARMOR_LOCATION?: string;
   MODEL_ARMOR_TEMPLATE_ID?: string;
   DISCOVERY_ENGINE_ID?: string;
@@ -937,6 +965,779 @@ async function handleFhirCloudRoute(
   }
 }
 
+function decodeBase64ToUint8Array(base64: string): Uint8Array | null {
+  try {
+    const clean = base64.replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "");
+    if (!clean) return null;
+    const binary = atob(clean);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      out[i] = binary.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+async function handleDicomCloudRoute(
+  request: Request,
+  env: Env,
+  corsHeaders: Record<string, string>,
+  requestId: string,
+  action: "list" | "upload" | "metadata" | "delete",
+  studyUidParam?: string,
+): Promise<Response> {
+  const clientIp = getVerifiedClientIp(request);
+  const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `dicom:ip:${clientIp}`, 30);
+  if (!ipLimit.allowed) {
+    return rateLimitExceededResponse(ipLimit.retryAfterSec, corsHeaders, requestId);
+  }
+
+  const authHeader = request.headers.get("Authorization") || "";
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+  let userUid: string | undefined;
+  if (bearerToken.includes(".")) {
+    const verifyResult = await verifyFirebaseIdToken(bearerToken, projectId);
+    if (verifyResult.valid && verifyResult.uid) {
+      userUid = verifyResult.uid;
+    }
+  }
+  if (!userUid) {
+    return new Response(
+      JSON.stringify({
+        error: "Unauthorized",
+        message: "Invalid or expired credentials. Please provide a verified Firebase ID token.",
+        request_id: requestId,
+      }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  const userLimit = await enforceRateLimit(env.USER_RATE_LIMITER, `dicom:uid:${userUid}`, 20);
+  if (!userLimit.allowed) {
+    return rateLimitExceededResponse(userLimit.retryAfterSec, corsHeaders, requestId);
+  }
+
+  const location = (env.HEALTHCARE_LOCATION || "asia-south1").trim();
+  const datasetId = (env.HEALTHCARE_DATASET_ID || "aegis-health-india").trim();
+  const fhirStoreId = (env.HEALTHCARE_FHIR_STORE_ID || "aegis-fhir-r4").trim();
+  const dicomStoreId = (env.HEALTHCARE_DICOM_STORE_ID || "").trim();
+
+  if (!env.GCP_VERTEX_SA_JSON || !dicomStoreId) {
+    return new Response(
+      JSON.stringify({
+        error: "Service Unavailable",
+        message: "Cloud Healthcare DICOM Store is not configured on edge.",
+        request_id: requestId,
+      }),
+      { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  if ((action === "metadata" || action === "delete") && !isValidDicomUid(studyUidParam)) {
+    return new Response(
+      JSON.stringify({
+        error: "Bad Request",
+        message: "Invalid DICOM StudyInstanceUID format.",
+        request_id: requestId,
+      }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  const clientSignal: AbortSignal | undefined = request.signal ?? undefined;
+  const startMs = Date.now();
+
+  try {
+    const tokenInfo = await getGcpAccessToken(env.GCP_VERTEX_SA_JSON);
+    const gcpProjectId = tokenInfo.projectId || projectId;
+    const fhirBaseUrl = buildHealthcareFhirBaseUrl(gcpProjectId, location, datasetId, fhirStoreId);
+    const dicomBaseUrl = buildHealthcareDicomBaseUrl(gcpProjectId, location, datasetId, dicomStoreId);
+    const tenantPrefix = await deriveFhirTenantPrefix(userUid);
+    const patientId = `${tenantPrefix}-self`;
+
+    const gcpAuthHeaders = {
+      Authorization: `Bearer ${tokenInfo.token}`,
+      "x-goog-user-project": gcpProjectId,
+      "User-Agent": "AegisHealthAI-Edge/2.0",
+    };
+
+    const fetchOwnedStudies = async () => {
+      const searchUrl = `${fhirBaseUrl}/DocumentReference?subject=${encodeURIComponent(`Patient/${patientId}`)}&_count=100`;
+      const res = await fetch(searchUrl, {
+        method: "GET",
+        headers: { ...gcpAuthHeaders, Accept: "application/fhir+json" },
+        signal: clientSignal,
+      });
+      if (res.status === 404) return [];
+      if (!res.ok) {
+        throw new Error(`FHIR ownership index query failed (HTTP ${res.status})`);
+      }
+      const bundle = await res.json();
+      return parseOwnedDicomStudiesFromFhirBundle(bundle, patientId);
+    };
+
+    if (action === "list") {
+      const studies = await fetchOwnedStudies();
+      return new Response(
+        JSON.stringify({
+          configured: true,
+          region: location,
+          datasetId,
+          dicomStoreId,
+          patientId,
+          studies,
+          count: studies.length,
+          request_id: requestId,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+      );
+    }
+
+    if (action === "upload") {
+      const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
+      let dicomBytes: Uint8Array | null = null;
+      let fileName = "study.dcm";
+      let overrideModality: string | undefined;
+      let overrideDescription: string | undefined;
+
+      if (contentType.includes("application/dicom")) {
+        const rawBuf = new Uint8Array(await request.arrayBuffer());
+        dicomBytes = rawBuf;
+        const reqUrl = new URL(request.url);
+        fileName = (reqUrl.searchParams.get("fileName") || "study.dcm").slice(0, 120);
+      } else {
+        const parsed = await parseSafeJsonBody(request, Math.ceil(MAX_DICOM_UPLOAD_BYTES * 1.4));
+        if (!parsed.ok) {
+          return new Response(
+            JSON.stringify({ error: "Bad Request", message: parsed.error, request_id: requestId }),
+            { status: parsed.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        const rawB64 = typeof parsed.data.dicomBase64 === "string" ? parsed.data.dicomBase64 : "";
+        dicomBytes = decodeBase64ToUint8Array(rawB64);
+        if (typeof parsed.data.fileName === "string" && parsed.data.fileName.trim()) {
+          fileName = parsed.data.fileName.trim().slice(0, 120);
+        }
+        if (typeof parsed.data.modality === "string" && parsed.data.modality.trim()) {
+          overrideModality = parsed.data.modality.trim().slice(0, 16);
+        }
+        if (typeof parsed.data.studyDescription === "string" && parsed.data.studyDescription.trim()) {
+          overrideDescription = parsed.data.studyDescription.trim().slice(0, 120);
+        }
+      }
+
+      if (!dicomBytes) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: "Missing or invalid DICOM binary payload.", request_id: requestId }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const validCheck = validateDicomPart10Bytes(dicomBytes);
+      if (!validCheck.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: validCheck.error, request_id: requestId }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const parsedMeta = extractBasicDicomMetadata(dicomBytes);
+      const boundary = `aegis-dcm-${crypto.randomUUID().replace(/-/g, "")}`;
+      const multipartBody = buildStowRsMultipartBody(dicomBytes, boundary);
+
+      const stowRes = await fetch(`${dicomBaseUrl}/studies`, {
+        method: "POST",
+        headers: {
+          ...gcpAuthHeaders,
+          Accept: "application/dicom+json",
+          "Content-Type": `multipart/related; type="application/dicom"; boundary=${boundary}`,
+        },
+        body: multipartBody,
+        signal: clientSignal,
+      });
+
+      if (!stowRes.ok) {
+        const statusCode = stowRes.status === 400 || stowRes.status === 409 ? stowRes.status : 502;
+        return new Response(
+          JSON.stringify({
+            error: statusCode === 400 ? "Invalid DICOM File" : "Cloud Healthcare DICOM Error",
+            message: `Cloud Healthcare STOW-RS rejected upload (HTTP ${stowRes.status}).`,
+            request_id: requestId,
+          }),
+          { status: statusCode, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      let stowJson: unknown = null;
+      try {
+        stowJson = await stowRes.json();
+      } catch {
+        stowJson = null;
+      }
+
+      const studyInstanceUid = extractStudyUidFromStowResponse(
+        stowJson,
+        parsedMeta.studyInstanceUid,
+      );
+      if (!studyInstanceUid) {
+        return new Response(
+          JSON.stringify({
+            error: "Cloud Healthcare DICOM Error",
+            message: "Uploaded DICOM lacked a valid StudyInstanceUID in STOW-RS response.",
+            request_id: requestId,
+          }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const uploadedAt = new Date().toISOString();
+      const ownership = await buildDicomOwnershipTransaction({
+        tenantPrefix,
+        patientId,
+        studyInstanceUid,
+        modality: parsedMeta.modality || overrideModality || "OT",
+        studyDate: parsedMeta.studyDate,
+        studyDescription: parsedMeta.studyDescription || overrideDescription || "DICOM Imaging Study",
+        fileName,
+        uploadedAt,
+      });
+
+      const fhirRes = await fetch(fhirBaseUrl, {
+        method: "POST",
+        headers: {
+          ...gcpAuthHeaders,
+          Accept: "application/fhir+json",
+          "Content-Type": "application/fhir+json; charset=utf-8",
+        },
+        body: JSON.stringify(ownership.transactionBundle),
+        signal: clientSignal,
+      });
+
+      if (!fhirRes.ok) {
+        // Compensating delete so unindexed orphaned DICOM studies cannot remain in the store.
+        await fetch(`${dicomBaseUrl}/studies/${encodeURIComponent(studyInstanceUid)}`, {
+          method: "DELETE",
+          headers: gcpAuthHeaders,
+        }).catch(() => {});
+        return new Response(
+          JSON.stringify({
+            error: "Cloud Healthcare Error",
+            message: `Failed to bind DICOM tenant ownership in FHIR store (HTTP ${fhirRes.status}).`,
+            request_id: requestId,
+          }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      await emitZeroPhiAiTelemetry({
+        requestId,
+        route: "/api/dicom/studies",
+        feature: "dicom_stow_rs",
+        provider: "vertex-ai",
+        model: "cloud-healthcare-dicom",
+        uid: userUid,
+        status: 201,
+        startMs,
+        modelArmor: "off",
+        outputGuard: "off",
+      });
+
+      return new Response(
+        JSON.stringify({
+          status: "stored",
+          region: location,
+          datasetId,
+          dicomStoreId,
+          studyInstanceUid,
+          docRefId: ownership.docRefId,
+          modality: parsedMeta.modality || overrideModality || "OT",
+          studyDate: parsedMeta.studyDate,
+          studyDescription: parsedMeta.studyDescription || overrideDescription || "DICOM Imaging Study",
+          fileName,
+          uploadedAt,
+          request_id: requestId,
+        }),
+        { status: 201, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+      );
+    }
+
+    // Ownership verification for metadata and delete (prevents cross-tenant IDOR)
+    const ownedStudies = await fetchOwnedStudies();
+    const targetStudy = ownedStudies.find((s) => s.studyInstanceUid === studyUidParam);
+    if (!targetStudy) {
+      return new Response(
+        JSON.stringify({
+          error: "Not Found",
+          message: "DICOM study not found for this account.",
+          request_id: requestId,
+        }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    if (action === "metadata") {
+      const metaRes = await fetch(
+        `${dicomBaseUrl}/studies/${encodeURIComponent(targetStudy.studyInstanceUid)}/metadata`,
+        {
+          method: "GET",
+          headers: { ...gcpAuthHeaders, Accept: "application/dicom+json" },
+          signal: clientSignal,
+        },
+      );
+      if (!metaRes.ok) {
+        return new Response(
+          JSON.stringify({
+            error: "Cloud Healthcare DICOM Error",
+            message: `Failed to retrieve DICOM metadata (HTTP ${metaRes.status}).`,
+            request_id: requestId,
+          }),
+          { status: metaRes.status === 404 ? 404 : 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const dicomJson = await metaRes.json();
+      const summary = summarizeDicomStudyMetadata(dicomJson);
+      return new Response(
+        JSON.stringify({
+          region: location,
+          dicomStoreId,
+          studyInstanceUid: targetStudy.studyInstanceUid,
+          fileName: targetStudy.fileName,
+          uploadedAt: targetStudy.uploadedAt,
+          summary,
+          request_id: requestId,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+      );
+    }
+
+    // action === "delete" (DPDP Act 2023 Sec 12 erasure of both DICOM study and FHIR pointer)
+    const dicomDelRes = await fetch(
+      `${dicomBaseUrl}/studies/${encodeURIComponent(targetStudy.studyInstanceUid)}`,
+      {
+        method: "DELETE",
+        headers: gcpAuthHeaders,
+        signal: clientSignal,
+      },
+    );
+    if (!dicomDelRes.ok && dicomDelRes.status !== 404) {
+      return new Response(
+        JSON.stringify({
+          error: "Cloud Healthcare DICOM Error",
+          message: `Failed to delete DICOM study (HTTP ${dicomDelRes.status}).`,
+          request_id: requestId,
+        }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    if (targetStudy.docRefId) {
+      await fetch(`${fhirBaseUrl}/DocumentReference/${encodeURIComponent(targetStudy.docRefId)}`, {
+        method: "DELETE",
+        headers: { ...gcpAuthHeaders, Accept: "application/fhir+json" },
+        signal: clientSignal,
+      }).catch(() => {});
+    }
+
+    return new Response(
+      JSON.stringify({
+        status: "deleted",
+        region: location,
+        dicomStoreId,
+        studyInstanceUid: targetStudy.studyInstanceUid,
+        deletedAt: new Date().toISOString(),
+        request_id: requestId,
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+    );
+  } catch (err) {
+    if (clientSignal?.aborted) {
+      return new Response(
+        JSON.stringify({ error: "Client Closed Request", code: "CLIENT_ABORTED", request_id: requestId }),
+        { status: 499, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    console.error(`[CloudHealthcareDICOM] Error during DICOM ${action} on request ${requestId}:`, err);
+    return new Response(
+      JSON.stringify({
+        error: "Cloud Healthcare DICOM Error",
+        message: "Failed to communicate with Mumbai Cloud Healthcare DICOM Store.",
+        request_id: requestId,
+      }),
+      { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+}
+
+async function handleAbdmBridgeRoute(
+  request: Request,
+  env: Env,
+  corsHeaders: Record<string, string>,
+  requestId: string,
+  action: "otp_request" | "otp_verify" | "link_contexts" | "consent_notify",
+): Promise<Response> {
+  const clientIp = getVerifiedClientIp(request);
+  const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `abdm:ip:${clientIp}`, 30);
+  if (!ipLimit.allowed) {
+    return rateLimitExceededResponse(ipLimit.retryAfterSec, corsHeaders, requestId);
+  }
+
+  const authHeader = request.headers.get("Authorization") || "";
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+  let userUid: string | undefined;
+  if (bearerToken.includes(".")) {
+    const verifyResult = await verifyFirebaseIdToken(bearerToken, projectId);
+    if (verifyResult.valid && verifyResult.uid) {
+      userUid = verifyResult.uid;
+    }
+  }
+  if (!userUid) {
+    return new Response(
+      JSON.stringify({
+        error: "Unauthorized",
+        message: "Invalid or expired credentials. Please provide a verified Firebase ID token.",
+        request_id: requestId,
+      }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  const userLimit = await enforceRateLimit(env.USER_RATE_LIMITER, `abdm:uid:${userUid}`, 20);
+  if (!userLimit.allowed) {
+    return rateLimitExceededResponse(userLimit.retryAfterSec, corsHeaders, requestId);
+  }
+
+  const parsed = await parseSafeJsonBody(request, 64 * 1024);
+  if (!parsed.ok) {
+    return new Response(
+      JSON.stringify({ error: "Bad Request", message: parsed.error, request_id: requestId }),
+      { status: parsed.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  const gatewayStatus = getAbdmGatewayStatus(env);
+  const clientSignal: AbortSignal | undefined = request.signal ?? undefined;
+
+  if (action === "otp_request") {
+    const validated = validateAbdmOtpRequestPayload(parsed.data);
+    if (!validated.ok) {
+      return new Response(
+        JSON.stringify({ error: "Bad Request", message: validated.error, request_id: requestId }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    if (!gatewayStatus.configured) {
+      return new Response(
+        JSON.stringify({
+          mode: "simulation",
+          gatewayReady: false,
+          txnId: `sim-txn-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
+          authMode: validated.data.authMode,
+          maskedTarget: validated.data.maskedTarget,
+          expiresInSeconds: 300,
+          message: "NHA ABDM Sandbox keys pending — running verified local simulation mode.",
+          request_id: requestId,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+      );
+    }
+
+    const session = await getAbdmGatewaySessionToken(env, clientSignal);
+    if (!session.ok) {
+      return new Response(
+        JSON.stringify({ error: "ABDM Gateway Error", message: session.error, request_id: requestId }),
+        { status: session.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const upstream = await fetch(`${session.baseUrl}/abha/api/v3/enrollment/request/otp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.token}`,
+        "REQUEST-ID": requestId,
+        TIMESTAMP: new Date().toISOString(),
+        "X-CM-ID": session.cmId,
+      },
+      body: JSON.stringify({
+        scope: [validated.data.authMode === "aadhaar" ? "abha-enrol" : "abha-login"],
+        loginHint: validated.data.authMode,
+        loginId: validated.data.cleanIdentifier,
+        otpSystem: validated.data.authMode === "aadhaar" ? "aadhaar" : "abdm",
+      }),
+      signal: clientSignal,
+    });
+
+    if (!upstream.ok) {
+      return new Response(
+        JSON.stringify({
+          error: "ABDM Gateway Error",
+          message: `NHA ABDM OTP request failed (HTTP ${upstream.status}).`,
+          request_id: requestId,
+        }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const upstreamJson = (await upstream.json()) as { txnId?: string; message?: string };
+    return new Response(
+      JSON.stringify({
+        mode: gatewayStatus.mode,
+        gatewayReady: true,
+        txnId: upstreamJson.txnId || requestId,
+        authMode: validated.data.authMode,
+        maskedTarget: validated.data.maskedTarget,
+        expiresInSeconds: 300,
+        request_id: requestId,
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+    );
+  }
+
+  if (action === "otp_verify") {
+    const validated = validateAbdmOtpVerifyPayload(parsed.data);
+    if (!validated.ok) {
+      return new Response(
+        JSON.stringify({ error: "Bad Request", message: validated.error, request_id: requestId }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    if (!gatewayStatus.configured) {
+      const receiptSha256 = await computeAbdmReceiptSha256([
+        "M1_SIM",
+        userUid,
+        validated.data.txnId,
+        validated.data.preferredAddress || "patient",
+      ]);
+      return new Response(
+        JSON.stringify({
+          mode: "simulation",
+          gatewayReady: false,
+          verified: true,
+          txnId: validated.data.txnId,
+          receiptSha256,
+          request_id: requestId,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+      );
+    }
+
+    const session = await getAbdmGatewaySessionToken(env, clientSignal);
+    if (!session.ok) {
+      return new Response(
+        JSON.stringify({ error: "ABDM Gateway Error", message: session.error, request_id: requestId }),
+        { status: session.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const upstream = await fetch(`${session.baseUrl}/abha/api/v3/profile/login/verify`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.token}`,
+        "REQUEST-ID": requestId,
+        TIMESTAMP: new Date().toISOString(),
+        "X-CM-ID": session.cmId,
+      },
+      body: JSON.stringify({
+        scope: ["abha-login", validated.data.authMode === "aadhaar" ? "aadhaar-verify" : "mobile-verify"],
+        authData: {
+          authMethods: ["otp"],
+          otp: {
+            txnId: validated.data.txnId,
+            otpValue: validated.data.otp,
+          },
+        },
+      }),
+      signal: clientSignal,
+    });
+
+    if (!upstream.ok) {
+      return new Response(
+        JSON.stringify({
+          error: "ABDM Verification Failed",
+          message: `NHA ABDM OTP verification failed (HTTP ${upstream.status}).`,
+          request_id: requestId,
+        }),
+        { status: upstream.status === 400 || upstream.status === 401 ? 401 : 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const upstreamJson = (await upstream.json()) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        mode: gatewayStatus.mode,
+        gatewayReady: true,
+        verified: true,
+        txnId: validated.data.txnId,
+        profileSummary: {
+          abhaNumber: typeof upstreamJson.ABHANumber === "string" ? upstreamJson.ABHANumber : undefined,
+          abhaAddress: typeof upstreamJson.preferredAbhaAddress === "string" ? upstreamJson.preferredAbhaAddress : undefined,
+        },
+        request_id: requestId,
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+    );
+  }
+
+  if (action === "link_contexts") {
+    const validated = validateAbdmLinkContextPayload(parsed.data);
+    if (!validated.ok) {
+      return new Response(
+        JSON.stringify({ error: "Bad Request", message: validated.error, request_id: requestId }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const timestamp = new Date().toISOString();
+    const receiptSha256 = await computeAbdmReceiptSha256([
+      "M2_LINK",
+      gatewayStatus.hipId,
+      validated.data.abhaAddress,
+      validated.data.careContexts.map((c) => c.referenceNumber).join(","),
+      timestamp,
+    ]);
+
+    if (gatewayStatus.configured) {
+      const session = await getAbdmGatewaySessionToken(env, clientSignal);
+      if (!session.ok) {
+        return new Response(
+          JSON.stringify({ error: "ABDM Gateway Error", message: session.error, request_id: requestId }),
+          { status: session.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const upstream = await fetch(`${session.baseUrl}/api/hiecm/hip/v3/link/carecontext`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.token}`,
+          "REQUEST-ID": requestId,
+          TIMESTAMP: timestamp,
+          "X-CM-ID": session.cmId,
+          "X-HIP-ID": gatewayStatus.hipId,
+        },
+        body: JSON.stringify({
+          abhaAddress: validated.data.abhaAddress,
+          patient: [
+            {
+              referenceNumber: validated.data.patientReferenceNumber,
+              careContexts: validated.data.careContexts.map((c) => ({
+                referenceNumber: c.referenceNumber,
+                display: c.display,
+              })),
+              hiType: validated.data.careContexts[0].hiType,
+              count: validated.data.careContexts.length,
+            },
+          ],
+        }),
+        signal: clientSignal,
+      });
+      if (!upstream.ok) {
+        return new Response(
+          JSON.stringify({
+            error: "ABDM Link Error",
+            message: `NHA M2 care-context link failed (HTTP ${upstream.status}).`,
+            request_id: requestId,
+          }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        status: "linked",
+        mode: gatewayStatus.mode,
+        gatewayReady: gatewayStatus.configured,
+        hipId: gatewayStatus.hipId,
+        linkedCount: validated.data.careContexts.length,
+        receiptSha256,
+        timestamp,
+        request_id: requestId,
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+    );
+  }
+
+  // action === "consent_notify" (M3 Consent Artifact provenance & gateway notification)
+  const validated = validateAbdmConsentNotifyPayload(parsed.data);
+  if (!validated.ok) {
+    return new Response(
+      JSON.stringify({ error: "Bad Request", message: validated.error, request_id: requestId }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  const timestamp = new Date().toISOString();
+  const receiptSha256 = await computeAbdmReceiptSha256([
+    "M3_CONSENT",
+    validated.data.consentRequestId,
+    validated.data.action,
+    validated.data.abhaAddress,
+    validated.data.hiuId,
+    validated.data.hiTypes.join(","),
+    timestamp,
+  ]);
+
+  if (gatewayStatus.configured) {
+    const session = await getAbdmGatewaySessionToken(env, clientSignal);
+    if (!session.ok) {
+      return new Response(
+        JSON.stringify({ error: "ABDM Gateway Error", message: session.error, request_id: requestId }),
+        { status: session.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    const upstream = await fetch(`${session.baseUrl}/api/hiecm/consent/v3/request/hip/on-notify`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.token}`,
+        "REQUEST-ID": requestId,
+        TIMESTAMP: timestamp,
+        "X-CM-ID": session.cmId,
+        "X-HIP-ID": gatewayStatus.hipId,
+      },
+      body: JSON.stringify({
+        acknowledgement: {
+          status: "OK",
+          consentId: validated.data.consentRequestId,
+        },
+        response: { requestId },
+      }),
+      signal: clientSignal,
+    });
+    if (!upstream.ok) {
+      return new Response(
+        JSON.stringify({
+          error: "ABDM Consent Notify Error",
+          message: `NHA M3 consent notification failed (HTTP ${upstream.status}).`,
+          request_id: requestId,
+        }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+  }
+
+  return new Response(
+    JSON.stringify({
+      status: validated.data.action,
+      mode: gatewayStatus.mode,
+      gatewayReady: gatewayStatus.configured,
+      consentRequestId: validated.data.consentRequestId,
+      hipId: gatewayStatus.hipId,
+      receiptSha256,
+      timestamp,
+      request_id: requestId,
+    }),
+    { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+  );
+}
+
 const VERTEX_CACHED_CONTENT_PATTERN =
   /^projects\/([a-zA-Z0-9._-]{1,64})\/locations\/[a-zA-Z0-9._-]{1,32}\/cachedContents\/[a-zA-Z0-9._-]{1,128}$/;
 
@@ -1205,6 +2006,14 @@ async function handleDynamicRoute(
             env.HEALTHCARE_FHIR_STORE_ID,
           ),
           fhirRegion: env.HEALTHCARE_LOCATION || "asia-south1",
+          dicomStoreConfigured: Boolean(
+            env.GCP_VERTEX_SA_JSON &&
+            env.HEALTHCARE_DATASET_ID &&
+            env.HEALTHCARE_DICOM_STORE_ID,
+          ),
+          dicomRegion: env.HEALTHCARE_LOCATION || "asia-south1",
+          abdmBridgeReady: true,
+          abdmMode: getAbdmGatewayStatus(env).mode,
           modelArmorConfigured: Boolean(env.GCP_VERTEX_SA_JSON && env.MODEL_ARMOR_TEMPLATE_ID),
           cloudTtsConfigured: Boolean(env.GCP_VERTEX_SA_JSON),
           airQualityConfigured: Boolean(env.GCP_VERTEX_SA_JSON),
@@ -1299,6 +2108,66 @@ async function handleDynamicRoute(
     }
     if (url.pathname === "/api/fhir/records" && request.method === "DELETE") {
       return handleFhirCloudRoute(request, env, corsHeaders, requestId, "delete");
+    }
+
+    // Phase 4: Mumbai Cloud Healthcare DICOM Store (STOW-RS / QIDO-RS / DPDP Erasure)
+    if (url.pathname === "/api/dicom/studies" && request.method === "GET") {
+      return handleDicomCloudRoute(request, env, corsHeaders, requestId, "list");
+    }
+    if (url.pathname === "/api/dicom/studies" && request.method === "POST") {
+      return handleDicomCloudRoute(request, env, corsHeaders, requestId, "upload");
+    }
+    const safeDecodeSegment = (raw: string): string => {
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        return "";
+      }
+    };
+    const dicomMetaMatch = url.pathname.match(/^\/api\/dicom\/studies\/([^/]+)\/metadata$/);
+    if (dicomMetaMatch && request.method === "GET") {
+      return handleDicomCloudRoute(
+        request,
+        env,
+        corsHeaders,
+        requestId,
+        "metadata",
+        safeDecodeSegment(dicomMetaMatch[1]),
+      );
+    }
+    const dicomStudyMatch = url.pathname.match(/^\/api\/dicom\/studies\/([^/]+)$/);
+    if (dicomStudyMatch && request.method === "DELETE") {
+      return handleDicomCloudRoute(
+        request,
+        env,
+        corsHeaders,
+        requestId,
+        "delete",
+        safeDecodeSegment(dicomStudyMatch[1]),
+      );
+    }
+
+    // Phase 4: NHA ABDM v3 Gateway Bridge (M1 / M2 / M3)
+    if (url.pathname === "/api/abdm/status" && request.method === "GET") {
+      return new Response(
+        JSON.stringify({
+          ...getAbdmGatewayStatus(env),
+          request_id: requestId,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+      );
+    }
+    if (url.pathname === "/api/abdm/v3/m1/otp/request" && request.method === "POST") {
+      return handleAbdmBridgeRoute(request, env, corsHeaders, requestId, "otp_request");
+    }
+    if (url.pathname === "/api/abdm/v3/m1/otp/verify" && request.method === "POST") {
+      return handleAbdmBridgeRoute(request, env, corsHeaders, requestId, "otp_verify");
+    }
+    if (url.pathname === "/api/abdm/v3/m2/care-contexts/link" && request.method === "POST") {
+      return handleAbdmBridgeRoute(request, env, corsHeaders, requestId, "link_contexts");
+    }
+    if (url.pathname === "/api/abdm/v3/m3/consent/notify" && request.method === "POST") {
+      return handleAbdmBridgeRoute(request, env, corsHeaders, requestId, "consent_notify");
     }
 
     if (url.pathname === "/api/audio/synthesize" && request.method === "POST") {
@@ -3389,11 +4258,118 @@ async function handleDynamicRoute(
 
       const headerPartner = request.headers.get("X-Partner-Id")?.slice(0, 128);
       const partnerName = headerPartner || rawPartner || "diagnostic-partner";
+      const targetUserId =
+        typeof payload.userId === "string" && payload.userId.trim()
+          ? payload.userId.trim().slice(0, 128)
+          : typeof payload.patientUid === "string" && payload.patientUid.trim()
+            ? payload.patientUid.trim().slice(0, 128)
+            : undefined;
+      const biomarkersList = Array.isArray(payload.biomarkers) ? payload.biomarkers.slice(0, 100) : [];
+
+      let telemetrySyncStatus = "QUEUED_FOR_FHIR_INGESTION";
+      let persistedFhirCount = 0;
+
+      // Phase 4: Persist verified diagnostic partner biomarkers directly to Mumbai Cloud Healthcare FHIR R4
+      // when a target patient UID and biomarker array are included in the signed webhook payload.
+      if (
+        targetUserId &&
+        biomarkersList.length > 0 &&
+        env.GCP_VERTEX_SA_JSON &&
+        env.HEALTHCARE_DATASET_ID &&
+        env.HEALTHCARE_FHIR_STORE_ID
+      ) {
+        try {
+          const obsEntries: Array<{ resource: Record<string, unknown> }> = [];
+          const obsRefs: Array<{ reference: string }> = [];
+          const reportDate =
+            typeof payload.reportDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(payload.reportDate)
+              ? payload.reportDate.slice(0, 10)
+              : new Date().toISOString().slice(0, 10);
+          const safeOrderSlug = (rawBookingId || requestId).replace(/[^A-Za-z0-9-]/g, "-").slice(0, 24);
+
+          for (let i = 0; i < biomarkersList.length; i++) {
+            const bm = biomarkersList[i];
+            if (!isPlainObject(bm)) continue;
+            const bmName = typeof bm.name === "string" ? bm.name.trim().slice(0, 120) : "";
+            const numVal = typeof bm.value === "number" ? bm.value : Number(bm.value);
+            if (!bmName || !Number.isFinite(numVal)) continue;
+            const obsId = `lab-${safeOrderSlug}-${i}`;
+            const unit = typeof bm.unit === "string" ? bm.unit.trim().slice(0, 40) : "";
+            obsRefs.push({ reference: `Observation/${obsId}` });
+            obsEntries.push({
+              resource: {
+                resourceType: "Observation",
+                id: obsId,
+                status: "final",
+                code: { text: bmName },
+                effectiveDateTime: reportDate,
+                valueQuantity: {
+                  value: numVal,
+                  ...(unit ? { unit } : {}),
+                },
+              },
+            });
+          }
+
+          if (obsEntries.length > 0) {
+            const reportTitle =
+              typeof payload.reportTitle === "string" && payload.reportTitle.trim()
+                ? payload.reportTitle.trim().slice(0, 140)
+                : `${partnerName} Diagnostic Report`;
+            const rawBundle = {
+              resourceType: "Bundle",
+              type: "collection",
+              entry: [
+                ...obsEntries,
+                {
+                  resource: {
+                    resourceType: "DiagnosticReport",
+                    id: `dr-${safeOrderSlug}`,
+                    status: "final",
+                    code: { text: reportTitle },
+                    effectiveDateTime: reportDate,
+                    issued: new Date().toISOString(),
+                    result: obsRefs,
+                  },
+                },
+              ],
+            };
+            const prepared = await prepareTenantTransactionBundle(rawBundle, targetUserId);
+            if (prepared.ok) {
+              const tokenInfo = await getGcpAccessToken(env.GCP_VERTEX_SA_JSON);
+              const gcpProjectId = tokenInfo.projectId || (env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID);
+              const fhirBaseUrl = buildHealthcareFhirBaseUrl(
+                gcpProjectId,
+                (env.HEALTHCARE_LOCATION || "asia-south1").trim(),
+                env.HEALTHCARE_DATASET_ID.trim(),
+                env.HEALTHCARE_FHIR_STORE_ID.trim(),
+              );
+              const fhirRes = await fetch(fhirBaseUrl, {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${tokenInfo.token}`,
+                  "x-goog-user-project": gcpProjectId,
+                  Accept: "application/fhir+json",
+                  "Content-Type": "application/fhir+json; charset=utf-8",
+                },
+                body: JSON.stringify(prepared.data.transactionBundle),
+              });
+              if (fhirRes.ok) {
+                telemetrySyncStatus = "PERSISTED_TO_FHIR_R4";
+                persistedFhirCount = prepared.data.resourceCount;
+              }
+            }
+          }
+        } catch (persistErr) {
+          console.error(`[Lab Webhook] FHIR persistence fallback on request ${requestId}:`, persistErr);
+        }
+      }
 
       console.log(`[Lab Webhook] Received report update from ${partnerName}:`, {
         bookingId: rawBookingId,
         status: rawStatus,
-        biomarkersReported: Array.isArray(payload.biomarkers) ? payload.biomarkers.length : 0,
+        biomarkersReported: biomarkersList.length,
+        telemetrySyncStatus,
       });
 
       return new Response(
@@ -3402,7 +4378,8 @@ async function handleDynamicRoute(
           partner: partnerName,
           bookingId: rawBookingId || "unknown",
           processedAt: new Date().toISOString(),
-          telemetrySyncStatus: "QUEUED_FOR_FHIR_INGESTION",
+          telemetrySyncStatus,
+          ...(persistedFhirCount > 0 ? { persistedFhirCount } : {}),
         }),
         {
           status: 200,

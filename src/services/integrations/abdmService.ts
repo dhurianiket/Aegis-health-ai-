@@ -16,8 +16,102 @@ import {
   DataProvenanceReceipt,
 } from '../../types/abdm';
 import { exportToFhirBundle, FhirBundle } from '../clinical/fhirService';
+import { getAuthToken } from '../../lib/authTokenProvider';
+import { getEdgeApiBaseUrl } from '../../lib/geminiClient';
 
 export * from '../../types/abdm';
+
+export interface AbdmGatewayBridgeStatus {
+  configured: boolean;
+  mode: 'production' | 'sandbox' | 'simulation';
+  cmId: string;
+  hipId: string;
+  baseUrl: string;
+  milestonesSupported: readonly ['M1', 'M2', 'M3'];
+}
+
+/**
+ * Queries the Cloudflare Edge ABDM v3 Bridge to report whether live NHA Sandbox / Production
+ * credentials are active or whether the gateway is operating in transparent simulation mode.
+ */
+export async function getAbdmGatewayBridgeStatus(
+  fetchImpl: typeof fetch = fetch,
+): Promise<AbdmGatewayBridgeStatus> {
+  try {
+    const baseUrl = getEdgeApiBaseUrl().replace(/\/$/, '');
+    const res = await fetchImpl(`${baseUrl}/api/abdm/status`, { method: 'GET' });
+    if (res.ok) {
+      return (await res.json()) as AbdmGatewayBridgeStatus;
+    }
+  } catch {
+    // Graceful offline / test fallback
+  }
+  return {
+    configured: false,
+    mode: 'simulation',
+    cmId: 'sbx',
+    hipId: 'IN2710001824',
+    baseUrl: 'https://dev.abdm.gov.in',
+    milestonesSupported: ['M1', 'M2', 'M3'],
+  };
+}
+
+/**
+ * Records a server-verified SHA-256 provenance receipt via the Edge ABDM v3 Bridge for M2 linking
+ * (and forwards live to NHA Gateway v3 whenever ABDM_CLIENT_ID/SECRET are provisioned on Edge).
+ */
+export async function syncAbdmCareContextsViaBridge(params: {
+  abhaAddress: string;
+  careContexts: Array<{ referenceNumber: string; display: string; hiType: string; date?: string }>;
+}): Promise<{ mode: string; receiptSha256?: string; gatewayReady: boolean } | null> {
+  try {
+    const token = (await getAuthToken())?.trim();
+    if (!token) return null;
+    const baseUrl = getEdgeApiBaseUrl().replace(/\/$/, '');
+    const res = await fetch(`${baseUrl}/api/abdm/v3/m2/care-contexts/link`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(params),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as { mode: string; receiptSha256?: string; gatewayReady: boolean };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Records a server-verified SHA-256 consent notification receipt via the Edge ABDM v3 Bridge (M3).
+ */
+export async function notifyAbdmConsentViaBridge(params: {
+  consentRequestId: string;
+  action: 'GRANTED' | 'DENIED' | 'REVOKED';
+  abhaAddress: string;
+  hiuId: string;
+  hiTypes: string[];
+  dataEraseAt?: string;
+}): Promise<{ mode: string; receiptSha256?: string; gatewayReady: boolean } | null> {
+  try {
+    const token = (await getAuthToken())?.trim();
+    if (!token) return null;
+    const baseUrl = getEdgeApiBaseUrl().replace(/\/$/, '');
+    const res = await fetch(`${baseUrl}/api/abdm/v3/m3/consent/notify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(params),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as { mode: string; receiptSha256?: string; gatewayReady: boolean };
+  } catch {
+    return null;
+  }
+}
 
 const ABDM_PROFILE_KEY = 'aegis_abdm_profile_v1';
 const ABDM_CONTEXTS_KEY = 'aegis_abdm_contexts_v1';

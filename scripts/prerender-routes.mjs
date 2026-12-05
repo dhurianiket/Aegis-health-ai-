@@ -76,10 +76,10 @@ const ROUTES = [
           <h1>How Aegis Health AI Works — Multi-Cloud Clinical Intelligence Pipeline</h1>
           <p>Aegis Health AI converts fragmented Indian diagnostic reports (Thyrocare, Dr. Lal PathLabs, Metropolis, SRL, Apollo), medical scans, and Hindi/Marathi/Hinglish visit audio into longitudinal health trajectories and SBAR handoff summaries.</p>
           <ol>
-            <li><strong>Stage 01 — Multimodal Ingestion, Scan AI &amp; Client Pre-Flight:</strong> Accepts multi-page PDFs, camera photos, handwritten OPD scripts, Chest X-ray/Dermatology/ECG scans, and cough/breath audio with automatic EXIF stripping and pre-send Indian PHI scrubbing.</li>
+            <li><strong>Stage 01 — Multimodal Ingestion, Scan AI &amp; Mumbai DICOM Vault:</strong> Accepts multi-page PDFs, camera photos, handwritten OPD scripts, raw hospital DICOM (<code>.dcm</code>) studies archived via STOW-RS to Mumbai Cloud Healthcare (<code>asia-south1</code>), Chest X-ray/Dermatology/ECG scans, cough/breath audio, and HMAC-verified NABL partner lab webhooks with EXIF stripping and pre-send Indian PHI scrubbing.</li>
             <li><strong>Stage 02 — Tri-Model Consensus &amp; Scale-to-Zero L4 GPU HAI-DEF:</strong> Combines Google Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL), and private L4 GPU Google HAI-DEF MedGemma 2 E4B, MedSigLIP-448, and HeAR alongside Amazon Comprehend Medical (SNOMED CT, ICD-10-CM, RxNorm).</li>
             <li><strong>Stage 03 — Deterministic Calculators &amp; ICMR Stratification:</strong> Computes race-free CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, ICMR South Asian BMI, Corrected Calcium, and Anion Gap deterministically while converting lakhs/cumm &amp; SI units.</li>
-            <li><strong>Stage 04 — 10-Specialist Lounge, Safety Auditor &amp; SBAR Handover:</strong> Streams specialist guidance verified asynchronously by an NVIDIA NIM Safety Auditor, plus Ambient Indic OPD Audio Scribe, 1-page OPD PDFs, and HL7 FHIR R4 bundles.</li>
+            <li><strong>Stage 04 — AMIE Clinical Intake, 10-Specialist Lounge &amp; ABDM v3 Bridge:</strong> Guides patients through a 5-stage AMIE-inspired OPQRST intake with instant English/Hinglish red-flag escalation (112/108/14416), streams specialist guidance verified asynchronously by an NVIDIA NIM Safety Auditor, and exports Ambient Indic OPD Scribe notes, 1-page OPD PDFs, HL7 FHIR R4 bundles, and ABDM v3 provenance receipts.</li>
           </ol>
         </article>
       </main>`,
@@ -106,9 +106,8 @@ const ROUTES = [
           </div>
           <h2>2026–2027 Product &amp; AI Architecture Roadmap</h2>
           <ul>
-            <li><strong>Phases 0–3 (Live in Production — 2026):</strong> Multi-cloud Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), private scale-to-zero NVIDIA L4 GPU Google HAI-DEF (MedGemma 2 E4B, MedSigLIP-448 scan triage &amp; longitudinal delta, HeAR respiratory wellness), Ambient Indic OPD Audio Scribe (HI/MR/Hinglish/EN), deterministic clinical calculators (CKD-EPI 2021, FIB-4, HOMA-IR, ICMR BMI), and 1-page SBAR physician handover briefs.</li>
-            <li><strong>Phase 4 (Scale &amp; Interoperability — Q1–Q2 2027):</strong> Ayushman Bharat Digital Mission (ABDM) M1–M3 HIU certification, automated NABL lab API ingestion, and expanded South Indian language coverage.</li>
-            <li><strong>Phase 5 (Clinical Enterprise — Q3–Q4 2027):</strong> Multi-clinic Hospital OPD Co-Pilot via Google Cloud Healthcare API (FHIR R4 store) and predictive South Asian cardiometabolic risk stratification.</li>
+            <li><strong>Phases 0–4 (Live in Production — 2026):</strong> Multi-cloud Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), private scale-to-zero NVIDIA L4 GPU Google HAI-DEF (MedGemma 2 E4B, MedSigLIP-448 scan triage &amp; longitudinal delta, HeAR respiratory wellness), Mumbai Cloud Healthcare FHIR R4 &amp; DICOM Store (STOW-RS/QIDO-RS), AMIE-inspired 5-stage clinical intake state machine, NHA ABDM v3 Edge Gateway Bridge (M1–M3), HMAC-SHA256 Inbound NABL Lab Webhook persistence, Ambient Indic OPD Audio Scribe, deterministic clinical calculators (CKD-EPI 2021, FIB-4, HOMA-IR, ICMR BMI), and 1-page SBAR physician handover briefs.</li>
+            <li><strong>Phase 5 (B2B Scale &amp; IndiaAI Compute — 2027):</strong> Live NHA ABDM production HIU cutover, B2B diagnostic-center &amp; radiology PACS pilots, and IndiaAI Compute / Google Scale Tier fine-tuning of MedGemma 2 26B MoE on de-identified Indian clinical cohorts.</li>
           </ul>
           <h2>Our Funding &amp; Business Model (Why the Platform is Free to Explore)</h2>
           <p>A common question from clinicians and evaluators is how a startup can offer multimodal Gemini AI and GPU inference completely for free without monetizing user data. Here is our transparent model:</p>

@@ -18,6 +18,7 @@ export {
   razorpayWebhook,
   redeemLaunchCoupon,
 } from "./razorpay";
+export { inboundLabWebhook } from "./labWebhook";
 
 interface RecaptchaSiteVerifyResponse {
   success: boolean;

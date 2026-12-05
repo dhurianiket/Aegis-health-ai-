@@ -53,6 +53,10 @@ import {
   generateDataProvenanceReceipt,
   downloadProvenanceReceiptJson,
   revokeAndWipeCareContext,
+  getAbdmGatewayBridgeStatus,
+  syncAbdmCareContextsViaBridge,
+  notifyAbdmConsentViaBridge,
+  type AbdmGatewayBridgeStatus,
 } from '../../services/integrations/abdmService';
 import { downloadFhirJson } from '../../services/clinical/fhirService';
 
@@ -91,6 +95,7 @@ export default function AbdmConnectModal({ isOpen, onClose, onSuccess }: AbdmCon
   const [simulationStep, setSimulationStep] = useState<number>(0);
 
   // Common UI State
+  const [bridgeStatus, setBridgeStatus] = useState<AbdmGatewayBridgeStatus | null>(null);
   const [provenanceReceipt, setProvenanceReceipt] = useState<DataProvenanceReceipt | null>(null);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
@@ -104,6 +109,7 @@ export default function AbdmConnectModal({ isOpen, onClose, onSuccess }: AbdmCon
       setContexts(getLinkedCareContexts(userId));
       setConsentRequests(getConsentRequests(userId));
       setFeedback(null);
+      void getAbdmGatewayBridgeStatus().then(setBridgeStatus);
     }
   }, [isOpen, userId]);
 
@@ -181,7 +187,26 @@ export default function AbdmConnectModal({ isOpen, onClose, onSuccess }: AbdmCon
       } else {
         const res = await linkAbdmCareContext(userId, context);
         setContexts(res.linkedContexts);
-        setFeedback({ type: 'success', message: `Linked care context: ${context.display}` });
+        const currentProf = getAbdmProfile(userId);
+        const bridgeRes = currentProf
+          ? await syncAbdmCareContextsViaBridge({
+              abhaAddress: currentProf.abhaAddress,
+              careContexts: [
+                {
+                  referenceNumber: context.referenceNumber,
+                  display: context.display,
+                  hiType: context.type || 'DiagnosticReport',
+                  date: context.date,
+                },
+              ],
+            })
+          : null;
+        setFeedback({
+          type: 'success',
+          message: bridgeRes?.receiptSha256
+            ? `Linked care context: ${context.display} (Edge SHA-256 receipt ${bridgeRes.receiptSha256.slice(0, 12)}…)`
+            : `Linked care context: ${context.display}`,
+        });
       }
       const p = getAbdmProfile(userId);
       if (p) setProfile(p);
@@ -214,9 +239,19 @@ export default function AbdmConnectModal({ isOpen, onClose, onSuccess }: AbdmCon
       const artifact = await simulateConsentApproval(reqId, userId);
       setActiveArtifact(artifact);
       setConsentRequests(getConsentRequests(userId));
+      const bridgeReceipt = await notifyAbdmConsentViaBridge({
+        consentRequestId: reqId,
+        action: 'GRANTED',
+        abhaAddress: artifact.patientAbha,
+        hiuId: artifact.hiuId,
+        hiTypes: artifact.hiTypes,
+        dataEraseAt: artifact.expiresAt,
+      });
       setFeedback({
         type: 'success',
-        message: `Consent request ${reqId} approved with SHA256withECDSA digital signature!`,
+        message: bridgeReceipt?.receiptSha256
+          ? `Consent request ${reqId} approved (Edge SHA-256 receipt ${bridgeReceipt.receiptSha256.slice(0, 12)}…)`
+          : `Consent request ${reqId} approved with SHA256withECDSA digital signature!`,
       });
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Failed to approve consent.' });
@@ -336,11 +371,20 @@ export default function AbdmConnectModal({ isOpen, onClose, onSuccess }: AbdmCon
               </div>
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                   NHA ABDM Sandbox Gateway v3
                 </span>
-                <span className="text-xs text-muted font-medium">• Ayushman Bharat Digital Mission</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded-full border border-sky-500/20">
+                  {bridgeStatus?.mode === 'production'
+                    ? 'Edge Bridge: Live Production'
+                    : bridgeStatus?.mode === 'sandbox'
+                      ? 'Edge Bridge: Live Sandbox'
+                      : 'Edge Bridge: Simulation Mode'}
+                </span>
+                <span className="text-xs text-muted font-medium">
+                  • Ayushman Bharat Digital Mission {bridgeStatus?.hipId ? `(HIP ${bridgeStatus.hipId})` : ''}
+                </span>
               </div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
                 ABHA & ABDM Health Gateway

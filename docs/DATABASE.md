@@ -122,7 +122,7 @@ Written strictly server-side by `functions/src/julesWebhook.ts` and `functions/s
 ## 5. Firestore Rules, Storage Rules & Indexes (Auto-Synced)
 
 <!-- AUTO-SYNC:START:firestore-rules-matrix -->
-**Firestore Helper Functions (`firestore.rules`):** `isAdmin()`, `isOwner(userId)`, `isStrictlyValidatedPath(p)`, `isValidLoungeMessage(d)`, `isValidConsent(purpose, d)`, `isValidAuditLog(userId, d)`, `isValidErasureRequest(d)`
+**Firestore Helper Functions (`firestore.rules`):** `isAdmin()`, `isOwner(userId)`, `isStrictlyValidatedPath(p)`, `isValidLoungeMessage(d)`, `isValidConsent(purpose, d)`, `isValidAuditLog(userId, d)`, `isValidErasureRequest(d)`, `isValidInboundLabReportUpdate(newData, oldData)`
 
 ### Firestore Match Blocks (`firestore.rules`)
 | Match Path | Rules |
@@ -133,6 +133,7 @@ Written strictly server-side by `functions/src/julesWebhook.ts` and `functions/s
 | `/users/{userId}/erasureRequests/{requestId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && isValidErasureRequest(request.resource.data)` ; `update, delete`: `isAdmin()` |
 | `/users/{userId}/subscription/{subId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `write`: `false` |
 | `/users/{userId}/paymentOrders/{orderId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `write`: `false` |
+| `/users/{userId}/inboundLabReports/{deliveryId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `create`: `false` ; `update`: `isOwner(userId) && isValidInboundLabReportUpdate(request.resource.data, resource.data)` ; `delete`: `isOwner(userId) \|\| isAdmin()` |
 | `/users/{userId}/{document=**}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `write`: `(isOwner(userId) \|\| isAdmin()) && !isStrictlyValidatedPath(document)` |
 | `/users/{userId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && (!('role' in request.resource.data) \|\| request.resource.data.role != 'admin' \|\| isAdmin())` ; `update`: `isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) \|\| isAdmin()) \|\| isAdmin()` ; `delete`: `isOwner(userId) \|\| isAdmin()` |
 | `/analytics/globalStats` | `read, write`: `isAdmin()` |

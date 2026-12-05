@@ -47,9 +47,9 @@ export function normalizeToFhirObservation(raw: ExtractedLabItem, uid: string) {
     },
     {
       id: "L3",
-      name: "Layer 3: 10-Specialist Polyclinic, Context Caching & Safety Auditor",
-      tech: "Vertex AI Context Caching • True SSE Streaming • NVIDIA NIM Safety Auditor",
-      summary: "Streams specialist guidance token-by-token with sentence-buffered Specialist Dosing Guards, reuses large clinical contexts via Vertex AI Context Caching, runs asynchronous $0 NVIDIA NIM + AWS Mumbai secondary safety audits, and embeds Ambient Indic OPD Audio Scribe and HeAR respiratory screening.",
+      name: "Layer 3: AMIE Clinical Intake, 10-Specialist Polyclinic & Safety Auditor",
+      tech: "AMIE 5-Stage Intake • Vertex Context Caching • True SSE Streaming • NVIDIA NIM Auditor",
+      summary: "Runs a deterministic AMIE-inspired 5-stage OPQRST intake with instant English/Hinglish red-flag escalation (112/108/14416), streams specialist guidance token-by-token with sentence-buffered Dosing Guards, reuses contexts via Vertex AI Context Caching, and embeds Ambient Indic OPD Scribe and HeAR respiratory screening.",
       code: `// Multi-Agent Polyclinic Dispatcher
 const specialistBriefs = await Promise.all([
   runSpecialistAgent('endocrinology', { hba1cTrend, fastingGlucose, bmi }),
@@ -97,8 +97,8 @@ service cloud.firestore {
 
   const stackMatrix = [
     {
-      service: "Google Cloud Vertex AI + Model Armor + Healthcare FHIR R4",
-      role: "Adaptive multimodal diagnostic OCR, Context Caching, prompt-injection firewall (asia-south1), Cloud TTS (en-IN/hi-IN/mr-IN), and regional FHIR R4 clinical store.",
+      service: "Google Cloud Vertex AI + Model Armor + Healthcare FHIR R4 & DICOM",
+      role: "Adaptive multimodal diagnostic OCR, Context Caching, prompt-injection firewall (asia-south1), Cloud TTS (en-IN/hi-IN/mr-IN), regional FHIR R4 clinical store, and zero-IDOR Mumbai DICOM Store (STOW-RS/QIDO-RS).",
     },
     {
       service: "Scale-to-Zero Cloud Run NVIDIA L4 GPU (Google HAI-DEF)",
@@ -110,7 +110,7 @@ service cloud.firestore {
     },
     {
       service: "NVIDIA NIM + Cloudflare Workers Edge + Firebase Gen 2",
-      role: "Zero-cost real-time Specialist Safety Auditor (Nemotron 3.5 Lightning), Cloudflare Zero-Trust Edge API with true SSE streaming, server-side Razorpay HMAC Cloud Functions, and locked Firestore vaults.",
+      role: "Zero-cost real-time Specialist Safety Auditor (Nemotron 3.5 Lightning), Cloudflare Zero-Trust Edge API (true SSE streaming, DICOMweb proxy, NHA ABDM v3 bridge), HMAC-verified Razorpay & Inbound NABL Lab Webhook Cloud Functions, and locked Firestore vaults.",
     },
     {
       service: "React 19 + TypeScript + Three.js WebGL + Deterministic Calculators",

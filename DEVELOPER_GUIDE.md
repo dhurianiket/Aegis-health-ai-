@@ -53,9 +53,9 @@
 | Node Runtime & Package | Node `22` (`.nvmrc`) · Root v`2.0.0` · Functions runtime `nodejs22` |
 | Core Frontend Stack | React `^19.0.1` · Vite `^6.4.5` · Router `^7.18.5` · Tailwind `^4.1.14` · Three.js `^0.186.1` · Firebase `^12.13.0` |
 | Edge Worker (`wrangler.json`) | `aegishealthai-edge` (compat `2026-09-20`, placement `smart`, AI Gateway `aegishealthai`) |
-| Frontend Modules (`src/`) | 130 components · 6 contexts · 6 hooks · 78 services |
-| Backend & Edge Modules | 1 Express shell (`server.ts`) · 16 Edge Worker modules · 7 Cloud Functions modules (11 Gen 2 triggers) |
-| Automated Test Files | 146 Vitest/Playwright test suites across `src/`, `workers/`, and `tests/` |
+| Frontend Modules (`src/`) | 133 components · 6 contexts · 6 hooks · 80 services |
+| Backend & Edge Modules | 1 Express shell (`server.ts`) · 18 Edge Worker modules · 9 Cloud Functions modules (12 Gen 2 triggers) |
+| Automated Test Files | 151 Vitest/Playwright test suites across `src/`, `workers/`, and `tests/` |
 | CI/CD Workflows (`.github/workflows/`) | 4 active workflow files |
 <!-- AUTO-SYNC:END:meta-snapshot -->
 

@@ -57,6 +57,11 @@ npm --prefix functions run build
 <!-- AUTO-SYNC:START:env-inventory -->
 | Variable / Secret / Binding | Scope | Primary Declaration |
 | --- | --- | --- |
+| `ABDM_BASE_URL` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `ABDM_CLIENT_ID` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `ABDM_CLIENT_SECRET` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `ABDM_CM_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
+| `ABDM_HIP_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `AWS_COMPREHEND_ACCESS_KEY_ID` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `AWS_COMPREHEND_REGION` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `AWS_COMPREHEND_SECRET_ACCESS_KEY` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
@@ -83,10 +88,12 @@ npm --prefix functions run build
 | `GOOGLE_ADC_TOKEN` | Cloud Functions Runtime Env | `functions/src/julesWebhook.ts` |
 | `GOOGLE_MAPS_PLATFORM_KEY` | Server / Build | `.env.example` |
 | `HEALTHCARE_DATASET_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
+| `HEALTHCARE_DICOM_STORE_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `HEALTHCARE_FHIR_STORE_ID` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `HEALTHCARE_LOCATION` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `HERMES_COORDINATOR_WEBHOOK` | Cloud Functions Runtime Env | `functions/src/paperclipJulesCoordinator.ts` |
 | `HOST` | Build / Local Server Env | `server.ts` |
+| `INBOUND_LAB_WEBHOOK_FUNCTION_URL` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `IP_RATE_LIMITER` | Cloudflare Worker Binding (Optional) | `workers/aegishealthai-edge/src/index.ts` |
 | `JULES_AUTH_TOKEN` | Cloud Functions Runtime Env | `functions/src/julesWebhook.ts` |
 | `LAB_WEBHOOK_SECRET` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |

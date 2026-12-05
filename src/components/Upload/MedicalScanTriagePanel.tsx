@@ -18,6 +18,7 @@ import {
   type MedGemmaAuditResponse,
   type MedSigLipTriageResponse,
 } from "../../services/ai/haiDefService";
+import DicomStudyVaultPanel from "./DicomStudyVaultPanel";
 
 type ScanModality = "chest_xray" | "dermatology" | "ecg_strip" | "general";
 
@@ -621,6 +622,9 @@ export default function MedicalScanTriagePanel() {
           </p>
         </div>
       )}
+
+      {/* Phase 4: Mumbai Cloud Healthcare DICOM Store (PACS / STOW-RS Vault) */}
+      <DicomStudyVaultPanel />
     </div>
   );
 }

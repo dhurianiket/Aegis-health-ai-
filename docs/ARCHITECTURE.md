@@ -287,6 +287,7 @@ Aegis-health-ai-/
 | `src/services/ai/regionalVoiceService.ts` | 267 | `AudioPlaybackSource`, `IndianLanguageOption`, `INDIAN_LANGUAGES`, `SpeechState`, +1 more |
 | `src/services/ai/safety/triage.ts` | 415 | `TriageCategory`, `TriageResult`, `Helpline`, `EMERGENCY_HELPLINES`, +6 more |
 | `src/services/ai/safetyGuardrail.ts` | 92 | `SafetyCheckResult`, `SafetyCheckOptions`, `runSafetyCheck` |
+| `src/services/ai/specialists/amieIntakeStateMachine.ts` | 534 | `AmieIntakeStage`, `AMIE_STAGE_ORDER`, `AmieRedFlagItem`, `UNIVERSAL_RED_FLAGS`, +14 more |
 | `src/services/ai/specialists/cardiologist.ts` | 37 | `getCardiologistPrompt` |
 | `src/services/ai/specialists/dermatologist.ts` | 34 | `getDermatologistPrompt` |
 | `src/services/ai/specialists/endocrinologist.ts` | 41 | `getEndocrinologistPrompt` |
@@ -315,6 +316,7 @@ Aegis-health-ai-/
 | `src/services/clinical/biometricDiagnosticEngine.ts` | 333 | `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, +2 more |
 | `src/services/clinical/clinicalCalculators.ts` | 257 | `CalculatorResult`, `calculateEgfrCkdEpi2021`, `calculateFib4`, `calculateHomaIr`, +4 more |
 | `src/services/clinical/clinicalSearchService.ts` | 137 | `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`, +1 more |
+| `src/services/clinical/cloudDicomService.ts` | 179 | `CloudDicomStudy`, `CloudDicomListResponse`, `CloudDicomUploadResult`, `CloudDicomMetadataResponse`, +6 more |
 | `src/services/clinical/cloudFhirService.ts` | 163 | `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`, +3 more |
 | `src/services/clinical/drugInteractionService.ts` | 826 | `RxCuiMatch`, `AdverseEventReaction`, `BlackBoxWarning`, `ClinicalCitation`, +9 more |
 | `src/services/clinical/drugLabEngine.ts` | 330 | `LabBiomarker`, `DrugLabContraindication`, `BioRegimenSafetySummary`, `isMedInCategory`, +3 more |
@@ -334,7 +336,7 @@ Aegis-health-ai-/
 | `src/services/export/phlebotomyRequisitionPdfService.ts` | 259 | `PhlebotomySlipOptions`, `generatePhlebotomyRequisitionPdf`, `downloadPhlebotomyRequisitionPdf` |
 | `src/services/export/qrCodeService.ts` | 38 | `ShareOptions`, `generateShareLink` |
 | `src/services/export/sbarGenerationService.ts` | 162 | `generateSBAR` |
-| `src/services/integrations/abdmService.ts` | 744 | `generateScanAndShareQrPayload`, `DEFAULT_CARE_CONTEXTS`, `DEFAULT_CONSENT_REQUESTS`, `getAbdmProfile`, +23 more |
+| `src/services/integrations/abdmService.ts` | 838 | `AbdmGatewayBridgeStatus`, `getAbdmGatewayBridgeStatus`, `syncAbdmCareContextsViaBridge`, `notifyAbdmConsentViaBridge`, +27 more |
 | `src/services/integrations/emailNotificationService.ts` | 32 | `sendLoginSecurityAlert` |
 | `src/services/integrations/googleFormsService.ts` | 58 | `FormResponse`, `FormMetadata`, `getForm`, `getFormResponses` |
 | `src/services/integrations/labBookingService.ts` | 370 | `LabPartnerId`, `LabPartnerInfo`, `LAB_PARTNERS`, `LabPackage`, +7 more |

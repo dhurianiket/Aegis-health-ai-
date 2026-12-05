@@ -50,6 +50,7 @@ import { ProceduralAvatar } from "../Avatars/ProceduralAvatar";
 import { auditSpecialistResponse, type SpecialistAuditResult } from "../../services/ai/specialists/specialistConsensus";
 import { getOrCreateVertexContextCache } from "../../services/ai/contextCacheService";
 import RespiratoryAcousticPanel from "./RespiratoryAcousticPanel";
+import AmieIntakeWizard from "./AmieIntakeWizard";
 
 interface LoungeReferral {
   id?: string;
@@ -172,7 +173,11 @@ export default function SpecialistLounge() {
   const [activeSpecialist, setActiveSpecialist] = useState<SpecialistId>('cardiologist');
   const { user } = useAuth();
   const { activeProfile } = useProfile();
-  const { supplementaryContext } = useClinicalContext();
+  const {
+    supplementaryContext,
+    medications: contextMedications = [],
+    labBiomarkers: contextBiomarkers = [],
+  } = useClinicalContext();
   const [activeReferrals, setActiveReferrals] = useState<LoungeReferral[]>([]);
   const [referralSuggestions, setReferralSuggestions] = useState<PendingReferralSuggestion[]>([]);
 
@@ -805,6 +810,42 @@ export default function SpecialistLounge() {
           </div>
         )}
         
+        {consentStatus === "granted" && (
+          <div className="mb-3">
+            <AmieIntakeWizard
+              specialistId={activeSpecialist}
+              specialistDisplayName={activeSpecProfile.displayName}
+              knownConditions={
+                Array.isArray(activeProfile?.chronicConditions) ? activeProfile.chronicConditions : []
+              }
+              currentMedications={
+                Array.isArray(contextMedications)
+                  ? contextMedications.map((m) => m.name).filter((n): n is string => Boolean(n))
+                  : []
+              }
+              allergies={
+                Array.isArray(activeProfile?.allergies)
+                  ? activeProfile.allergies.join(", ")
+                  : typeof activeProfile?.allergies === "string"
+                    ? activeProfile.allergies
+                    : ""
+              }
+              recentAbnormalLabs={
+                Array.isArray(contextBiomarkers)
+                  ? contextBiomarkers
+                      .filter((b) => {
+                        const flag = String(b.flag || "").toLowerCase();
+                        return flag === "high" || flag === "low" || flag === "critical" || flag === "abnormal";
+                      })
+                      .slice(0, 8)
+                      .map((b) => `${b.marker || b.testName}: ${b.value} ${b.unit || ""}`.trim())
+                  : []
+              }
+              onSubmitToSpecialist={(structuredPrompt) => handleSendMessage(structuredPrompt)}
+            />
+          </div>
+        )}
+
         {activeSpecialist === "pulmonologist" && (
           <div className="mb-3">
             <RespiratoryAcousticPanel defaultOpen={messages.length === 0} />

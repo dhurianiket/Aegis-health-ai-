@@ -62,6 +62,24 @@ rules_version = '2';
 //   - createdAt: timestamp (required)
 //   - verifiedAt: timestamp (optional)
 //
+// Collection: users/{userId}/inboundLabReports/{deliveryId}  [Server-only create via Admin SDK; owner one-way review transition & delete]
+//   - deliveryId: string (deterministic idempotency ID, required, immutable)
+//   - partnerId: string (2..64 chars, required, immutable)
+//   - externalOrderId: string (2..100 chars, required, immutable)
+//   - profileId: string (1..80 chars, required, immutable)
+//   - labName: string (1..120 chars, required, immutable)
+//   - nablAccreditationId: string (4..32 chars, optional, immutable)
+//   - reportTitle: string (1..140 chars, required, immutable)
+//   - reportDate: string (YYYY-MM-DD, required, immutable)
+//   - biomarkers: list (1..150 biomarker entries, required, immutable)
+//   - biomarkerCount: int (1..150, required, immutable)
+//   - payloadSha256: string (64-char hex, required, immutable)
+//   - signatureVerified: bool (== true, required, immutable)
+//   - status: string ('pending_review' initially; owner may transition once to 'imported' | 'dismissed', required)
+//   - receivedAt: timestamp (required, immutable)
+//   - importedAt: timestamp (== request.time, optional, client-set on owner update)
+//   - linkedDocumentId: string (1..128 chars, optional, client-set on owner update)
+//
 // Collection: coupons/{couponId}  [Server-only reads & writes via Admin SDK]
 //   - code: string (normalized coupon code, required)
 //   - discountType: string ('free_month', required)
@@ -90,7 +108,8 @@ service cloud.firestore {
         || string(p).matches('^/?auditLogs/[^/]+$')
         || string(p).matches('^/?erasureRequests/[^/]+$')
         || string(p).matches('^/?subscription/[^/]+(/.*)?$')
-        || string(p).matches('^/?paymentOrders/[^/]+(/.*)?$');
+        || string(p).matches('^/?paymentOrders/[^/]+(/.*)?$')
+        || string(p).matches('^/?inboundLabReports/[^/]+(/.*)?$');
     }
 
     function isValidLoungeMessage(d) {
@@ -142,6 +161,22 @@ service cloud.firestore {
         && d.scheduledEraseAt <= request.time + duration.value(73, 'h')
         && d.status == 'PENDING_SCHEDULED_PURGE'
         && (!('mode' in d) || d.mode in ['scheduled_72h', 'immediate']);
+    }
+
+    function isValidInboundLabReportUpdate(newData, oldData) {
+      return 'status' in oldData
+        && oldData.status == 'pending_review'
+        && newData.diff(oldData).affectedKeys().hasOnly(['status', 'importedAt', 'linkedDocumentId'])
+        && !newData.diff(oldData).affectedKeys().hasAny([
+          'deliveryId', 'partnerId', 'externalOrderId', 'profileId',
+          'labName', 'nablAccreditationId', 'reportTitle', 'reportDate',
+          'biomarkers', 'biomarkerCount', 'payloadSha256', 'signatureVerified', 'receivedAt'
+        ])
+        && 'status' in newData
+        && newData.status is string
+        && newData.status in ['imported', 'dismissed']
+        && (!('importedAt' in newData) || (newData.importedAt is timestamp && newData.importedAt == request.time))
+        && (!('linkedDocumentId' in newData) || (newData.linkedDocumentId is string && newData.linkedDocumentId.size() >= 1 && newData.linkedDocumentId.size() <= 128));
     }
 
     // User root document and recursively all its nested subcollections
@@ -196,6 +231,19 @@ service cloud.firestore {
       match /paymentOrders/{orderId} {
         allow read: if isOwner(userId) || isAdmin();
         allow write: if false;
+      }
+
+      // Inbound NABL diagnostic lab webhook deliveries: created exclusively
+      // server-side via Firebase Admin SDK (`inboundLabWebhook`) after HMAC-SHA256
+      // verification. Owner/admin may read or delete (DPDP Act 2023 Right to
+      // Erasure); owner may perform a single one-way status transition from
+      // 'pending_review' to 'imported' or 'dismissed' without mutating any
+      // clinical payload or provenance fields.
+      match /inboundLabReports/{deliveryId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if false;
+        allow update: if isOwner(userId) && isValidInboundLabReportUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
       }
 
       // Everything else under the user: owner/admin. Writes to the strictly

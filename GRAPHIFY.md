@@ -280,6 +280,9 @@
 - **[`src/components/Reports/ClinicalHandover.tsx`](./src/components/Reports/ClinicalHandover.tsx)**
   - *Exports*: `ClinicalHandover`, `default`
   - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../services/export/sbarGenerationService`, `../../utils/dateUtils...`
+- **[`src/components/Reports/InboundLabInboxPanel.tsx`](./src/components/Reports/InboundLabInboxPanel.tsx)**
+  - *Exports*: `InboundLabBiomarkerItem`, `InboundLabDeliveryRecord`, `InboundLabInboxPanel`, `default`
+  - *Imports*: `../../lib/firebase/config`, `../../context/AuthContext`, `../../context/ProfileContext`
 - **[`src/components/Reports/LabReportsSection.tsx`](./src/components/Reports/LabReportsSection.tsx)**
   - *Exports*: `LabReportsSection`, `default`
   - *Imports*: `../../context/AuthContext`, `../../lib/firebase/config`, `../../context/ProfileContext`, `../../services/clinical/sourceGroundedService`, `../../utils/dateUtils...`
@@ -315,6 +318,9 @@
 - **[`src/components/Settings/ZeroKnowledgeVaultModal.tsx`](./src/components/Settings/ZeroKnowledgeVaultModal.tsx)**
   - *Exports*: `ZeroKnowledgeVaultModal`
   - *Imports*: `../../services/privacy/zeroKnowledgeCryptoService`, `../../services/privacy/auditLogService`
+- **[`src/components/Specialists/AmieIntakeWizard.tsx`](./src/components/Specialists/AmieIntakeWizard.tsx)**
+  - *Exports*: `AmieIntakeWizardProps`, `AmieIntakeWizard`, `default`
+  - *Imports*: `../../types/ai`, `../../services/ai/specialists/amieIntakeStateMachine`
 - **[`src/components/Specialists/DeleteLoungeDataDialog.tsx`](./src/components/Specialists/DeleteLoungeDataDialog.tsx)**
   - *Exports*: `DeleteLoungeDataDialog`, `default`
 - **[`src/components/Specialists/EmergencyTriageCard.tsx`](./src/components/Specialists/EmergencyTriageCard.tsx)**
@@ -364,9 +370,12 @@
   - *Exports*: `SkeletonLoader`, `DashboardSkeleton`, `TimelineSkeleton`, `SpecialistsSkeleton`, `default`
 - **[`src/components/ui/SpotlightCard.tsx`](./src/components/ui/SpotlightCard.tsx)**
   - *Exports*: `SpotlightCardProps`, `SpotlightCard`, `default`
+- **[`src/components/Upload/DicomStudyVaultPanel.tsx`](./src/components/Upload/DicomStudyVaultPanel.tsx)**
+  - *Exports*: `DicomStudyVaultPanel`, `default`
+  - *Imports*: `../../context/AuthContext`, `../../services/clinical/cloudDicomService`
 - **[`src/components/Upload/MedicalScanTriagePanel.tsx`](./src/components/Upload/MedicalScanTriagePanel.tsx)**
   - *Exports*: `MedicalScanTriagePanel`, `default`
-  - *Imports*: `../../services/ai/haiDefService`
+  - *Imports*: `../../services/ai/haiDefService`, `./DicomStudyVaultPanel`
 - **[`src/components/Upload/NoteAnalyzer.tsx`](./src/components/Upload/NoteAnalyzer.tsx)**
   - *Exports*: `NoteAnalyzer`, `default`
   - *Imports*: `../../services/ai/entityExtractorService`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../types/medical...`
@@ -433,6 +442,9 @@
   - *Imports*: `./safetyGuardrail`
 - **[`src/services/ai/safetyGuardrail.ts`](./src/services/ai/safetyGuardrail.ts)**
   - *Exports*: `SafetyCheckResult`, `SafetyCheckOptions`, `runSafetyCheck`
+- **[`src/services/ai/specialists/amieIntakeStateMachine.ts`](./src/services/ai/specialists/amieIntakeStateMachine.ts)**
+  - *Exports*: `AmieIntakeStage`, `AMIE_STAGE_ORDER`, `AmieRedFlagItem`, `UNIVERSAL_RED_FLAGS`, `AmieHpiOpqrst`, `AmieBackgroundSummary`, `AmieEmergencyAlert`, `AmieIntakeState`, `AmieHydrationInput`, `AmieIntakeAction`, `SpecialistClarifyingQuestion`, `getSpecialistIntakeQuestions`, `createInitialAmieIntakeState`, `evaluateIntakeRedFlags`, `transitionAmieIntake`, `computeIntakeCompleteness`, `buildAmieSbarText`, `buildAmieStructuredPrompt`
+  - *Imports*: `../../../types/ai`
 - **[`src/services/ai/specialists/cardiologist.ts`](./src/services/ai/specialists/cardiologist.ts)**
   - *Exports*: `getCardiologistPrompt`
   - *Imports*: `./safetyCore`
@@ -517,6 +529,9 @@
 - **[`src/services/clinical/clinicalSearchService.ts`](./src/services/clinical/clinicalSearchService.ts)**
   - *Exports*: `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`
   - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
+- **[`src/services/clinical/cloudDicomService.ts`](./src/services/clinical/cloudDicomService.ts)**
+  - *Exports*: `CloudDicomStudy`, `CloudDicomListResponse`, `CloudDicomUploadResult`, `CloudDicomMetadataResponse`, `CloudDicomRequestOptions`
+  - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/clinical/cloudFhirService.ts`](./src/services/clinical/cloudFhirService.ts)**
   - *Exports*: `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`
   - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`, `../../types/fhir`
@@ -575,8 +590,8 @@
   - *Exports*: `generateSBAR`
   - *Imports*: `../../types/medical`, `../../lib/geminiClient`, `../ai/contextService`, `../cacheService`, `../../lib/firebase/config...`
 - **[`src/services/integrations/abdmService.ts`](./src/services/integrations/abdmService.ts)**
-  - *Exports*: `generateScanAndShareQrPayload`, `DEFAULT_CARE_CONTEXTS`, `DEFAULT_CONSENT_REQUESTS`, `getAbdmProfile`, `saveAbdmProfile`, `disconnectAbdm`, `getLinkedCareContexts`, `saveLinkedCareContexts`, `getConsentRequests`, `saveConsentRequests`, `formatAbhaNumber`, `generateQrCodePayload`, `generateDataProvenanceReceipt`, `downloadProvenanceReceiptJson`
-  - *Imports*: `../../types/abdm`, `../clinical/fhirService`
+  - *Exports*: `AbdmGatewayBridgeStatus`, `generateScanAndShareQrPayload`, `DEFAULT_CARE_CONTEXTS`, `DEFAULT_CONSENT_REQUESTS`, `getAbdmProfile`, `saveAbdmProfile`, `disconnectAbdm`, `getLinkedCareContexts`, `saveLinkedCareContexts`, `getConsentRequests`, `saveConsentRequests`, `formatAbhaNumber`, `generateQrCodePayload`, `generateDataProvenanceReceipt`, `downloadProvenanceReceiptJson`
+  - *Imports*: `../../types/abdm`, `../clinical/fhirService`, `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/integrations/emailNotificationService.ts`](./src/services/integrations/emailNotificationService.ts)**
   - *Imports*: `../../lib/firebase/config`
 - **[`src/services/integrations/googleFormsService.ts`](./src/services/integrations/googleFormsService.ts)**

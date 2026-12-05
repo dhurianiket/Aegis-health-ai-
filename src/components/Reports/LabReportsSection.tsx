@@ -322,6 +322,7 @@ import ReportHistory from "./ReportHistory";
 import ReportComparison from "../Dashboard/ReportComparison";
 import ClinicalHandover from "./ClinicalHandover";
 import ClinicalCalculatorsPanel from "./ClinicalCalculatorsPanel";
+import InboundLabInboxPanel from "./InboundLabInboxPanel";
 import { DEMO_DOCUMENTS } from "../../data/sandboxDemoData";
 
 export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { onOpenChat?: () => void; onNavigateToUpload?: () => void; }) {
@@ -460,6 +461,7 @@ export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { 
 
       {activeTab === 'list' && (
         <>
+            <InboundLabInboxPanel />
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex flex-wrap gap-2">
