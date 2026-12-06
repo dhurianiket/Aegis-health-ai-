@@ -20,9 +20,12 @@ import json
 import logging
 import math
 import os
+import re
 import shutil
+import subprocess
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any, Literal
@@ -33,12 +36,27 @@ from pydantic import BaseModel, Field
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger("aegis.medgemma")
 
+BACKEND = os.environ.get("MEDGEMMA_BACKEND", "transformers").strip().lower()
 MODEL_ID = os.environ.get("MEDGEMMA_MODEL_ID", "google/medgemma-2-E4B-it")
 WEIGHTS_BUCKET = os.environ.get("WEIGHTS_BUCKET", "aegis-haidef-weights-sg")
 MAX_NEW_TOKENS_CAP = int(os.environ.get("MEDGEMMA_MAX_TOKENS", "1024"))
 LOAD_IN_4BIT = os.environ.get("MEDGEMMA_LOAD_IN_4BIT", "false").lower() == "true"
+GGUF_PATH = os.environ.get(
+    "MEDGEMMA_GGUF_PATH",
+    "/opt/models/medgemma-2-26B-A4B-it/medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf",
+)
+MMPROJ_PATH = os.environ.get(
+    "MEDGEMMA_MMPROJ_PATH",
+    "/opt/models/medgemma-2-26B-A4B-it/mmproj-BF16.gguf",
+)
+LLAMA_SERVER_BIN = (
+    os.environ.get("LLAMA_SERVER_BIN") or shutil.which("llama-server") or "/app/llama-server"
+)
+LLAMA_SERVER_PORT = int(os.environ.get("LLAMA_SERVER_PORT", "8081"))
+LLAMA_CTX_SIZE = int(os.environ.get("LLAMA_CTX_SIZE", "8192"))
+LLAMA_PARALLEL = int(os.environ.get("LLAMA_PARALLEL", "2"))
 
-app = FastAPI(title="Aegis MedGemma 2 Scale-to-Zero GPU Service", version="1.2.0")
+app = FastAPI(title="Aegis MedGemma 2 Scale-to-Zero GPU Service", version="2.0.0")
 
 _pipeline_cache: dict[str, Any] = {}
 _load_lock = threading.Lock()
@@ -169,8 +187,9 @@ def compute_deterministic_calculators(inputs: dict[str, Any] | None) -> dict[str
         return {}
     results: dict[str, Any] = {}
 
-    if all(k in inputs for k in ("serum_creatinine_mg_dl", "age_years", "sex")):
-        scr = float(inputs["serum_creatinine_mg_dl"])
+    scr_val = inputs.get("serum_creatinine_mg_dl", inputs.get("creatinine_mg_dl"))
+    if scr_val is not None and all(k in inputs for k in ("age_years", "sex")):
+        scr = float(scr_val)
         age = float(inputs["age_years"])
         sex = str(inputs["sex"]).lower()
         if scr > 0 and 18 <= age <= 120 and sex in ("male", "female"):
@@ -301,7 +320,188 @@ def _load_medgemma_runtime() -> tuple[Any, Any]:
         return processor, model
 
 
+def _ensure_llama_server() -> None:
+    """Lazily launches the local llama.cpp CUDA server for MedGemma 2 26B-A4B MoE."""
+    proc = _pipeline_cache.get("llama_proc")
+    if proc is not None and proc.poll() is None:
+        return
+
+    with _load_lock:
+        proc = _pipeline_cache.get("llama_proc")
+        if proc is not None and proc.poll() is None:
+            return
+
+        if not os.path.isfile(GGUF_PATH):
+            raise HTTPException(status_code=503, detail=f"MedGemma GGUF model not found at {GGUF_PATH}")
+
+        server_bin = LLAMA_SERVER_BIN
+        if not os.path.isfile(server_bin):
+            found = shutil.which("llama-server")
+            if found:
+                server_bin = found
+            else:
+                raise HTTPException(status_code=503, detail="llama-server binary not found in container")
+
+        cmd = [
+            server_bin,
+            "--model",
+            GGUF_PATH,
+            "--n-gpu-layers",
+            "99",
+            "--ctx-size",
+            str(LLAMA_CTX_SIZE),
+            "--flash-attn",
+            "on",
+            "--jinja",
+            "--parallel",
+            str(LLAMA_PARALLEL),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(LLAMA_SERVER_PORT),
+        ]
+        if MMPROJ_PATH and os.path.isfile(MMPROJ_PATH):
+            cmd.extend(["--mmproj", MMPROJ_PATH])
+
+        t0 = time.monotonic()
+        logger.info(
+            json.dumps(
+                {
+                    "event": "llama_server_starting",
+                    "model_id": MODEL_ID,
+                    "has_mmproj": bool(MMPROJ_PATH and os.path.isfile(MMPROJ_PATH)),
+                    "ctx_size": LLAMA_CTX_SIZE,
+                    "parallel": LLAMA_PARALLEL,
+                }
+            )
+        )
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+
+        health_url = f"http://127.0.0.1:{LLAMA_SERVER_PORT}/health"
+        deadline = time.monotonic() + 180.0
+        while time.monotonic() < deadline:
+            exit_code = proc.poll()
+            if exit_code is not None:
+                err_tail = ""
+                try:
+                    err_tail = (proc.stderr.read() if proc.stderr else "")[-600:]
+                except Exception:
+                    pass
+                logger.error(json.dumps({"event": "llama_server_crashed", "exit_code": exit_code, "stderr_tail": err_tail}))
+                raise HTTPException(
+                    status_code=503,
+                    detail=f"MedGemma llama-server exited during startup (code {exit_code})",
+                )
+            try:
+                with urllib.request.urlopen(health_url, timeout=2.0) as resp:
+                    if resp.status == 200:
+                        _pipeline_cache["llama_proc"] = proc
+                        logger.info(
+                            json.dumps(
+                                {
+                                    "event": "llama_server_ready",
+                                    "model_id": MODEL_ID,
+                                    "load_sec": round(time.monotonic() - t0, 2),
+                                }
+                            )
+                        )
+                        return
+            except Exception:
+                time.sleep(0.5)
+
+        proc.terminate()
+        raise HTTPException(status_code=504, detail="Timed out waiting for MedGemma llama-server health")
+
+
+def _strip_thought_blocks(text: str) -> str:
+    cleaned = re.sub(r"<thought>[\s\S]*?</thought>", "", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<\|thought\|>[\s\S]*?<\|/thought\|>", "", cleaned, flags=re.IGNORECASE)
+    return cleaned.strip()
+
+
+def _run_inference_llama_cpp(req: MedGemmaRequest) -> tuple[str, dict[str, int]]:
+    _ensure_llama_server()
+
+    data_uri: str | None = None
+    if req.image_base64:
+        raw_b64 = req.image_base64.strip()
+        mime = (req.image_mime_type or "image/jpeg").strip().lower()
+        if raw_b64.startswith("data:") and "," in raw_b64[:128]:
+            header, raw_b64 = raw_b64.split(",", 1)
+            if ";" in header:
+                mime = header[5:].split(";", 1)[0].strip().lower() or mime
+        try:
+            base64.b64decode(raw_b64, validate=True)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid base64 medical image payload") from exc
+        if mime not in ("image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"):
+            mime = "image/jpeg"
+        data_uri = f"data:{mime};base64,{raw_b64}"
+
+    formatted_messages: list[dict[str, Any]] = []
+    last_user_idx = -1
+    for i, m in enumerate(req.messages):
+        if m.role == "user":
+            last_user_idx = i
+
+    for idx, msg in enumerate(req.messages):
+        if idx == last_user_idx and data_uri is not None:
+            formatted_messages.append(
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image_url", "image_url": {"url": data_uri}},
+                        {"type": "text", "text": msg.content},
+                    ],
+                }
+            )
+        else:
+            formatted_messages.append({"role": msg.role, "content": msg.content})
+
+    payload = {
+        "model": MODEL_ID,
+        "messages": formatted_messages,
+        "max_tokens": min(req.max_tokens, MAX_NEW_TOKENS_CAP),
+        "temperature": req.temperature,
+        "chat_template_kwargs": {"enable_thinking": req.enable_thinking},
+    }
+
+    http_req = urllib.request.Request(
+        f"http://127.0.0.1:{LLAMA_SERVER_PORT}/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(http_req, timeout=240.0) as resp:
+            parsed = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body_err = exc.read().decode("utf-8", errors="ignore")[:300]
+        raise HTTPException(status_code=502, detail=f"MedGemma backend error ({exc.code}): {body_err}") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"MedGemma backend request failed: {str(exc)[:180]}") from exc
+
+    choice = (parsed.get("choices") or [{}])[0]
+    message = choice.get("message") or {}
+    content = _strip_thought_blocks(str(message.get("content") or ""))
+    if not content and message.get("reasoning_content"):
+        content = _strip_thought_blocks(str(message.get("reasoning_content") or ""))
+
+    raw_usage = parsed.get("usage") or {}
+    prompt_tokens = int(raw_usage.get("prompt_tokens") or 0)
+    completion_tokens = int(raw_usage.get("completion_tokens") or 0)
+    usage = {
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": int(raw_usage.get("total_tokens") or (prompt_tokens + completion_tokens)),
+    }
+    return content, usage
+
+
 def _run_inference(req: MedGemmaRequest) -> tuple[str, dict[str, int]]:
+    if BACKEND == "llama_cpp":
+        return _run_inference_llama_cpp(req)
+
     import torch
     from PIL import Image
 
@@ -392,11 +592,17 @@ def _run_inference(req: MedGemmaRequest) -> tuple[str, dict[str, int]]:
 @app.get("/status")
 @app.get("/healthz")
 def healthz() -> dict[str, Any]:
+    is_loaded = (
+        ("llama_proc" in _pipeline_cache and _pipeline_cache["llama_proc"].poll() is None)
+        if BACKEND == "llama_cpp"
+        else ("model" in _pipeline_cache)
+    )
     return {
         "status": "ok",
         "model_id": MODEL_ID,
-        "loaded": "model" in _pipeline_cache,
-        "quant_4bit": LOAD_IN_4BIT,
+        "backend": BACKEND,
+        "loaded": is_loaded,
+        "quant_4bit": True if BACKEND == "llama_cpp" else LOAD_IN_4BIT,
     }
 
 

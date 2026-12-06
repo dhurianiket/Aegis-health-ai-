@@ -175,7 +175,7 @@ export default function DicomStudyVaultPanel() {
       });
       setMedgemmaResult(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "MedGemma 2 E4B imaging review failed.");
+      setError(err instanceof Error ? err.message : "MedGemma 2 26B-A4B imaging review failed.");
     } finally {
       setMedgemmaLoading(false);
     }
@@ -440,7 +440,7 @@ export default function DicomStudyVaultPanel() {
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  MedGemma 2 E4B Review
+                  MedGemma 2 26B-A4B Review
                 </button>
               </div>
 
@@ -482,7 +482,7 @@ export default function DicomStudyVaultPanel() {
                   className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-1.5 text-xs"
                 >
                   <p className="font-bold text-indigo-700 dark:text-indigo-300">
-                    MedGemma 2 E4B Educational Imaging Review
+                    MedGemma 2 26B-A4B Educational Imaging Review
                   </p>
                   <p className="whitespace-pre-wrap text-[var(--color-text)] leading-relaxed">
                     {medgemmaResult.text}

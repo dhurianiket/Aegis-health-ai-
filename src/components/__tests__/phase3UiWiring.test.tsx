@@ -72,7 +72,7 @@ describe("Phase 3 Live AI & Deterministic Clinical Calculators UI Wiring", () =>
     });
 
     vi.mocked(haiDefService.invokeMedGemmaAudit).mockResolvedValue({
-      model: "/opt/models/medgemma-2-E4B-it",
+      model: "google/medgemma-2-26B-A4B-it",
       mode: "imaging_triage",
       text: "Clear lung fields observed; discuss follow-up interval with your pulmonologist.",
       deterministic_calculators: { egfr_ckd_epi_2021: { value: 59.4, unit: "mL/min/1.73m2" } },

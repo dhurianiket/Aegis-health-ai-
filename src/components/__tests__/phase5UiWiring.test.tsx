@@ -227,7 +227,7 @@ describe("Phase 5 — Public Clinical Calculators, Blogs Hub & Home Vitals UI", 
       disclaimer: "Zero-shot visual triage indicator only.",
     });
     vi.mocked(invokeMedGemmaAudit).mockResolvedValue({
-      model: "google/medgemma-2-E4B-it",
+      model: "google/medgemma-2-26B-A4B-it",
       mode: "imaging_triage",
       text: "Lung fields appear clear; confirm with your radiologist.",
       disclaimer: "Educational synthesis only.",

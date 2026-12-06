@@ -314,7 +314,7 @@ function AboutUsContent() {
             </span>
             <h3 className="text-white font-extrabold text-lg mb-2">Multi-Cloud Clinical AI &amp; Scale-to-Zero L4 GPU HAI-DEF</h3>
             <p className="text-slate-300 text-xs leading-relaxed">
-              Live Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), Google HAI-DEF MedGemma 2 E4B, MedSigLIP-448 scan triage &amp; HeAR respiratory screening on scale-to-zero L4 GPUs, Indic Ambient OPD Scribe, deterministic clinical calculators, and 1-page SBAR handovers.
+              Live Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), Google HAI-DEF MedGemma 2 26B-A4B MoE, MedSigLIP-448 scan triage &amp; HeAR respiratory screening on scale-to-zero L4 GPUs, Indic Ambient OPD Scribe, deterministic clinical calculators, and 1-page SBAR handovers.
             </p>
           </div>
           <div className="bg-[#0F2A4A]/90 border border-cyan-500/30 rounded-3xl p-7">

@@ -1,0 +1,28 @@
+# Image-Streamed Scale-to-Zero L4 GPU Container for Google HAI-DEF MedGemma 2 26B-A4B MoE
+# Runs Unsloth Dynamic 3.0 UD-Q4_K_XL (15.84 GB) + lossless mmproj-BF16 (1.11 GB) on llama.cpp CUDA
+# behind Aegis's FastAPI contract (/status, /v1/medgemma/infer) with zero runtime HF token.
+FROM ghcr.io/ggml-org/llama.cpp:server-cuda
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8080 \
+    MEDGEMMA_BACKEND=llama_cpp \
+    MEDGEMMA_MODEL_ID=google/medgemma-2-26B-A4B-it \
+    MEDGEMMA_GGUF_PATH=/opt/models/medgemma-2-26B-A4B-it/medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf \
+    MEDGEMMA_MMPROJ_PATH=/opt/models/medgemma-2-26B-A4B-it/mmproj-BF16.gguf \
+    LLAMA_CTX_SIZE=8192 \
+    LLAMA_PARALLEL=2
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3 python3-pip ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    pip3 install --no-cache-dir --break-system-packages \
+      fastapi==0.115.6 "uvicorn[standard]==0.34.0" pydantic==2.10.4
+
+WORKDIR /app
+COPY weights/medgemma-2-26B-A4B-it /opt/models/medgemma-2-26B-A4B-it
+COPY app.py /app/app.py
+
+EXPOSE 8080
+ENTRYPOINT []
+CMD ["python3", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

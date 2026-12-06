@@ -281,7 +281,7 @@ export default function MedicalScanTriagePanel() {
             </div>
             <p className="text-xs sm:text-sm text-[var(--color-text-muted)] mt-1">
               Powered by Google HAI-DEF <strong>MedSigLIP-448</strong> (zero-shot scan triage + longitudinal comparison) and{" "}
-              <strong>MedGemma 2 E4B</strong> on scale-to-zero NVIDIA L4 GPUs.
+              <strong>MedGemma 2 26B-A4B</strong> on scale-to-zero NVIDIA L4 GPUs.
             </p>
           </div>
           <span
@@ -580,7 +580,7 @@ export default function MedicalScanTriagePanel() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-500">
-                MedGemma 2 E4B · Native BF16 on L4 GPU
+                MedGemma 2 26B-A4B MoE · L4 GPU
               </span>
               <h4 className="text-base font-bold text-[var(--color-text)]">Multimodal Clinical Synthesis</h4>
             </div>

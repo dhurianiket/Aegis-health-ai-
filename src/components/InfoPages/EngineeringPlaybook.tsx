@@ -15,7 +15,7 @@ function EngineeringPlaybookContent() {
       id: "L1",
       name: "Layer 1: Multimodal Vision, Scan Triage & Diagnostic OCR",
       tech: "Google Vertex AI • AWS Mumbai Bedrock • Scale-to-Zero L4 GPU HAI-DEF",
-      summary: "Ingests Indian lab PDFs, handwritten prescriptions, and clinical scans (Chest X-ray, Dermatology, ECG) via adaptive Gemini + AWS Mumbai Bedrock (Amazon Ergo-1.0, Qwen3-VL, Mistral Large 3) Tri-Model Consensus alongside private Image-Streamed NVIDIA L4 GPU Google HAI-DEF MedGemma 2 E4B, MedSigLIP-448, and HeAR.",
+      summary: "Ingests Indian lab PDFs, handwritten prescriptions, and clinical scans (Chest X-ray, Dermatology, ECG) via adaptive Gemini + AWS Mumbai Bedrock (Amazon Ergo-1.0, Qwen3-VL, Mistral Large 3) Tri-Model Consensus alongside private Image-Streamed NVIDIA L4 GPU Google HAI-DEF MedGemma 2 26B-A4B MoE, MedSigLIP-448, and HeAR.",
       code: `// Adaptive Model Routing -> Gemini 4 Hydrogen / Gemini 4 Argon Escalation
 const primaryModel = isComplexReport ? 'gemini-4-argon' : 'gemini-4-hydrogen';
 const response = await ai.models.generateContent({
@@ -102,7 +102,7 @@ service cloud.firestore {
     },
     {
       service: "Scale-to-Zero Cloud Run NVIDIA L4 GPU (Google HAI-DEF)",
-      role: "Private Image-Streamed L4 GPU microservices hosting MedGemma 2 E4B (native BF16), MedSigLIP-448 (zero-shot scan triage & longitudinal delta), and HeAR (respiratory acoustics) at $0/hr idle.",
+      role: "Private Image-Streamed L4 GPU microservices hosting MedGemma 2 26B-A4B MoE (UD-Q4_K_XL + BF16 mmproj on llama.cpp CUDA), MedSigLIP-448 (zero-shot scan triage & longitudinal delta), and HeAR (respiratory acoustics) at $0/hr idle.",
     },
     {
       service: "AWS Mumbai Bedrock (ap-south-1) + Amazon Comprehend Medical",

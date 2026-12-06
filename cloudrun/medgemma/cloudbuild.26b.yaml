@@ -1,0 +1,36 @@
+steps:
+  - name: "gcr.io/cloud-builders/gcloud"
+    id: "fetch-medgemma-26b-gguf"
+    entrypoint: "bash"
+    secretEnv: ["HF_TOKEN"]
+    args:
+      - "-ceu"
+      - |
+        mkdir -p weights/medgemma-2-26B-A4B-it
+        echo "Downloading MedGemma 2 26B-A4B UD-Q4_K_XL GGUF and mmproj-BF16..."
+        curl -fSL -H "Authorization: Bearer $$HF_TOKEN" \
+          -o weights/medgemma-2-26B-A4B-it/medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf \
+          "https://huggingface.co/unsloth/medgemma-2-26B-A4B-it-GGUF/resolve/main/medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf"
+        curl -fSL -H "Authorization: Bearer $$HF_TOKEN" \
+          -o weights/medgemma-2-26B-A4B-it/mmproj-BF16.gguf \
+          "https://huggingface.co/unsloth/medgemma-2-26B-A4B-it-GGUF/resolve/main/mmproj-BF16.gguf"
+        ls -lh weights/medgemma-2-26B-A4B-it/
+  - name: "gcr.io/cloud-builders/docker"
+    id: "build-medgemma-26b-image"
+    args:
+      - "build"
+      - "-f"
+      - "Dockerfile.26b"
+      - "-t"
+      - "asia-southeast1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/aegis-medgemma-l4:26b-a4b-q4"
+      - "."
+images:
+  - "asia-southeast1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/aegis-medgemma-l4:26b-a4b-q4"
+availableSecrets:
+  secretManager:
+    - versionName: "projects/aegis-health-app-90697/secrets/HF_TOKEN/versions/latest"
+      env: "HF_TOKEN"
+options:
+  machineType: "E2_HIGHCPU_8"
+  diskSizeGb: 150
+timeout: "2400s"
