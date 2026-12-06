@@ -6,7 +6,19 @@ All notable changes to **Aegis Health AI (`Aegis-health-ai-`)** are documented i
 
 ---
 
-## [Unreleased] — 2026-12-05
+## [3.5.0] — 2026-12-06 (Phases 0–5.3: 4-Model HAI-DEF L4 GPU Fleet, Mumbai Clinical Stores & Growth Surface)
+
+### Added
+- **Google HAI-DEF `TxGemma 9B Chat` Pharmacology Engine (`e068eb9`):** Deployed `aegis-txgemma-l4` (`google/txgemma-9b-chat` near-lossless `Q6_K` on `llama.cpp` CUDA, `$0/hr` idle, private OIDC IAM, zero runtime HF token) paired with deterministic renal/hepatic/CYP3A4/NSAID-bleed/levothyroxine-spacing safety flags, wired through Cloudflare Edge `POST /api/ai/txgemma` (Model Armor + pre-send Indian PHI De-ID + always-on Specialist Dosing Guard) and Pharmacy UI (`TxGemmaPharmacologyPanel.tsx` inside `Medications.tsx`).
+- **Google HAI-DEF `MedGemma 2 26B-A4B` MoE Flagship Upgrade (`dc502cc`):** Upgraded `aegis-medgemma-l4` from `E4B` to `google/medgemma-2-26B-A4B-it` (`UD-Q4_K_XL` + `mmproj-BF16` on `llama.cpp` CUDA; `33.8 s` cold start, `1.86 s` warm multimodal vision), pruned superseded `15.92 GB` `e4b-baked` Artifact Registry digest, and kept `aegis-med-encoders-l4` (`MedSigLIP-448` + `HeAR`) live at `$0/hr` idle.
+- **Phase 5.1 Multi-Cloud Clinical Accuracy & DICOM WADO-RS (`9eb30ac`):** Added `global.anthropic.claude-sonnet-4-6`, `moonshotai.kimi-k2.5`, `mistral.voxtral-small-24b-2507` audio fallback, and `mistral.mistral-large-3-675b-instruct` vision on AWS Mumbai Bedrock (`ap-south-1`); piped `HomeVitalsQuickLog` into `PatientContext`, Specialist Lounge, `SBARPreview`, and 1-page OPD PDF; shipped zero-IDOR `GET /api/dicom/studies/:studyUid/rendered` + inline WADO-RS viewer & 1-click MedSigLIP-448 / MedGemma review; transitioned `gs://aegis-haidef-weights-sg` (`39/39` objects) to `ARCHIVE` storage class.
+- **Phase 5 Growth, Clinical Tools, SEO & GSC Hardening (`af5e271`, `13b8b34`, `ad5edd4`):** Shipped GA4 Consent Mode v2 + zero-PHI SPA telemetry, 24 prerendered HTML shells + `sitemap.xml` (24 canonical URLs) + Google Discover `rss.xml`, RE2 trailing-slash `301` redirect (`^/(.+)/$` → `/:1`), `Cross-Origin-Resource-Policy` headers, zero-login `/tools/*` deterministic Indian clinical calculators, 6-guide `/blogs`, `labSanityGuard`, `icmrNutritionGuide`, vernacular `.mp3` audio briefs, append-only `homeVitals` (`25/25` emulator rules tests), and Caregiver Pulse.
+- **Phases 0–4 Foundation (`1fe8c7c`–`9fc5837`):** Server-side Razorpay Orders/Verify/Webhook + `redeemLaunchCoupon`, true SSE streaming (`/api/ai/stream`) with sentence-buffered Dosing Guard, NVIDIA NIM Safety Auditor, Vertex Context Caching, Ambient Indic OPD Audio Scribe, Amazon Comprehend Medical (`SNOMED CT`/`ICD-10-CM`/`RxNorm`), AMIE 5-stage clinical intake, Mumbai Cloud Healthcare DICOM Store (`aegis-dicom-store`), NHA ABDM v3 Edge Bridge, `inboundLabWebhook` (`asia-south1`), and 30-case offline Indian clinical eval (`evals/run-eval.mjs`).
+- **Full-Stack Graphify & Developer Guide Refresh:** Expanded `scripts/graphify.ts` → `GRAPHIFY.md` to index all 5 runtime planes (`297` modules across SPA, Edge Worker, Cloud Functions, and Cloud Run GPU) and updated `DEVELOPER_GUIDE.md`, `README.md`, `docs/API.md`, `docs/DEPLOYMENT.md`, `docs/ROADMAP.md`, and `scripts/sync-docs.mjs`.
+
+---
+
+## [3.4.18] — 2026-12-05
 
 ### Added
 - **Vibe Coding Blueprint Documentation Architecture (`docs/`):** Reorganized repository documentation into the complete 17-document canonical Blueprint (`PRD.md`, `DESIGN_SYSTEM.md`, `UX_FLOWS.md`, `ARCHITECTURE.md`, `DATABASE.md`, `API.md`, `SECURITY.md`, `CODE_STYLE.md`, `TESTING.md`, `AGENTS.md`, `ENVIRONMENT.md`, `ERROR_HANDLING.md`, `DEPLOYMENT.md`, `OBSERVABILITY.md`, `DECISIONS.md`, `ROADMAP.md`, `CHANGELOG.md`) plus `docs/specs/` and `docs/archive/`.

@@ -125,6 +125,7 @@ function buildMetaSnapshot() {
   const services = walkFiles('src/services', { extRegex: /\.(ts|tsx)$/, excludeTests: true });
   const workerSrc = walkFiles('workers/aegishealthai-edge/src', { extRegex: /\.ts$/, excludeTests: true });
   const fnSrc = walkFiles('functions/src', { extRegex: /\.ts$/, excludeTests: true });
+  const cloudrunServices = walkFiles('cloudrun', { extRegex: /\.py$/ });
   const fnTriggers = collectCloudFunctionTriggers();
   const unitTests = [
     ...walkFiles('src', { extRegex: /\.(test|spec)\.(ts|tsx)$/ }),
@@ -140,7 +141,7 @@ function buildMetaSnapshot() {
       ['Core Frontend Stack', `React \`${pkg.dependencies?.react}\` · Vite \`${pkg.dependencies?.vite}\` · Router \`${pkg.dependencies?.['react-router-dom']}\` · Tailwind \`${pkg.dependencies?.['@tailwindcss/vite']}\` · Three.js \`${pkg.dependencies?.three}\` · Firebase \`${pkg.dependencies?.firebase}\``],
       ['Edge Worker (`wrangler.json`)', `\`${wrangler.name}\` (compat \`${wrangler.compatibility_date}\`, placement \`${wrangler.placement?.mode}\`, AI Gateway \`${wrangler.vars?.CF_AI_GATEWAY_ID}\`)`],
       ['Frontend Modules (`src/`)', `${components.length} components · ${contexts.length} contexts · ${hooks.length} hooks · ${services.length} services`],
-      ['Backend & Edge Modules', `1 Express shell (\`server.ts\`) · ${workerSrc.length} Edge Worker modules · ${fnSrc.length} Cloud Functions modules (${fnTriggers.length} Gen 2 triggers)`],
+      ['Backend & Edge Modules', `1 Express shell (\`server.ts\`) · ${workerSrc.length} Edge Worker modules · ${fnSrc.length} Cloud Functions modules (${fnTriggers.length} Gen 2 triggers) · ${cloudrunServices.length} Cloud Run L4 GPU services (\`cloudrun/\`)`],
       ['Automated Test Files', `${unitTests.length} Vitest/Playwright test suites across \`src/\`, \`workers/\`, and \`tests/\``],
       ['CI/CD Workflows (`.github/workflows/`)', `${workflows.length} active workflow files`],
     ]
