@@ -33,7 +33,7 @@ function AboutUsContent() {
       icon: "🧬",
       badge: "Multi-Cloud AI + HL7 FHIR R4",
       title: "Clinical Precision over Hype",
-      desc: "We combine Google Vertex AI, AWS Mumbai Bedrock consensus, and scale-to-zero NVIDIA L4 GPU Google HAI-DEF models (MedGemma 2, MedSigLIP-448, HeAR) with deterministic clinical calculators, LOINC/SNOMED/FHIR R4 schemas, and NVIDIA NIM real-time safety auditing.",
+      desc: "We combine Google Vertex AI, AWS Mumbai Bedrock consensus, and scale-to-zero NVIDIA L4 GPU Google HAI-DEF models (MedGemma 2 26B-A4B, TxGemma 9B, MedSigLIP-448, HeAR) with deterministic clinical calculators, LOINC/SNOMED/FHIR R4 schemas, and NVIDIA NIM real-time safety auditing.",
     },
   ];
 
@@ -314,7 +314,7 @@ function AboutUsContent() {
             </span>
             <h3 className="text-white font-extrabold text-lg mb-2">Multi-Cloud Clinical AI &amp; Scale-to-Zero L4 GPU HAI-DEF</h3>
             <p className="text-slate-300 text-xs leading-relaxed">
-              Live Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), Google HAI-DEF MedGemma 2 26B-A4B MoE, MedSigLIP-448 scan triage &amp; HeAR respiratory screening on scale-to-zero L4 GPUs, Indic Ambient OPD Scribe, deterministic clinical calculators, and 1-page SBAR handovers.
+              Live Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), Google HAI-DEF MedGemma 2 26B-A4B MoE, TxGemma 9B pharmacology/ADME, MedSigLIP-448 scan triage &amp; HeAR respiratory screening on scale-to-zero L4 GPUs, Indic Ambient OPD Scribe, deterministic clinical calculators, and 1-page SBAR handovers.
             </p>
           </div>
           <div className="bg-[#0F2A4A]/90 border border-cyan-500/30 rounded-3xl p-7">
@@ -328,7 +328,7 @@ function AboutUsContent() {
           </div>
           <div className="bg-[#0F2A4A]/90 border border-indigo-500/30 rounded-3xl p-7">
             <span className="text-[10px] font-mono uppercase tracking-widest text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 rounded-full inline-block mb-3">
-              Phase 5 · B2B Scale &amp; IndiaAI Compute (2027)
+              Phase 6 · B2B Scale &amp; IndiaAI Compute (2027)
             </span>
             <h3 className="text-white font-extrabold text-lg mb-2">Hospital OPD Co-Pilot &amp; Fine-Tuned Indian Medical Models</h3>
             <p className="text-slate-300 text-xs leading-relaxed">

@@ -18,6 +18,7 @@ describe("Phase 3 Live AI & Deterministic Clinical Calculators UI Wiring", () =>
     vi.clearAllMocks();
     vi.mocked(haiDefService.getHaiDefReadiness).mockResolvedValue({
       medgemmaConfigured: true,
+      txgemmaConfigured: true,
       medEncodersConfigured: true,
       checkedAt: Date.now(),
     });

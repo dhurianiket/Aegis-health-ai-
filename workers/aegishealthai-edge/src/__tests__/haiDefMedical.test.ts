@@ -236,4 +236,117 @@ describe("Phase 3 HAI-DEF Scale-to-Zero Cloud Run Routes (MedGemma 2, MedSigLIP-
     expect(audioJson.embedding_dim).toBe(512);
     expect(audioJson.signal_quality).toBe("good");
   });
+
+  it("returns 503 TXGEMMA_NOT_ENABLED when TxGemma flag or URL is not configured", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === GOOGLE_JWKS_URL) {
+        return new Response(JSON.stringify(signer.jwks), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const env: Env = {
+      FIREBASE_PROJECT_ID: TEST_PROJECT_ID,
+      GCP_VERTEX_SA_JSON: saJson,
+      TXGEMMA_ENABLED: "false",
+    };
+
+    const res = await worker.fetch(
+      new Request("https://api.example.test/api/ai/txgemma", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({
+          mode: "interaction_review",
+          medications: [{ name: "Metformin", dose: "500 mg" }],
+        }),
+      }),
+      env,
+      {},
+    );
+    expect(res.status).toBe(503);
+    const json = (await res.json()) as { code: string };
+    expect(json.code).toBe("TXGEMMA_NOT_ENABLED");
+  });
+
+  it("POST /api/ai/txgemma scrubs Indian PHI, authenticates via OIDC, and enforces Specialist Dosing Guard", async () => {
+    const sentBodies: string[] = [];
+    const sentAuthHeaders: string[] = [];
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === GOOGLE_JWKS_URL) {
+        return new Response(JSON.stringify(signer.jwks), { status: 200 });
+      }
+      if (url.includes("oauth2.googleapis.com/token")) {
+        return new Response(JSON.stringify({ id_token: "google-oidc-txgemma-token" }), { status: 200 });
+      }
+      if (url === "https://aegis-txgemma-l4-test.a.run.app/v1/txgemma/infer") {
+        sentBodies.push(String(init?.body || ""));
+        sentAuthHeaders.push(String((init?.headers as Record<string, string>)?.Authorization || ""));
+        return new Response(
+          JSON.stringify({
+            model: "google/txgemma-9b-chat",
+            quant: "Q6_K",
+            mode: "drug_lab_safety",
+            text: "Start taking Metformin 1000 mg tonight instead.",
+            deterministic_flags: [
+              {
+                id: "metformin_renal_review",
+                severity: "high",
+                title: "Metformin & Kidney Filtration Check",
+                mechanism: "Renal excretion risk at low eGFR.",
+                clinician_question: "Does my Metformin need review given my eGFR?",
+              },
+            ],
+            latency_ms: 920,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const env: Env = {
+      FIREBASE_PROJECT_ID: TEST_PROJECT_ID,
+      GCP_VERTEX_SA_JSON: saJson,
+      TXGEMMA_ENABLED: "true",
+      TXGEMMA_CLOUDRUN_URL: "https://aegis-txgemma-l4-test.a.run.app",
+    };
+
+    const res = await worker.fetch(
+      new Request("https://api.example.test/api/ai/txgemma", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({
+          mode: "drug_lab_safety",
+          medications: [
+            { name: "Metformin", dose: "500 mg", frequency: "Once daily" },
+            { name: "Rosuvastatin", dose: "10 mg", frequency: "Bedtime" },
+          ],
+          labs: [{ name: "eGFR", value: 42, unit: "mL/min/1.73m2", status: "low" }],
+          question: "Patient Name: Meera Nair, Aadhaar 2345 6789 0123. Is Metformin safe with eGFR 42?",
+        }),
+      }),
+      env,
+      {},
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("X-AI-Provider")).toBe("cloudrun-txgemma");
+    expect(res.headers.get("X-Aegis-Output-Guard")).toBe("replaced");
+    expect(sentAuthHeaders[0]).toBe("Bearer google-oidc-txgemma-token");
+    expect(sentBodies[0]).not.toContain("Meera Nair");
+    expect(sentBodies[0]).not.toContain("2345 6789 0123");
+    expect(sentBodies[0]).toContain("eGFR 42");
+
+    const json = (await res.json()) as {
+      text: string;
+      phiRedactionsApplied: number;
+      deterministic_flags: Array<{ id: string }>;
+    };
+    expect(json.text).toBe(SAFE_DOSING_REPLY);
+    expect(json.phiRedactionsApplied).toBeGreaterThanOrEqual(2);
+    expect(json.deterministic_flags[0]?.id).toBe("metformin_renal_review");
+  });
 });

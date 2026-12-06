@@ -1,0 +1,37 @@
+steps:
+  - name: "gcr.io/cloud-builders/gcloud"
+    id: "fetch-txgemma-9b-gguf"
+    entrypoint: "bash"
+    secretEnv: ["HF_TOKEN"]
+    args:
+      - "-ceu"
+      - |
+        mkdir -p weights/txgemma-9b-chat
+        echo "Verifying gated Health AI Developer Foundations license on google/txgemma-9b-chat..."
+        curl -fsS -H "Authorization: Bearer $$HF_TOKEN" \
+          -o /dev/null \
+          "https://huggingface.co/google/txgemma-9b-chat/resolve/main/config.json"
+        echo "Downloading TxGemma 9B Chat Q6_K GGUF (7.59 GB)..."
+        curl -fSL -H "Authorization: Bearer $$HF_TOKEN" \
+          -o weights/txgemma-9b-chat/google_txgemma-9b-chat-Q6_K.gguf \
+          "https://huggingface.co/bartowski/google_txgemma-9b-chat-GGUF/resolve/main/google_txgemma-9b-chat-Q6_K.gguf"
+        ls -lh weights/txgemma-9b-chat/
+  - name: "gcr.io/cloud-builders/docker"
+    id: "build-txgemma-9b-image"
+    args:
+      - "build"
+      - "-f"
+      - "Dockerfile"
+      - "-t"
+      - "asia-southeast1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/aegis-txgemma-l4:9b-chat-q6"
+      - "."
+images:
+  - "asia-southeast1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/aegis-txgemma-l4:9b-chat-q6"
+availableSecrets:
+  secretManager:
+    - versionName: "projects/aegis-health-app-90697/secrets/HF_TOKEN/versions/latest"
+      env: "HF_TOKEN"
+options:
+  machineType: "E2_HIGHCPU_8"
+  diskSizeGb: 100
+timeout: "1800s"

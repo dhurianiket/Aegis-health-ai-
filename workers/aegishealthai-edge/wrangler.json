@@ -45,6 +45,7 @@
     "MODEL_ARMOR_LOCATION": "asia-south1",
     "MODEL_ARMOR_TEMPLATE_ID": "aegis-clinical-guard",
     "MEDGEMMA_ENABLED": "true",
+    "TXGEMMA_ENABLED": "true",
     "MED_ENCODERS_ENABLED": "true"
   }
 }

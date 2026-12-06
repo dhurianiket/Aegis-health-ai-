@@ -86,10 +86,12 @@ import {
 } from "./comprehendMedical";
 import {
   invokeCloudRunMedGemma,
+  invokeCloudRunTxGemma,
   validateHearPayload,
   validateMedGemmaPayload,
   validateMedSigLipPayload,
   validatePrivateCloudRunUrl,
+  validateTxGemmaPayload,
 } from "./haiDefMedical";
 import {
   MAX_DICOM_UPLOAD_BYTES,
@@ -143,6 +145,8 @@ export interface Env {
   AWS_COMPREHEND_REGION?: string;
   MEDGEMMA_ENABLED?: string;
   MEDGEMMA_CLOUDRUN_URL?: string;
+  TXGEMMA_ENABLED?: string;
+  TXGEMMA_CLOUDRUN_URL?: string;
   MED_ENCODERS_ENABLED?: string;
   MED_ENCODERS_CLOUDRUN_URL?: string;
   TURNSTILE_SECRET?: string;
@@ -2141,6 +2145,11 @@ async function handleDynamicRoute(
             env.GCP_VERTEX_SA_JSON &&
             validatePrivateCloudRunUrl(env.MEDGEMMA_CLOUDRUN_URL),
           ),
+          txgemmaConfigured: Boolean(
+            env.TXGEMMA_ENABLED === "true" &&
+            env.GCP_VERTEX_SA_JSON &&
+            validatePrivateCloudRunUrl(env.TXGEMMA_CLOUDRUN_URL),
+          ),
           medEncodersConfigured: Boolean(
             env.MED_ENCODERS_ENABLED === "true" &&
             env.GCP_VERTEX_SA_JSON &&
@@ -2804,6 +2813,155 @@ async function handleDynamicRoute(
             "X-Request-Id": requestId,
             "X-AI-Provider": "cloudrun-medgemma",
             "X-Model-Armor": mgArmor.status,
+            "X-Aegis-Output-Guard": result.outputGuard,
+          },
+        },
+      );
+    }
+
+    // 2b-iv-b. Google HAI-DEF TxGemma 9B Scale-to-Zero Cloud Run L4 GPU Route (Pharmacology & ADME)
+    if (url.pathname === "/api/ai/txgemma" && request.method === "POST") {
+      const verifiedClientIp = getVerifiedClientIp(request);
+      const ipLimit = await enforceRateLimit(env.IP_RATE_LIMITER, `txgemma:ip:${verifiedClientIp}`, 30);
+      if (!ipLimit.allowed) {
+        return rateLimitExceededResponse(ipLimit.retryAfterSec, corsHeaders, requestId);
+      }
+      const authHeader = request.headers.get("Authorization") || "";
+      const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!bearerToken) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: "Missing Authorization Bearer token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+      const verified = await verifyFirebaseIdToken(bearerToken, projectId);
+      if (!verified.valid || !verified.uid) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", message: verified.error || "Invalid Firebase ID token", request_id: requestId }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const userUid = verified.uid;
+      const uidLimit = await enforceRateLimit(env.USER_RATE_LIMITER, `txgemma:uid:${userUid}`, 20);
+      if (!uidLimit.allowed) {
+        return rateLimitExceededResponse(uidLimit.retryAfterSec, corsHeaders, requestId);
+      }
+
+      const serviceUrl = validatePrivateCloudRunUrl(env.TXGEMMA_CLOUDRUN_URL);
+      if (env.TXGEMMA_ENABLED !== "true" || !serviceUrl || !env.GCP_VERTEX_SA_JSON) {
+        return new Response(
+          JSON.stringify({
+            error: "Service Unavailable",
+            code: "TXGEMMA_NOT_ENABLED",
+            message: "TxGemma 9B scale-to-zero Cloud Run GPU service is not enabled on edge.",
+            request_id: requestId,
+          }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const parsed = await parseSafeJsonBody(request, 256 * 1024, false);
+      if (!parsed.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: parsed.error, request_id: requestId }),
+          { status: parsed.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const validated = validateTxGemmaPayload(parsed.data);
+      if (!validated.ok) {
+        return new Response(
+          JSON.stringify({ error: "Bad Request", message: validated.error, request_id: requestId }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const clientSignal: AbortSignal | undefined = request.signal ?? undefined;
+      const txStartMs = Date.now();
+      const armorText = [
+        ...validated.data.medications.map((m) => `${m.name} ${m.dose || ""} ${m.frequency || ""}`.trim()),
+        validated.data.question || "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const txArmor = await screenTextWithEdgeModelArmor({
+        text: armorText,
+        env,
+        projectId,
+        requestId,
+        corsHeaders,
+        signal: clientSignal,
+      });
+      if (txArmor.blocked) {
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: "/api/ai/txgemma",
+          feature: validated.data.mode,
+          provider: "model-armor",
+          model: "txgemma-9b-chat",
+          status: 400,
+          startMs: txStartMs,
+          uid: userUid,
+          modelArmor: "blocked",
+          outputGuard: "off",
+        });
+        return txArmor.response;
+      }
+
+      const oidcToken = await getGcpIdentityToken(env.GCP_VERTEX_SA_JSON, serviceUrl);
+      const result = await invokeCloudRunTxGemma({
+        serviceUrl,
+        oidcToken,
+        payload: validated.data,
+        applyDosingGuard: true,
+        signal: clientSignal,
+      });
+
+      if (!result.ok) {
+        await emitZeroPhiAiTelemetry({
+          requestId,
+          route: "/api/ai/txgemma",
+          feature: validated.data.mode,
+          provider: "cloudrun-txgemma",
+          model: "txgemma-9b-chat",
+          status: result.status,
+          startMs: txStartMs,
+          uid: userUid,
+          modelArmor: txArmor.status,
+          outputGuard: "off",
+        });
+        return new Response(
+          JSON.stringify({ error: "TxGemma Inference Error", message: result.error, request_id: requestId }),
+          { status: result.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      await emitZeroPhiAiTelemetry({
+        requestId,
+        route: "/api/ai/txgemma",
+        feature: validated.data.mode,
+        provider: "cloudrun-txgemma",
+        model: String(result.data.model || "google/txgemma-9b-chat"),
+        status: 200,
+        startMs: txStartMs,
+        responsePayload: result.data,
+        uid: userUid,
+        modelArmor: txArmor.status,
+        outputGuard: result.outputGuard,
+      });
+
+      return new Response(
+        JSON.stringify({ ...result.data, request_id: requestId }),
+        {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Request-Id": requestId,
+            "X-AI-Provider": "cloudrun-txgemma",
+            "X-Model-Armor": txArmor.status,
             "X-Aegis-Output-Guard": result.outputGuard,
           },
         },

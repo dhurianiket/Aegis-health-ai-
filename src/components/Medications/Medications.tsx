@@ -8,6 +8,7 @@ import { logAuditEvent } from "../../lib/auditLogger";
 import { getActiveMedications, getInteractions, saveMedication, lookupRxCUI } from "../../services/clinical/medicationService";
 import { Medication, DrugInteraction } from "../../types/health";
 import InteractionMatrix from "./InteractionMatrix";
+import TxGemmaPharmacologyPanel from "./TxGemmaPharmacologyPanel";
 
 import { useClinicalContext } from "../../hooks/useClinicalContext";
 import { useProfile } from "../../context/ProfileContext";
@@ -459,6 +460,14 @@ export default function Medications({
         </AnimatePresence>
       </div>
 
+      <div className="mt-10">
+        <TxGemmaPharmacologyPanel
+          medications={meds}
+          labBiomarkers={labBiomarkers}
+          isAuthenticated={Boolean(user?.uid)}
+        />
+      </div>
+
       <div className="mt-12 pt-8 border-t border-[var(--color-border)]">
         <InteractionMatrix 
           medications={meds} 
@@ -522,7 +531,7 @@ export default function Medications({
 
       <div className="pt-8 mt-12 border-t border-surface text-center">
         <p className="text-xs text-faint font-mono uppercase tracking-[0.15em]">
-          Built by <a href="https://aniket.aegishealthai.co.in/" target="_blank" rel="noopener noreferrer" className="text-muted hover:text-[var(--color-text)] underline decoration-faint transition-colors">Aniket Dhuri</a> · Powered by Gemini AI
+          Built by <a href="https://aniket.aegishealthai.co.in/" target="_blank" rel="noopener noreferrer" className="text-muted hover:text-[var(--color-text)] underline decoration-faint transition-colors">Aniket Dhuri</a> · Powered by Google HAI-DEF TxGemma 9B &amp; Gemini AI
         </p>
       </div>
     </div>

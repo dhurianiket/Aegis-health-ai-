@@ -279,7 +279,7 @@ Aegis-health-ai-/
 | `src/services/ai/entityExtractorService.ts` | 75 | `ExtractedClinicalEntities`, `extractClinicalEntities` |
 | `src/services/ai/gemini.ts` | 724 | `SpecialistAnalysisResponse`, `analyzeWithSpecialist`, `generateClinicalSummary`, `ExtractedReportResponse`, +1 more |
 | `src/services/ai/geneticService.ts` | 72 | `GeneticRiskAnalysis`, `analyzeSharedRisks` |
-| `src/services/ai/haiDefService.ts` | 159 | `HaiDefReadiness`, `MedGemmaAuditResponse`, `MedSigLipTriageResponse`, `HearRespiratoryResponse`, +5 more |
+| `src/services/ai/haiDefService.ts` | 209 | `HaiDefReadiness`, `TxGemmaDeterministicFlag`, `TxGemmaPharmacologyResponse`, `MedGemmaAuditResponse`, +8 more |
 | `src/services/ai/indicAmbientScribeService.ts` | 406 | `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, +6 more |
 | `src/services/ai/modelRegistry.ts` | 71 | `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature` |
 | `src/services/ai/nvidiaNimService.ts` | 202 | `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, +8 more |

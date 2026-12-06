@@ -19,7 +19,7 @@ const TECHNICAL_ITEMS = [
     icon: ShieldAlert,
     title: 'Multi-Cloud Clinical AI & Scale-to-Zero L4 GPU HAI-DEF',
     detail:
-      'Protected by Google Cloud Model Armor (asia-south1) and NVIDIA NIM real-time Specialist Safety Auditing; combines AMIE-inspired 5-stage clinical intake, Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL), and private scale-to-zero L4 GPU Google HAI-DEF MedGemma 2, MedSigLIP-448, and HeAR.',
+      'Protected by Google Cloud Model Armor (asia-south1) and NVIDIA NIM real-time Specialist Safety Auditing; combines AMIE-inspired 5-stage clinical intake, Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Claude Sonnet 4.6, Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL, Voxtral), and private scale-to-zero L4 GPU Google HAI-DEF MedGemma 2 26B-A4B, TxGemma 9B, MedSigLIP-448, and HeAR.',
   },
   {
     icon: Database,

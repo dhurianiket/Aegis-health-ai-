@@ -43,7 +43,7 @@ export const STARTUP_PROGRAMS: ReadonlyArray<StartupProgram> = [
     name: 'Google for Startups',
     relation: 'Supported by Google for Startups Cloud Program',
     verifiedDate: 'Nov 2026',
-    description: 'Vertex AI Gemini, HAI-DEF MedGemma 2 / MedSigLIP / HeAR medical models & Indian voice synthesis.',
+    description: 'Vertex AI Gemini, HAI-DEF MedGemma 2 26B-A4B / TxGemma 9B / MedSigLIP-448 / HeAR medical models & Indian voice synthesis.',
     accentText: 'text-sky-300',
     borderGlow: 'hover:border-sky-400/55',
     glowColor: 'rgba(56, 189, 248, 0.24)',

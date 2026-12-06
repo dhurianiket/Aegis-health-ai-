@@ -52,7 +52,7 @@ match /users/{userId}/reports/{reportId} {
       icon: Cpu,
       title: "Gemini Multimodal Vision & FHIR R4 Normalization",
       badge: "Multi-Cloud Consensus • Vertex AI + AWS Mumbai Bedrock + HAI-DEF L4 GPU",
-      desc: "Our Cloudflare Zero-Trust Edge pipeline pairs Google Vertex AI Gemini with AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL) and scale-to-zero NVIDIA L4 GPU Google HAI-DEF models (MedGemma 2, MedSigLIP-448, HeAR) — normalizing Indian labs into HL7 FHIR R4, LOINC, SNOMED CT, ICD-10-CM, and RxNorm.",
+      desc: "Our Cloudflare Zero-Trust Edge pipeline pairs Google Vertex AI Gemini with AWS Mumbai Bedrock (Claude Sonnet 4.6, Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL) and scale-to-zero NVIDIA L4 GPU Google HAI-DEF models (MedGemma 2 26B-A4B, TxGemma 9B, MedSigLIP-448, HeAR) — normalizing Indian labs into HL7 FHIR R4, LOINC, SNOMED CT, ICD-10-CM, and RxNorm.",
       detail: "Eliminates LLM arithmetic errors with deterministic CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, and ICMR South Asian BMI calculators plus automatic lakhs/cumm & SI unit conversion.",
       codeSample: `{
   "resourceType": "Observation",
@@ -97,7 +97,7 @@ match /users/{userId}/reports/{reportId} {
     { icon: "💧", name: "Renal Function (KFT) & Electrolytes", markers: "Creatinine, eGFR, BUN, Uric Acid, Na+, K+", desc: "Tracks glomerular filtration trajectory, hydration balance, hyperuricemia, and drug-clearance safety thresholds." },
     { icon: "🦋", name: "Thyroid & Endocrine Axis", markers: "TSH, Free T3, Free T4, Anti-TPO", desc: "Evaluates metabolic rate regulation, subclinical hypothyroidism, and autoimmune thyroiditis markers." },
     { icon: "☀️", name: "Micronutrient & Anemia Panel", markers: "25-OH Vitamin D, Vitamin B12, Ferritin, TIBC", desc: "Identifies nutritional deficiencies widespread in Indian vegetarian and urban cohorts affecting bone density, nerves, and fatigue." },
-    { icon: "💊", name: "Prescription & Drug-Lab Matrix", markers: "Rx OCR, CYP450 & Renal Contraindications", desc: "Cross-checks active medications (e.g., Metformin, Statins, ACE inhibitors) against your latest liver and kidney biomarkers." },
+    { icon: "💊", name: "Prescription & Drug-Lab Matrix", markers: "TxGemma 9B ADME, CYP450 & Renal Safety", desc: "Cross-checks active medications (e.g., Metformin, Statins, Levothyroxine, ACE inhibitors) against your latest kidney, liver, and electrolyte labs using Google HAI-DEF TxGemma 9B plus deterministic safety rules." },
   ];
 
   const faqs = [

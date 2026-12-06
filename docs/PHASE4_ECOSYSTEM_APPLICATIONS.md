@@ -14,7 +14,7 @@
 
 ### 1.2 Microsoft for Startups Founders Hub (Target: \$1,000–\$150,000 Azure Credits)
 - **Portal:** https://www.microsoft.com/en-us/startups
-- **What it unlocks:** Free Azure AI Foundry credits to benchmark and host Microsoft Healthcare open imaging models (`MedImageInsight`, `BiomedParse`, `CXRReportGen`) alongside our live Google HAI-DEF stack (`MedGemma 2 26B-A4B`, `MedSigLIP-448`, `HeAR`) and AWS Bedrock Mumbai models (`Amazon Ergo-1.0`, `Qwen3-VL-235B`, `Mistral Large 3 675B`).
+- **What it unlocks:** Free Azure AI Foundry credits to benchmark and host Microsoft Healthcare open imaging models (`MedImageInsight`, `BiomedParse`, `CXRReportGen`) alongside our live Google HAI-DEF stack (`MedGemma 2 26B-A4B`, `TxGemma 9B`, `MedSigLIP-448`, `HeAR`) and AWS Bedrock Mumbai models (`Claude Sonnet 4.6`, `Amazon Ergo-1.0`, `Qwen3-VL-235B`, `Mistral Large 3 675B`).
 - **Copy-Paste Product Summary:**
   > Aegis Health AI transforms unstructured Indian pathology reports, prescriptions, and radiology scans into longitudinal HL7 FHIR R4 timelines, deterministic clinical risk scores (CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, ICMR South Asian BMI), and AMIE-guided pre-visit SBAR summaries. Already backed by Google for Startups Cloud, AWS Activate, and NVIDIA Inception, we are applying to Microsoft Founders Hub to evaluate Azure AI Healthcare models (`MedImageInsight` & `BiomedParse`) for multi-vendor radiology triangulation in our diagnostic-center pilots.
 

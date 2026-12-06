@@ -112,6 +112,8 @@ npm --prefix functions run build
 | `RESEND_API_KEY` | GCP Secret Manager (Cloud Functions) | `functions/src/index.ts` |
 | `TURNSTILE_ENFORCE` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
 | `TURNSTILE_SECRET` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `TXGEMMA_CLOUDRUN_URL` | Cloudflare Worker Secret / Env (Server-Only) | `workers/aegishealthai-edge/src/index.ts` |
+| `TXGEMMA_ENABLED` | Cloudflare Worker Var (`wrangler.json`) | `workers/aegishealthai-edge/wrangler.json` |
 | `USER_RATE_LIMITER` | Cloudflare Worker Binding (Optional) | `workers/aegishealthai-edge/src/index.ts` |
 | `VITE_ADMIN_FEEDBACK_FORM_ID` | Public Client (`VITE_*`) | `.env.example` |
 | `VITE_EDGE_API_URL` | Public Client (`VITE_*`) | `.env.example` |

@@ -54,7 +54,13 @@ const FAQ_ITEMS: ReadonlyArray<FaqItem> = [
     id: 'scans-and-breathing',
     question: 'Can I check X-rays, skin photos, or breathing/cough audio?',
     answer:
-      'Yes. Inside Scan AI and the Pulmonologist Guide, Aegis runs dedicated medical visual triage and respiratory acoustic wellness checks (paired with your local AQI) to help you prepare clear questions for your specialist — always educational and non-diagnostic.',
+      'Yes. Inside Scan AI and the Pulmonologist Guide, Aegis runs dedicated Google HAI-DEF visual triage (MedSigLIP-448 + MedGemma 2 26B-A4B) and HeAR respiratory acoustic wellness checks (paired with your local AQI) to help you prepare clear questions for your specialist — always educational and non-diagnostic.',
+  },
+  {
+    id: 'medicine-safety',
+    question: 'Can Aegis check drug interactions and kidney/liver medicine safety?',
+    answer:
+      'Yes. Inside Pharmacy, Aegis pairs deterministic RxNorm and renal/hepatic drug–lab rules with Google HAI-DEF TxGemma 9B pharmacology & ADME checks to highlight potential enzyme (CYP450) overlaps, meal/chai spacing, and kidney or liver questions to discuss with your doctor — never advising you to start, stop, or alter doses.',
   },
   {
     id: 'ambient-scribe',

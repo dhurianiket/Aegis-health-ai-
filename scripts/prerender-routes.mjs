@@ -240,7 +240,7 @@ const ROUTES = [
           <p>Aegis Health AI converts fragmented Indian diagnostic reports (Thyrocare, Dr. Lal PathLabs, Metropolis, SRL, Apollo), medical scans, and Hindi/Marathi/Hinglish visit audio into longitudinal health trajectories and SBAR handoff summaries.</p>
           <ol>
             <li><strong>Stage 01 — Multimodal Ingestion, Scan AI &amp; Mumbai DICOM Vault:</strong> Accepts multi-page PDFs, camera photos, handwritten OPD scripts, raw hospital DICOM (<code>.dcm</code>) studies archived via STOW-RS to Mumbai Cloud Healthcare (<code>asia-south1</code>), Chest X-ray/Dermatology/ECG scans, cough/breath audio, and HMAC-verified NABL partner lab webhooks with EXIF stripping and pre-send Indian PHI scrubbing.</li>
-            <li><strong>Stage 02 — Tri-Model Consensus &amp; Scale-to-Zero L4 GPU HAI-DEF:</strong> Combines Google Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL), and private L4 GPU Google HAI-DEF MedGemma 2 26B-A4B, MedSigLIP-448, and HeAR alongside Amazon Comprehend Medical (SNOMED CT, ICD-10-CM, RxNorm).</li>
+            <li><strong>Stage 02 — Tri-Model Consensus &amp; Scale-to-Zero L4 GPU HAI-DEF:</strong> Combines Google Vertex AI Gemini (with Context Caching), AWS Mumbai Bedrock (Claude Sonnet 4.6, Amazon Ergo-1.0, Mistral Large 3, Qwen3-VL, Voxtral), and private L4 GPU Google HAI-DEF MedGemma 2 26B-A4B, TxGemma 9B pharmacology/ADME, MedSigLIP-448, and HeAR alongside Amazon Comprehend Medical (SNOMED CT, ICD-10-CM, RxNorm).</li>
             <li><strong>Stage 03 — Deterministic Calculators, Cross-Lab Sanity Guard &amp; ICMR-NIN 2024 Guide:</strong> Computes race-free CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, ICMR South Asian BMI, Corrected Calcium, and Anion Gap deterministically, detects hemolysis/unit-mismatch anomalies, and pairs biomarkers with regional Indian dietary pointers.</li>
             <li><strong>Stage 04 — AMIE Clinical Intake, 10-Domain Specialist Lounge, Vernacular Audio MP3 &amp; ABDM v3 Bridge:</strong> Guides patients through a 5-stage AMIE-inspired OPQRST intake with instant English/Hinglish red-flag escalation (112/108/14416), generates 60-second Hindi/Marathi/Tamil/Telugu/Bengali audio MP3 summaries, logs 15-second Home Vitals with urgent thresholds, and exports 1-page OPD PDFs and HL7 FHIR R4 bundles.</li>
           </ol>
@@ -270,7 +270,7 @@ const ROUTES = [
           </div>
           <h2>2026–2027 Product &amp; AI Architecture Roadmap</h2>
           <ul>
-            <li><strong>Phases 0–5 (Live in Production — 2026):</strong> Multi-cloud Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), private scale-to-zero NVIDIA L4 GPU Google HAI-DEF (MedGemma 2 26B-A4B, MedSigLIP-448, HeAR), Mumbai Cloud Healthcare FHIR R4 &amp; DICOM Store (STOW-RS/QIDO-RS), AMIE 5-stage intake, NHA ABDM v3 Edge Gateway Bridge, HMAC-SHA256 NABL Lab Webhook persistence, Ambient Indic OPD Audio Scribe, zero-login Clinical Calculators Hub (<code>/tools</code>), Searchable Indian Clinical Guides (<code>/blogs</code> + <code>/rss.xml</code>), Cross-Lab Sanity Guard, ICMR-NIN 2024 Kitchen Guide, Vernacular Audio MP3 Briefings, 15-Second Home Vitals Micro-Log, and Caregiver Parents Health Pulse.</li>
+            <li><strong>Phases 0–5 (Live in Production — 2026):</strong> Multi-cloud Tri-Model Consensus (Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor), private scale-to-zero NVIDIA L4 GPU Google HAI-DEF (MedGemma 2 26B-A4B, TxGemma 9B pharmacology, MedSigLIP-448, HeAR), Mumbai Cloud Healthcare FHIR R4 &amp; DICOM Store (STOW-RS/QIDO-RS), AMIE 5-stage intake, NHA ABDM v3 Edge Gateway Bridge, HMAC-SHA256 NABL Lab Webhook persistence, Ambient Indic OPD Audio Scribe, zero-login Clinical Calculators Hub (<code>/tools</code>), Searchable Indian Clinical Guides (<code>/blogs</code> + <code>/rss.xml</code>), Cross-Lab Sanity Guard, ICMR-NIN 2024 Kitchen Guide, Vernacular Audio MP3 Briefings, 15-Second Home Vitals Micro-Log, and Caregiver Parents Health Pulse.</li>
             <li><strong>Phase 6 (B2B Scale &amp; IndiaAI Compute — 2027):</strong> Live NHA ABDM production HIU cutover, B2B diagnostic-center &amp; radiology PACS pilots, and IndiaAI Compute fine-tuning of MedGemma 2 26B MoE on de-identified Indian clinical cohorts.</li>
           </ul>
           <h2>Consumer &amp; Legal Disambiguation Notice</h2>
@@ -305,13 +305,13 @@ const ROUTES = [
     canonical: `${SITE_URL}/engineering-playbook.html`,
     title: "Engineering Playbook & Indian Lab OCR F1 Benchmark (N=120) — Aegis Health AI",
     description:
-      "Technical deep dive into Aegis Health AI's multi-cloud Google Vertex AI, Scale-to-Zero L4 GPU HAI-DEF (MedGemma 2, MedSigLIP-448, HeAR), AWS Mumbai Bedrock, NVIDIA NIM Safety Auditor, deterministic calculators, and Indian Lab Extraction benchmarks.",
+      "Technical deep dive into Aegis Health AI's multi-cloud Google Vertex AI, Scale-to-Zero L4 GPU HAI-DEF (MedGemma 2 26B-A4B, TxGemma 9B, MedSigLIP-448, HeAR), AWS Mumbai Bedrock, NVIDIA NIM Safety Auditor, deterministic calculators, and Indian Lab Extraction benchmarks.",
     ogType: "website",
     bodyHtml: `
       <main style="min-height: 100vh; font-family: sans-serif; background-color: #030712; color: #f3f4f6; padding: 32px 24px;">
         <article style="max-width: 920px; margin: 0 auto;">
           <h1>Aegis Health AI — Engineering Playbook &amp; Indian Lab Extraction F1 Benchmark (N = 120 Reports)</h1>
-          <p>Architected by Aniket Rajesh Dhuri across Cloudflare Zero-Trust Edge, Google Cloud (Vertex AI + Context Caching + Model Armor + Healthcare FHIR R4 &amp; DICOM Store + Scale-to-Zero Cloud Run L4 GPU HAI-DEF MedGemma 2, MedSigLIP-448 &amp; HeAR), AWS Mumbai Bedrock + Comprehend Medical, NVIDIA NIM, and Firebase Gen 2.</p>
+          <p>Architected by Aniket Rajesh Dhuri across Cloudflare Zero-Trust Edge, Google Cloud (Vertex AI + Context Caching + Model Armor + Healthcare FHIR R4 &amp; DICOM Store + Scale-to-Zero Cloud Run L4 GPU HAI-DEF MedGemma 2 26B-A4B, TxGemma 9B, MedSigLIP-448 &amp; HeAR), AWS Mumbai Bedrock + Comprehend Medical, NVIDIA NIM, and Firebase Gen 2.</p>
           <h2>Indian Diagnostic Lab Extraction Accuracy Benchmark (N = 120 De-Identified Reports)</h2>
           <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%; font-size: 13px;">
             <thead>

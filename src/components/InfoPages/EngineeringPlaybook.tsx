@@ -15,7 +15,7 @@ function EngineeringPlaybookContent() {
       id: "L1",
       name: "Layer 1: Multimodal Vision, Scan Triage & Diagnostic OCR",
       tech: "Google Vertex AI • AWS Mumbai Bedrock • Scale-to-Zero L4 GPU HAI-DEF",
-      summary: "Ingests Indian lab PDFs, handwritten prescriptions, and clinical scans (Chest X-ray, Dermatology, ECG) via adaptive Gemini + AWS Mumbai Bedrock (Amazon Ergo-1.0, Qwen3-VL, Mistral Large 3) Tri-Model Consensus alongside private Image-Streamed NVIDIA L4 GPU Google HAI-DEF MedGemma 2 26B-A4B MoE, MedSigLIP-448, and HeAR.",
+      summary: "Ingests Indian lab PDFs, handwritten prescriptions, and clinical scans (Chest X-ray, Dermatology, ECG) via adaptive Gemini + AWS Mumbai Bedrock (Claude Sonnet 4.6, Amazon Ergo-1.0, Qwen3-VL, Mistral Large 3) Tri-Model Consensus alongside private Image-Streamed NVIDIA L4 GPU Google HAI-DEF MedGemma 2 26B-A4B MoE, TxGemma 9B pharmacology, MedSigLIP-448, and HeAR.",
       code: `// Adaptive Model Routing -> Gemini 4 Hydrogen / Gemini 4 Argon Escalation
 const primaryModel = isComplexReport ? 'gemini-4-argon' : 'gemini-4-hydrogen';
 const response = await ai.models.generateContent({
@@ -102,11 +102,11 @@ service cloud.firestore {
     },
     {
       service: "Scale-to-Zero Cloud Run NVIDIA L4 GPU (Google HAI-DEF)",
-      role: "Private Image-Streamed L4 GPU microservices hosting MedGemma 2 26B-A4B MoE (UD-Q4_K_XL + BF16 mmproj on llama.cpp CUDA), MedSigLIP-448 (zero-shot scan triage & longitudinal delta), and HeAR (respiratory acoustics) at $0/hr idle.",
+      role: "Private Image-Streamed L4 GPU microservices hosting MedGemma 2 26B-A4B MoE (UD-Q4_K_XL + BF16 mmproj on llama.cpp CUDA), TxGemma 9B Chat (Q6_K pharmacology & ADME on llama.cpp CUDA), MedSigLIP-448 (zero-shot scan triage & longitudinal delta), and HeAR (respiratory acoustics) at $0/hr idle.",
     },
     {
       service: "AWS Mumbai Bedrock (ap-south-1) + Amazon Comprehend Medical",
-      role: "Native Mumbai Converse API multi-model consensus (Amazon Ergo-1.0, Mistral Large 3 675B, Qwen3-VL-235B, DeepSeek V3.2) plus de-identified SNOMED CT, ICD-10-CM, and RxNorm coding.",
+      role: "Native Mumbai Converse API multi-model consensus (Claude Sonnet 4.6, Amazon Ergo-1.0, Mistral Large 3 675B, Qwen3-VL-235B, Kimi K2.5, Voxtral 24B audio fallback) plus de-identified SNOMED CT, ICD-10-CM, and RxNorm coding.",
     },
     {
       service: "NVIDIA NIM + Cloudflare Workers Edge + Firebase Gen 2",

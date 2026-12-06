@@ -249,6 +249,9 @@
 - **[`src/components/Medications/Medications.tsx`](./src/components/Medications/Medications.tsx)**
   - *Exports*: `NewMedicationInput`, `buildNewMedication`, `Medications`, `default`
   - *Imports*: `../../context/AuthContext`, `../../lib/firebase/config`, `../../lib/auditLogger`, `../../services/clinical/medicationService`, `../../types/health...`
+- **[`src/components/Medications/TxGemmaPharmacologyPanel.tsx`](./src/components/Medications/TxGemmaPharmacologyPanel.tsx)**
+  - *Exports*: `TxGemmaPharmacologyPanel`, `default`
+  - *Imports*: `../../types/health`, `../../services/clinical/drugLabEngine`, `../../services/ai/haiDefService`
 - **[`src/components/Notifications/NotificationCenter.tsx`](./src/components/Notifications/NotificationCenter.tsx)**
   - *Exports*: `NotificationCenter`, `default`
   - *Imports*: `../../types/alerts`, `../ui/AlertBanner`
@@ -435,7 +438,7 @@
   - *Exports*: `GeneticRiskAnalysis`, `analyzeSharedRisks`
   - *Imports*: `../../lib/geminiClient`, `../../types/medical`, `./promptFramework`, `../../utils/aiUtils`
 - **[`src/services/ai/haiDefService.ts`](./src/services/ai/haiDefService.ts)**
-  - *Exports*: `HaiDefReadiness`, `MedGemmaAuditResponse`, `MedSigLipTriageResponse`, `HearRespiratoryResponse`, `__setHaiDefFetchForTests`
+  - *Exports*: `HaiDefReadiness`, `TxGemmaDeterministicFlag`, `TxGemmaPharmacologyResponse`, `MedGemmaAuditResponse`, `MedSigLipTriageResponse`, `HearRespiratoryResponse`, `__setHaiDefFetchForTests`
   - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/ai/indicAmbientScribeService.ts`](./src/services/ai/indicAmbientScribeService.ts)**
   - *Exports*: `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, `AudioTranscriptionResult`, `__setAudioTranscribeFetchForTests`, `generateHeuristicScribe`

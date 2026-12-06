@@ -1,12 +1,13 @@
 /**
  * Client SDK for Google HAI-DEF Scale-to-Zero Cloud Run L4 GPU Services:
- * - `MedGemma 2` (`POST /api/ai/medgemma`): deep clinical audit & medical imaging synthesis
+ * - `MedGemma 2 26B-A4B` (`POST /api/ai/medgemma`): deep clinical audit & medical imaging synthesis
+ * - `TxGemma 9B Chat` (`POST /api/ai/txgemma`): pharmacology, ADME, CYP450 & drug-lab safety
  * - `MedSigLIP-448` (`POST /api/ai/med-image-triage`): zero-shot scan triage & longitudinal delta
  * - `HeAR` (`POST /api/ai/respiratory-screen`): 10s cough/breath acoustic respiratory wellness
  *
  * Automatically checks session-cached Edge `/api/health` readiness (`medgemmaConfigured`,
- * `medEncodersConfigured`) so callers never waste requests when GPU services are disabled,
- * and falls back seamlessly to Vertex `gemini-4-argon` / AWS Mumbai `qwen3-vl-235b` when needed.
+ * `txgemmaConfigured`, `medEncodersConfigured`) so callers never waste requests when GPU services
+ * are disabled, and falls back seamlessly to Vertex / AWS Mumbai Bedrock when needed.
  */
 
 import { getAuthToken } from "../../lib/authTokenProvider";
@@ -14,8 +15,28 @@ import { getEdgeApiBaseUrl } from "../../lib/geminiClient";
 
 export interface HaiDefReadiness {
   medgemmaConfigured: boolean;
+  txgemmaConfigured: boolean;
   medEncodersConfigured: boolean;
   checkedAt: number;
+}
+
+export interface TxGemmaDeterministicFlag {
+  id: string;
+  severity: "high" | "moderate" | "info";
+  title: string;
+  mechanism: string;
+  clinician_question: string;
+}
+
+export interface TxGemmaPharmacologyResponse {
+  model: string;
+  quant?: string;
+  mode: "interaction_review" | "drug_lab_safety" | "adme_profile" | string;
+  text: string;
+  deterministic_flags?: TxGemmaDeterministicFlag[];
+  phiRedactionsApplied?: number;
+  latency_ms?: number;
+  disclaimer?: string;
 }
 
 export interface MedGemmaAuditResponse {
@@ -67,6 +88,7 @@ export async function getHaiDefReadiness(force = false): Promise<HaiDefReadiness
       const json = (await res.json()) as Record<string, unknown>;
       cachedHaiDefReadiness = {
         medgemmaConfigured: json.medgemmaConfigured === true,
+        txgemmaConfigured: json.txgemmaConfigured === true,
         medEncodersConfigured: json.medEncodersConfigured === true,
         checkedAt: Date.now(),
       };
@@ -75,7 +97,12 @@ export async function getHaiDefReadiness(force = false): Promise<HaiDefReadiness
   } catch {
     // Fail closed for optional GPU services
   }
-  return { medgemmaConfigured: false, medEncodersConfigured: false, checkedAt: Date.now() };
+  return {
+    medgemmaConfigured: false,
+    txgemmaConfigured: false,
+    medEncodersConfigured: false,
+    checkedAt: Date.now(),
+  };
 }
 
 async function postHaiDefRoute<T>(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
@@ -136,6 +163,29 @@ export async function triageMedicalImageWithMedSigLip(params: {
       ...(params.baselineImageBase64 ? { baselineImageBase64: params.baselineImageBase64 } : {}),
       modality: params.modality || "chest_xray",
       ...(params.candidateLabels ? { candidateLabels: params.candidateLabels } : {}),
+    },
+    params.signal,
+  );
+}
+
+export async function invokeTxGemmaPharmacology(params: {
+  mode?: "interaction_review" | "drug_lab_safety" | "adme_profile";
+  medications: Array<{ name: string; dose?: string; frequency?: string }>;
+  labs?: Array<{ name: string; value: number | string; unit?: string; status?: string }>;
+  question?: string;
+  maxTokens?: number;
+  temperature?: number;
+  signal?: AbortSignal;
+}): Promise<TxGemmaPharmacologyResponse> {
+  return postHaiDefRoute<TxGemmaPharmacologyResponse>(
+    "/api/ai/txgemma",
+    {
+      mode: params.mode || "interaction_review",
+      medications: params.medications,
+      ...(params.labs && params.labs.length > 0 ? { labs: params.labs } : {}),
+      ...(params.question && params.question.trim() ? { question: params.question.trim() } : {}),
+      ...(params.maxTokens !== undefined ? { maxTokens: params.maxTokens } : {}),
+      ...(params.temperature !== undefined ? { temperature: params.temperature } : {}),
     },
     params.signal,
   );

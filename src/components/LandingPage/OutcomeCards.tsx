@@ -173,12 +173,12 @@ export const OutcomeCards: React.FC = () => {
                 <Pill className="w-5 h-5" />
               </div>
               <span className="rounded-full bg-rose-500/15 border border-rose-400/30 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200">
-                Safety Guard
+                TxGemma 9B Safety
               </span>
             </div>
             <h3 className="text-lg font-bold text-white mb-2">Medicine &amp; Lab Checks</h3>
             <p className="text-sm text-slate-300 leading-relaxed mb-5">
-              Keep your daily medicines next to kidney, liver, and electrolyte readings so potential clashes are flagged for your doctor.
+              Cross-check daily medicines against kidney, liver, and electrolyte labs with Google HAI-DEF TxGemma 9B pharmacology checks and deterministic CYP450/renal rules.
             </p>
             <div className="rounded-2xl bg-rose-500/[0.08] border border-rose-400/30 p-3.5 text-xs">
               <div className="flex items-center justify-between text-rose-200 font-semibold mb-1">
