@@ -45,6 +45,7 @@ const EmptyDashboard = lazy(() => import("./EmptyDashboard"));
 const ShareReport = lazy(() => import("../Export/ShareReport"));
 const HealthRadarChart = lazy(() => import("./HealthRadarChart"));
 const WearableCoachWidget = React.lazy(() => import("../AIHelper/WearableCoachWidget"));
+const HomeVitalsQuickLog = lazy(() => import("./HomeVitalsQuickLog"));
 
 const CycleTrackingWidget = lazy(() => import("./CycleTrackingWidget"));
 const HolographicBodyScanner = lazy(() =>
@@ -1078,6 +1079,15 @@ export default function Dashboard({
             {/* 8. Care Coordination & Doctor Visit Prep (Natural DOM Order — No order-first Jump) */}
             {showCare && (
               <motion.div variants={tileVariants} className="w-full space-y-6">
+                <Suspense
+                  fallback={
+                    <div className="h-[180px] w-full animate-pulse bg-surface/50 rounded-3xl flex items-center justify-center text-muted text-xs">
+                      Loading Home Vitals Quick Log...
+                    </div>
+                  }
+                >
+                  <HomeVitalsQuickLog />
+                </Suspense>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                   <div className="space-y-6">
                     {user ? (

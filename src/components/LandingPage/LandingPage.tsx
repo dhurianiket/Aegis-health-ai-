@@ -51,8 +51,11 @@ const NAV_LINKS = [
 ] as const;
 
 const GUIDE_LINKS = [
+  { title: 'Free Lab Calculators', href: '/tools' },
+  { title: 'All Clinical Guides', href: '/blogs' },
   { title: 'How It Works', href: '/how-it-works.html' },
   { title: 'HbA1c Blood Sugar Guide', href: '/blog-hba1c.html' },
+  { title: 'Vitamin D nmol/L Guide', href: '/blog-vitamin-d-india' },
   { title: 'CBC Blood Test Explainer', href: '/blog-cbc.html' },
   { title: 'About Us', href: '/about.html' },
   { title: 'Security First', href: '/security.html' },

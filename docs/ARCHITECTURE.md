@@ -284,7 +284,7 @@ Aegis-health-ai-/
 | `src/services/ai/modelRegistry.ts` | 65 | `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature` |
 | `src/services/ai/nvidiaNimService.ts` | 202 | `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, +8 more |
 | `src/services/ai/promptFramework.ts` | 660 | `CORE_SYSTEM_PROMPT`, `OUTPUT_FORMAT_JSON`, `LabExtractionSchema`, `LabExtraction`, +16 more |
-| `src/services/ai/regionalVoiceService.ts` | 267 | `AudioPlaybackSource`, `IndianLanguageOption`, `INDIAN_LANGUAGES`, `SpeechState`, +1 more |
+| `src/services/ai/regionalVoiceService.ts` | 297 | `AudioPlaybackSource`, `IndianLanguageOption`, `INDIAN_LANGUAGES`, `SpeechState`, +1 more |
 | `src/services/ai/safety/triage.ts` | 415 | `TriageCategory`, `TriageResult`, `Helpline`, `EMERGENCY_HELPLINES`, +6 more |
 | `src/services/ai/safetyGuardrail.ts` | 92 | `SafetyCheckResult`, `SafetyCheckOptions`, `runSafetyCheck` |
 | `src/services/ai/specialists/amieIntakeStateMachine.ts` | 534 | `AmieIntakeStage`, `AMIE_STAGE_ORDER`, `AmieRedFlagItem`, `UNIVERSAL_RED_FLAGS`, +14 more |
@@ -314,7 +314,7 @@ Aegis-health-ai-/
 | `src/services/clinical/alertService.ts` | 104 | `checkLabResultForAlerts`, `getConsolidatedAlerts` |
 | `src/services/clinical/biomarkerTrajectoryService.ts` | 252 | `HistoricalPoint`, `TrajectoryDirection`, `TrajectoryRiskLevel`, `ForecastWindow`, +3 more |
 | `src/services/clinical/biometricDiagnosticEngine.ts` | 333 | `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, +2 more |
-| `src/services/clinical/clinicalCalculators.ts` | 257 | `CalculatorResult`, `calculateEgfrCkdEpi2021`, `calculateFib4`, `calculateHomaIr`, +4 more |
+| `src/services/clinical/clinicalCalculators.ts` | 262 | `CalculatorResult`, `calculateEgfrCkdEpi2021`, `calculateFib4`, `calculateHomaIr`, +4 more |
 | `src/services/clinical/clinicalSearchService.ts` | 137 | `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`, +1 more |
 | `src/services/clinical/cloudDicomService.ts` | 179 | `CloudDicomStudy`, `CloudDicomListResponse`, `CloudDicomUploadResult`, `CloudDicomMetadataResponse`, +6 more |
 | `src/services/clinical/cloudFhirService.ts` | 163 | `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`, +3 more |
@@ -324,6 +324,8 @@ Aegis-health-ai-/
 | `src/services/clinical/fhirService.ts` | 1032 | `FHIRResource`, `FHIRBundle`, `LoincMapping`, `LOINC_DICTIONARY`, +13 more |
 | `src/services/clinical/foodInteractionService.ts` | 151 | `FoodSeverity`, `FoodContraindicationRule`, `DetectedFoodInteraction`, `FOOD_RULES`, +1 more |
 | `src/services/clinical/healthSyncService.ts` | 468 | `HealthProvider`, `HealthProviderConfig`, `HealthSyncState`, `SyncResult`, +10 more |
+| `src/services/clinical/icmrNutritionGuide.ts` | 206 | `IndianNutritionGuidanceCard`, `FlaggedBiomarkerInput`, `ICMR_NUTRITION_DISCLAIMER`, `getIcmrNutritionGuidanceForMarkers` |
+| `src/services/clinical/labSanityGuard.ts` | 227 | `SanityGuardSeverity`, `SanityGuardFinding`, `SanityReportMarker`, `SanityReportSnapshot`, +2 more |
 | `src/services/clinical/medicationCheckService.ts` | 64 | `checkMedicationInteractions` |
 | `src/services/clinical/medicationService.ts` | 121 | `lookupRxCUI`, `checkInteractions`, `getActiveMedications`, `getInteractions`, +1 more |
 | `src/services/clinical/organHealthService.ts` | 250 | `OrganSystemKey`, `OrganHealthStatus`, `OrganSystemScore`, `OrganHealthOverview`, +2 more |

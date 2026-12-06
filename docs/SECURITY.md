@@ -125,6 +125,18 @@ Three logging layers exist with clear boundaries:
 | `/engineering-playbook` | `/engineering-playbook.html` |
 | `/blog-hba1c` | `/blog-hba1c.html` |
 | `/blog-cbc` | `/blog-cbc.html` |
+| `/blogs` | `/blogs.html` |
+| `/blog-vitamin-d-india` | `/blog-vitamin-d-india.html` |
+| `/blog-fatty-liver-sgpt-fib4` | `/blog-fatty-liver-sgpt-fib4.html` |
+| `/blog-thyroid-tsh-india` | `/blog-thyroid-tsh-india.html` |
+| `/blog-creatinine-egfr-kidney` | `/blog-creatinine-egfr-kidney.html` |
+| `/tools` | `/tools.html` |
+| `/tools/egfr-calculator-india` | `/tools/egfr-calculator-india.html` |
+| `/tools/hba1c-calculator-india` | `/tools/hba1c-calculator-india.html` |
+| `/tools/fib4-fatty-liver-calculator` | `/tools/fib4-fatty-liver-calculator.html` |
+| `/tools/homa-ir-calculator` | `/tools/homa-ir-calculator.html` |
+| `/tools/icmr-south-asian-bmi` | `/tools/icmr-south-asian-bmi.html` |
+| `/tools/indian-lab-unit-converter` | `/tools/indian-lab-unit-converter.html` |
 | `/privacy-policy` | `/privacy-policy.html` |
 | `/terms-of-service` | `/terms-of-service.html` |
 | `**` | `/index.html` |
@@ -133,6 +145,11 @@ Three logging layers exist with clear boundaries:
 | Source Glob | Header | Value |
 | --- | --- | --- |
 | `**/*.@(html\|json)` | `Cache-Control` | `no-cache, no-store, must-revalidate` |
+| `**/*.@(html\|json)` | `Cross-Origin-Resource-Policy` | `same-origin` |
+| `/sitemap.xml` | `Content-Type` | `application/xml; charset=utf-8` |
+| `/sitemap.xml` | `Cache-Control` | `public, max-age=3600, must-revalidate` |
+| `/rss.xml` | `Content-Type` | `application/rss+xml; charset=utf-8` |
+| `/rss.xml` | `Cache-Control` | `public, max-age=3600, must-revalidate` |
 | `**/*.@(js\|css\|svg\|png\|jpg\|jpeg\|webp\|woff2\|woff\|ttf\|ico\|glb\|mp3)` | `Cache-Control` | `public, max-age=31536000, immutable` |
 | `/@(apple-touch-icon*\|icon-*\|favicon*).@(png\|svg\|ico)` | `Cache-Control` | `no-cache, no-store, must-revalidate` |
 | `/sw.js` | `Cache-Control` | `no-cache, no-store, must-revalidate` |

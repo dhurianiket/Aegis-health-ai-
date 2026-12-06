@@ -56,7 +56,7 @@
   - *Exports*: `AppleHealthLogo`, `GoogleHealthConnectLogo`
 - **[`src/components/Common/RegionalAudioPlayer.tsx`](./src/components/Common/RegionalAudioPlayer.tsx)**
   - *Exports*: `RegionalAudioPlayer`
-  - *Imports*: `../../services/ai/regionalVoiceService`
+  - *Imports*: `../../services/ai/regionalVoiceService`, `../../utils/analytics`
 - **[`src/components/Dashboard/BiomarkerTrajectoryWidget.tsx`](./src/components/Dashboard/BiomarkerTrajectoryWidget.tsx)**
   - *Exports*: `BiomarkerTrajectoryWidget`
   - *Imports*: `../../services/clinical/biomarkerTrajectoryService`
@@ -90,6 +90,9 @@
 - **[`src/components/Dashboard/HolographicBodyScanner.tsx`](./src/components/Dashboard/HolographicBodyScanner.tsx)**
   - *Exports*: `HolographicBodyScannerProps`, `HolographicBodyScanner`, `default`
   - *Imports*: `../../services/clinical/organHealthService`, `../../types/wearables`, `./ThreeBodyScanner3D`, `../../lib/three/anatomy`
+- **[`src/components/Dashboard/HomeVitalsQuickLog.tsx`](./src/components/Dashboard/HomeVitalsQuickLog.tsx)**
+  - *Exports*: `HomeVitalEntry`, `VitalsSafetyEvaluation`, `evaluateHomeVitalsSafety`, `HomeVitalsQuickLog`, `default`
+  - *Imports*: `../../lib/firebase/config`, `../../context/AuthContext`, `../../context/ProfileContext`, `../../utils/analytics`
 - **[`src/components/Dashboard/LabBookingModal.tsx`](./src/components/Dashboard/LabBookingModal.tsx)**
   - *Exports*: `LabBookingModalProps`, `LabBookingModal`
   - *Imports*: `../../services/integrations/labBookingService`, `../../services/export/phlebotomyRequisitionPdfService`
@@ -164,6 +167,12 @@
 - **[`src/components/InfoPages/BlogHbA1c.tsx`](./src/components/InfoPages/BlogHbA1c.tsx)**
   - *Exports*: `BlogHbA1c`, `default`
   - *Imports*: `./InfoPageLayout`, `../ui/SpotlightCard`, `../ui/DecryptedText`, `../LandingPage/ShareInsightButton`
+- **[`src/components/InfoPages/BlogsHub.tsx`](./src/components/InfoPages/BlogsHub.tsx)**
+  - *Exports*: `BlogsHub`, `default`
+  - *Imports*: `./InfoPageLayout`, `../../data/clinicalBlogs`, `../ui/SpotlightCard`
+- **[`src/components/InfoPages/ClinicalBlogArticle.tsx`](./src/components/InfoPages/ClinicalBlogArticle.tsx)**
+  - *Exports*: `ClinicalBlogArticle`, `default`
+  - *Imports*: `./InfoPageLayout`, `../../data/clinicalBlogs`
 - **[`src/components/InfoPages/EngineeringPlaybook.tsx`](./src/components/InfoPages/EngineeringPlaybook.tsx)**
   - *Exports*: `normalizeToFhirObservation`, `EngineeringPlaybook`, `default`
   - *Imports*: `./InfoPageLayout`, `../ui/SpotlightCard`, `../ui/DecryptedText`, `../ui/CountUp`
@@ -347,6 +356,12 @@
 - **[`src/components/Timeline/Timeline.tsx`](./src/components/Timeline/Timeline.tsx)**
   - *Exports*: `Timeline`, `default`
   - *Imports*: `../../context/AuthContext`, `../../context/ProfileContext`, `../../lib/firebase/firestore`, `../../types/medical`, `../ui/SkeletonLoader...`
+- **[`src/components/Tools/CalculatorToolPage.tsx`](./src/components/Tools/CalculatorToolPage.tsx)**
+  - *Exports*: `ClinicalToolSlug`, `CalculatorToolPage`, `default`
+  - *Imports*: `../InfoPages/InfoPageLayout`, `./ClinicalToolsHub`, `../../services/clinical/clinicalCalculators`, `../../utils/analytics`
+- **[`src/components/Tools/ClinicalToolsHub.tsx`](./src/components/Tools/ClinicalToolsHub.tsx)**
+  - *Exports*: `PublicClinicalToolMeta`, `PUBLIC_CLINICAL_TOOLS`, `ClinicalToolsHub`, `default`
+  - *Imports*: `../InfoPages/InfoPageLayout`, `../ui/SpotlightCard`
 - **[`src/components/ui/AIErrorBoundary.tsx`](./src/components/ui/AIErrorBoundary.tsx)**
   - *Exports*: `AIErrorBoundary`
   - *Imports*: `../../lib/logger`
@@ -552,6 +567,10 @@
 - **[`src/services/clinical/healthSyncService.ts`](./src/services/clinical/healthSyncService.ts)**
   - *Exports*: `HealthProvider`, `HealthProviderConfig`, `HealthSyncState`, `SyncResult`, `getHealthSyncState`, `saveHealthSyncState`, `HealthPermissions`, `DEFAULT_PERMISSIONS`, `getHealthPermissions`, `saveHealthPermissions`, `parseAppleHealthExport`, `parseGoogleHealthExport`
   - *Imports*: `../../types/wearables`, `../../lib/firebase/firestore`, `./wearableService`
+- **[`src/services/clinical/icmrNutritionGuide.ts`](./src/services/clinical/icmrNutritionGuide.ts)**
+  - *Exports*: `IndianNutritionGuidanceCard`, `FlaggedBiomarkerInput`, `ICMR_NUTRITION_DISCLAIMER`, `getIcmrNutritionGuidanceForMarkers`
+- **[`src/services/clinical/labSanityGuard.ts`](./src/services/clinical/labSanityGuard.ts)**
+  - *Exports*: `SanityGuardSeverity`, `SanityGuardFinding`, `SanityReportMarker`, `SanityReportSnapshot`, `evaluateLabSanityGuard`, `extractSanitySnapshotsFromReports`
 - **[`src/services/clinical/medicationCheckService.ts`](./src/services/clinical/medicationCheckService.ts)**
   - *Exports*: `checkMedicationInteractions`
   - *Imports*: `../../types/medical`, `../../types/alerts`, `../../lib/medicationInteractionDB`
@@ -723,7 +742,7 @@
 - **[`src/utils/aiUtils.ts`](./src/utils/aiUtils.ts)**
   - *Exports*: `safeJsonParse`, `getFriendlyErrorMessage`
 - **[`src/utils/analytics.ts`](./src/utils/analytics.ts)**
-  - *Exports*: `GA_MEASUREMENT_ID`, `getGtag`, `trackPageView`, `trackEvent`
+  - *Exports*: `GA_MEASUREMENT_ID`, `sanitizeAnalyticsPath`, `sanitizeAnalyticsParams`, `getGtag`, `trackPageView`, `trackEvent`, `initWebVitalsTelemetry`
 - **[`src/utils/calculateBMI.ts`](./src/utils/calculateBMI.ts)**
   - *Exports*: `calculateBMI`
 - **[`src/utils/dateUtils.ts`](./src/utils/dateUtils.ts)**
@@ -747,10 +766,12 @@
 ### ⚙️ Configuration
 - **[`src/App.tsx`](./src/App.tsx)**
   - *Exports*: `App`, `default`
-  - *Imports*: `./context/AuthContext`, `./components/LandingPage/LandingPage`
+  - *Imports*: `./context/AuthContext`, `./components/LandingPage/LandingPage`, `./utils/analytics`
 - **[`src/data/avatars/avatarPresets.ts`](./src/data/avatars/avatarPresets.ts)**
   - *Exports*: `AvatarExpression`, `AvatarAnimationState`, `AvatarHeadShape`, `AvatarHairStyle`, `AvatarAccessory`, `AvatarEyeStyle`, `AvatarPalette`, `AvatarGeometry`, `ProceduralAvatarDefinition`, `PaediatricAvatarConfig`, `SKIN_TONE_OPTIONS`, `AURA_AVATAR_DEFINITION`, `SPECIALIST_AVATARS`, `PAEDIATRIC_AVATAR_PRESETS`, `resolveProfileAvatar`
   - *Imports*: `../../types/ai`
+- **[`src/data/clinicalBlogs.ts`](./src/data/clinicalBlogs.ts)**
+  - *Exports*: `ClinicalBlogCategory`, `ClinicalBlogArticleData`, `CLINICAL_BLOG_CATALOG`, `BlogDirectoryEntry`, `ALL_CLINICAL_BLOG_ENTRIES`
 - **[`src/data/sandboxDemoData.ts`](./src/data/sandboxDemoData.ts)**
   - *Exports*: `DEMO_PROFILE`, `DEMO_DOCUMENTS`, `DEMO_HEALTH_SCORES`, `DEMO_INSIGHTS`, `DEMO_SBAR`
   - *Imports*: `../types/medical`

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+     xmlns:atom="http://www.w3.org/2005/Atom"
+     xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Aegis Health AI — Indian Clinical Lab Guides &amp; Health Intelligence</title>
+    <link>https://aegishealthai.co.in/blogs</link>
+    <atom:link href="https://aegishealthai.co.in/rss.xml" rel="self" type="application/rss+xml" />
+    <description>Plain-language Indian pathology guides and deterministic clinical calculators grounded in ICMR, RSSDI, KDIGO 2024, and ISG guidelines.</description>
+    <language>en-in</language>
+    <lastBuildDate>Sun, 06 Dec 2026 09:00:00 +0530</lastBuildDate>
+    <image>
+      <url>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</url>
+      <title>Aegis Health AI</title>
+      <link>https://aegishealthai.co.in/</link>
+    </image>
+    <item>
+      <title>Vitamin D nmol/L vs ng/mL on Indian Lab Reports (Thyrocare vs Metropolis Explained)</title>
+      <link>https://aegishealthai.co.in/blog-vitamin-d-india</link>
+      <guid isPermaLink="true">https://aegishealthai.co.in/blog-vitamin-d-india</guid>
+      <pubDate>Sun, 06 Dec 2026 09:00:00 +0530</pubDate>
+      <category>Vitamins &amp; Thyroid</category>
+      <author>founder@aegishealthai.co.in (Aniket Rajesh Dhuri)</author>
+      <description>Why your Thyrocare 25-OH Vitamin D looks 2.5x higher than Metropolis or Dr. Lal PathLabs: exact nmol/L to ng/mL conversion (divide by 2.496), Indian deficiency thresholds, and questions for your doctor.</description>
+      <media:content url="https://aegishealthai.co.in/aegis-launch-poster-landscape.png" medium="image" type="image/png" width="1200" height="630" />
+    </item>
+    <item>
+      <title>High SGPT (ALT) &amp; SGOT (AST) in India: Fatty Liver (MASLD) &amp; FIB-4 Score Explained</title>
+      <link>https://aegishealthai.co.in/blog-fatty-liver-sgpt-fib4</link>
+      <guid isPermaLink="true">https://aegishealthai.co.in/blog-fatty-liver-sgpt-fib4</guid>
+      <pubDate>Sun, 06 Dec 2026 08:30:00 +0530</pubDate>
+      <category>Liver &amp; Kidney</category>
+      <author>founder@aegishealthai.co.in (Aniket Rajesh Dhuri)</author>
+      <description>Understand elevated SGPT (ALT) and SGOT (AST) on Indian LFT reports, lean MASLD in South Asians, and how doctors triage with the deterministic FIB-4 score.</description>
+      <media:content url="https://aegishealthai.co.in/aegis-launch-poster-landscape.png" medium="image" type="image/png" width="1200" height="630" />
+    </item>
+    <item>
+      <title>Thyroid Profile (TSH, Free T3, Free T4) in Indian Labs: Subclinical vs Overt Patterns</title>
+      <link>https://aegishealthai.co.in/blog-thyroid-tsh-india</link>
+      <guid isPermaLink="true">https://aegishealthai.co.in/blog-thyroid-tsh-india</guid>
+      <pubDate>Sun, 06 Dec 2026 08:00:00 +0530</pubDate>
+      <category>Vitamins &amp; Thyroid</category>
+      <author>founder@aegishealthai.co.in (Aniket Rajesh Dhuri)</author>
+      <description>How to read TSH, Free T4, and Anti-TPO antibodies on Indian lab reports, why fasting and Biotin supplements affect assays, and key adult vs pregnancy targets.</description>
+      <media:content url="https://aegishealthai.co.in/aegis-launch-poster-landscape.png" medium="image" type="image/png" width="1200" height="630" />
+    </item>
+    <item>
+      <title>Serum Creatinine, eGFR (CKD-EPI 2021) &amp; Urine Microalbumin: Early Kidney Guide</title>
+      <link>https://aegishealthai.co.in/blog-creatinine-egfr-kidney</link>
+      <guid isPermaLink="true">https://aegishealthai.co.in/blog-creatinine-egfr-kidney</guid>
+      <pubDate>Sun, 06 Dec 2026 07:30:00 +0530</pubDate>
+      <category>Liver &amp; Kidney</category>
+      <author>founder@aegishealthai.co.in (Aniket Rajesh Dhuri)</author>
+      <description>Why normal Serum Creatinine can miss early kidney strain, how race-free CKD-EPI 2021 eGFR works, and why uACR microalbumin matters for Indian diabetics and hypertensives.</description>
+      <media:content url="https://aegishealthai.co.in/aegis-launch-poster-landscape.png" medium="image" type="image/png" width="1200" height="630" />
+    </item>
+    <item>
+      <title>Free Deterministic Indian Clinical Calculators &amp; Lab Unit Converters (Zero Login)</title>
+      <link>https://aegishealthai.co.in/tools</link>
+      <guid isPermaLink="true">https://aegishealthai.co.in/tools</guid>
+      <pubDate>Sun, 06 Dec 2026 07:00:00 +0530</pubDate>
+      <category>Clinical Tools</category>
+      <author>founder@aegishealthai.co.in (Aniket Rajesh Dhuri)</author>
+      <description>Run 6 browser-local Indian medical formulas: CKD-EPI 2021 eGFR, HbA1c to eAG, FIB-4 Fatty Liver Index, HOMA-IR, ICMR South Asian BMI, and Vitamin D/Platelet unit converter.</description>
+      <media:content url="https://aegishealthai.co.in/aegis-launch-poster-landscape.png" medium="image" type="image/png" width="1200" height="630" />
+    </item>
+    <item>
+      <title>What Does Your HbA1c Blood Report Mean? (ICMR &amp; RSSDI Guide)</title>
+      <link>https://aegishealthai.co.in/blog-hba1c.html</link>
+      <guid isPermaLink="true">https://aegishealthai.co.in/blog-hba1c.html</guid>
+      <pubDate>Thu, 15 Oct 2026 09:00:00 +0530</pubDate>
+      <category>Metabolic &amp; Diabetes</category>
+      <author>founder@aegishealthai.co.in (Aniket Rajesh Dhuri)</author>
+      <description>Interactive HbA1c to Estimated Average Glucose (eAG) explorer, South Asian prediabetes thresholds (5.7%–6.4%), and 90-day glycemic velocity tracking.</description>
+      <media:content url="https://aegishealthai.co.in/aegis-launch-poster-landscape.png" medium="image" type="image/png" width="1200" height="630" />
+    </item>
+    <item>
+      <title>Complete Blood Count (CBC) Explained: Hemoglobin, Platelets, MCV &amp; NLR</title>
+      <link>https://aegishealthai.co.in/blog-cbc.html</link>
+      <guid isPermaLink="true">https://aegishealthai.co.in/blog-cbc.html</guid>
+      <pubDate>Sun, 18 Oct 2026 09:00:00 +0530</pubDate>
+      <category>Blood Counts</category>
+      <author>founder@aegishealthai.co.in (Aniket Rajesh Dhuri)</author>
+      <description>Understand CBC hematology markers on Indian reports — Hemoglobin, lakhs/cumm platelets, Mentzer Index (iron deficiency vs. thalassemia minor), and lymphocytes.</description>
+      <media:content url="https://aegishealthai.co.in/aegis-launch-poster-landscape.png" medium="image" type="image/png" width="1200" height="630" />
+    </item>
+  </channel>
+</rss>

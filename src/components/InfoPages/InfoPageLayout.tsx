@@ -142,6 +142,16 @@ export default function InfoPageLayout({ children, activePath }: InfoPageLayoutP
                   About Us
                 </Link>
                 <Link
+                  to="/tools"
+                  className={`text-sm font-medium transition-colors ${
+                    activePath.startsWith("/tools")
+                      ? "text-teal-300 font-semibold"
+                      : "text-slate-300 hover:text-teal-300"
+                  }`}
+                >
+                  Free Tools
+                </Link>
+                <Link
                   to="/security.html"
                   className={`text-sm font-medium transition-colors ${
                     isLinkActive("/security")
@@ -161,8 +171,10 @@ export default function InfoPageLayout({ children, activePath }: InfoPageLayoutP
                   <button
                     type="button"
                     className={`flex items-center gap-1 text-sm font-medium transition-colors focus:outline-none cursor-pointer ${
+                      isLinkActive("/blogs") ||
                       isLinkActive("/blog-hba1c") ||
                       isLinkActive("/blog-cbc") ||
+                      activePath.startsWith("/blog-") ||
                       isLinkActive("/engineering-playbook")
                         ? "text-teal-300 font-semibold"
                         : "text-slate-300 hover:text-teal-300"
@@ -178,8 +190,18 @@ export default function InfoPageLayout({ children, activePath }: InfoPageLayoutP
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 8, scale: 0.96 }}
                         transition={{ duration: 0.15 }}
-                        className="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-64 bg-[#0B173D] border border-white/15 rounded-2xl shadow-2xl py-2 z-50"
+                        className="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-72 bg-[#0B173D] border border-white/15 rounded-2xl shadow-2xl py-2 z-50"
                       >
+                        <Link
+                          to="/blogs"
+                          className={`block px-4 py-2.5 text-xs font-bold border-b border-white/10 transition-colors ${
+                            isLinkActive("/blogs")
+                              ? "text-teal-300 bg-teal-400/10"
+                              : "text-teal-200 hover:bg-teal-400/10 hover:text-teal-300"
+                          }`}
+                        >
+                          All Clinical Lab Guides (6) →
+                        </Link>
                         <Link
                           to="/blog-hba1c.html"
                           className={`block px-4 py-2.5 text-xs font-semibold transition-colors ${
@@ -189,6 +211,46 @@ export default function InfoPageLayout({ children, activePath }: InfoPageLayoutP
                           }`}
                         >
                           HbA1c Blood Sugar Guide
+                        </Link>
+                        <Link
+                          to="/blog-vitamin-d-india"
+                          className={`block px-4 py-2.5 text-xs font-semibold transition-colors ${
+                            isLinkActive("/blog-vitamin-d-india")
+                              ? "text-teal-300 bg-teal-400/10"
+                              : "text-slate-200 hover:bg-teal-400/10 hover:text-teal-300"
+                          }`}
+                        >
+                          Vitamin D nmol/L vs ng/mL (India)
+                        </Link>
+                        <Link
+                          to="/blog-fatty-liver-sgpt-fib4"
+                          className={`block px-4 py-2.5 text-xs font-semibold transition-colors ${
+                            isLinkActive("/blog-fatty-liver-sgpt-fib4")
+                              ? "text-teal-300 bg-teal-400/10"
+                              : "text-slate-200 hover:bg-teal-400/10 hover:text-teal-300"
+                          }`}
+                        >
+                          Fatty Liver, SGPT &amp; FIB-4 Guide
+                        </Link>
+                        <Link
+                          to="/blog-thyroid-tsh-india"
+                          className={`block px-4 py-2.5 text-xs font-semibold transition-colors ${
+                            isLinkActive("/blog-thyroid-tsh-india")
+                              ? "text-teal-300 bg-teal-400/10"
+                              : "text-slate-200 hover:bg-teal-400/10 hover:text-teal-300"
+                          }`}
+                        >
+                          Thyroid Profile (TSH / FT3 / FT4)
+                        </Link>
+                        <Link
+                          to="/blog-creatinine-egfr-kidney"
+                          className={`block px-4 py-2.5 text-xs font-semibold transition-colors ${
+                            isLinkActive("/blog-creatinine-egfr-kidney")
+                              ? "text-teal-300 bg-teal-400/10"
+                              : "text-slate-200 hover:bg-teal-400/10 hover:text-teal-300"
+                          }`}
+                        >
+                          Creatinine, eGFR &amp; Kidney Health
                         </Link>
                         <Link
                           to="/blog-cbc.html"
@@ -202,7 +264,7 @@ export default function InfoPageLayout({ children, activePath }: InfoPageLayoutP
                         </Link>
                         <Link
                           to="/engineering-playbook.html"
-                          className={`block px-4 py-2.5 text-xs font-semibold transition-colors ${
+                          className={`block px-4 py-2.5 text-xs font-semibold border-t border-white/10 transition-colors ${
                             isLinkActive("/engineering-playbook")
                               ? "text-teal-300 bg-teal-400/10"
                               : "text-slate-200 hover:bg-teal-400/10 hover:text-teal-300"

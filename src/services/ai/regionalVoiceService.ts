@@ -116,6 +116,36 @@ class RegionalVoiceService {
     return data.audioContent;
   }
 
+  /**
+   * Synthesizes Cloud HD audio via Edge and triggers a clean local `.mp3` download
+   * suitable for forwarding to parents or family physicians over WhatsApp.
+   */
+  public async downloadCloudAudioMp3(
+    text: string,
+    langCode: string = 'hi-IN',
+    rate: number = 1.0,
+    fileName: string = 'aegis-health-brief.mp3',
+  ): Promise<void> {
+    const base64Audio = await this.synthesizeCloudSpeech(text, langCode, rate);
+    const binary = atob(base64Audio);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: 'audio/mpeg' });
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = fileName.endsWith('.mp3') ? fileName : `${fileName}.mp3`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    }
+  }
+
   private speakWithBrowserSpeech(
     cleanText: string,
     langCode: string,

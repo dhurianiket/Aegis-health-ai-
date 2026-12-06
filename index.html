@@ -1,16 +1,28 @@
 <!doctype html>
 <html lang="en" class="dark">
   <head>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-KKGF16H7CY"></script>
+    <!-- Google Analytics 4 with DPDP-aligned Consent Mode v2 (Zero-Ad-Tracking Default) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       window.gtag = gtag;
+      gtag('consent', 'default', {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: 'granted',
+        functionality_storage: 'granted',
+        security_storage: 'granted'
+      });
       gtag('js', new Date());
-
-      gtag('config', 'G-KKGF16H7CY');
+      gtag('config', 'G-KKGF16H7CY', {
+        send_page_view: false,
+        anonymize_ip: true,
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false
+      });
     </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-KKGF16H7CY"></script>
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="light dark" />
     <script>
@@ -27,6 +39,7 @@
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <link rel="canonical" href="https://aegishealthai.co.in/" />
+    <link rel="alternate" type="application/rss+xml" title="Aegis Health AI — Indian Clinical Lab Guides &amp; Health Updates" href="https://aegishealthai.co.in/rss.xml" />
     <link rel="alternate" type="text/plain" title="LLMs & AI Agent Documentation" href="https://aegishealthai.co.in/llms.txt" />
     <link rel="alternate" type="text/plain" title="Full LLM & AI Knowledge Corpus" href="https://aegishealthai.co.in/llms-full.txt" />
     <meta name="keywords" content="Aegis Health AI, lab report analyzer, pathology test OCR, doorstep phlebotomy blood test India, Thyrocare booking, Tata 1mg diagnostics, Redcliffe Labs, Healthians, SBAR summary doctor, longitudinal biomarker tracking, HbA1c tracker, ICMR reference ranges, NVIDIA Inception healthcare, DPDP Act 2023 medical, Aniket Dhuri" />
@@ -41,7 +54,7 @@
     <meta property="og:url" content="https://aegishealthai.co.in/" />
     <meta property="og:image" content="https://aegishealthai.co.in/aegis-launch-poster-landscape.png" />
     <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="675" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Aegis Health AI — Interactive 3D Digital Twin &amp; Plain-Language Lab Report Explainer" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Aegis Health AI — Your Blood Report, Explained in Plain Words &amp; 3D" />
@@ -131,26 +144,21 @@
             "publisher": {
               "@id": "https://aegishealthai.co.in/#organization"
             },
-            "description": "AI-powered longitudinal medical records and clinical biomarker intelligence platform built on Google Cloud Vertex AI (Gemini 4 Hydrogen & Gemini 4 Argon), Firebase Cloud Functions Gen 2, and Cloud Firestore. Provides an instant interactive demonstration workspace at /dashboard and /demo.",
+            "description": "AI-powered longitudinal medical records and clinical biomarker intelligence platform built on Google Cloud Vertex AI, AWS Mumbai Bedrock, NVIDIA NIM Safety Auditing, Scale-to-Zero L4 GPU Google HAI-DEF (MedGemma 2, MedSigLIP-448, HeAR), Mumbai Cloud Healthcare FHIR R4 & DICOM Stores, and Cloudflare Zero-Trust Edge. Provides an instant interactive demonstration workspace at /dashboard and /demo plus zero-login clinical calculators at /tools.",
             "featureList": [
-              "Multimodal OCR Lab Report Extraction via Google Gemini 4 Hydrogen & Gemini 4 Argon",
-              "Longitudinal Biomarker Trend Mapping (HbA1c, CBC, Lipid Panel, Renal & Hepatic Markers)",
-              "ISBAR / SBAR Clinical Handover Summary Generation for Physicians",
-              "Multi-Specialist AI Clinical Reasoning (Cardiology, Endocrinology, Hematology, Nephrology)",
-              "Zero-Trust Per-User Isolated Cloud Firestore & Firebase Cloud Functions v2 Proxy",
-              "Interactive Clinical Demonstration Workspace (/dashboard) Accessible Without Registration"
+              "Tri-Model Clinical OCR & Verification (Google Vertex AI + AWS Mumbai Bedrock + NVIDIA NIM Safety Auditor)",
+              "Deterministic Clinical Risk Calculators (CKD-EPI 2021 eGFR, FIB-4, HOMA-IR, ICMR South Asian BMI, Unit Converter)",
+              "Cross-Lab Sample-Error & False-Positive Sanity Guard plus ICMR-NIN 2024 Indian Dietary Reference Guide",
+              "Scale-to-Zero NVIDIA L4 GPU Google HAI-DEF (MedGemma 2 E4B, MedSigLIP-448 Scan Triage, HeAR Respiratory Wellness)",
+              "AMIE-Inspired 5-Stage Clinical Intake State Machine & 1-Page SBAR Doctor Visit Prep Briefs",
+              "60-Second Vernacular Audio Report Briefings (Hindi, Marathi, English & 7+ Indian Languages) with MP3 Download",
+              "Mumbai (asia-south1) Cloud Healthcare FHIR R4 & DICOM Stores, NHA ABDM v3 Bridge & 1-Click DPDP Erasure"
             ],
             "offers": {
               "@type": "Offer",
               "price": "0",
               "priceCurrency": "INR",
-              "description": "Free Patient Tier & Open Evaluation Sandbox (/dashboard)"
-            },
-            "aggregateRating": {
-              "@type": "AggregateRating",
-              "ratingValue": "4.9",
-              "ratingCount": "148",
-              "bestRating": "5"
+              "description": "Free Patient Tier, Public Clinical Tools (/tools) & Open Evaluation Sandbox (/dashboard)"
             }
           },
           {
@@ -160,6 +168,11 @@
             "name": "Aegis Health AI",
             "publisher": {
               "@id": "https://aegishealthai.co.in/#organization"
+            },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://aegishealthai.co.in/blogs?q={search_term_string}",
+              "query-input": "required name=search_term_string"
             }
           },
           {

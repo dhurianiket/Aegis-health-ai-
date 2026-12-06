@@ -25,6 +25,38 @@ import LabTrendChart from "../Dashboard/LabTrendChart"; // We can reuse this or 
 import VisualLabReportCard from "../LabReports/VisualLabReportCard";
 
 import { exportToFhirBundle, downloadFhirJson } from "../../services/clinical/fhirService";
+import { RegionalAudioPlayer } from "../Common/RegionalAudioPlayer";
+import {
+  evaluateLabSanityGuard,
+  extractSanitySnapshotsFromReports,
+} from "../../services/clinical/labSanityGuard";
+import {
+  getIcmrNutritionGuidanceForMarkers,
+  ICMR_NUTRITION_DISCLAIMER,
+} from "../../services/clinical/icmrNutritionGuide";
+
+function buildVernacularReportBriefScript(report: LabReport): string {
+  const lab = report.hospitalName && report.hospitalName !== "Unknown" ? report.hospitalName : report.fileName || "your lab";
+  const obs = report.extractedData?.observations || report.extractedData?.lab_values || [];
+  const flagged = obs
+    .filter((m: any) => {
+      const s = String(m?.status || m?.flag || "").toLowerCase();
+      return s === "high" || s === "low" || s === "abnormal" || s === "critical";
+    })
+    .slice(0, 4)
+    .map((m: any) => `${m.marker || m.testName || m.name} is ${m.value} ${m.unit || ""}`.trim());
+
+  const parts = [
+    `Health summary for ${lab} report${report.date ? ` dated ${report.date}` : ""}.`,
+    `${obs.length} lab markers were recorded.`,
+    flagged.length > 0
+      ? `Values worth reviewing with your doctor include: ${flagged.join("; ")}.`
+      : "No markers were flagged outside the printed reference ranges on this report.",
+    report.aiSummary || report.extractedData?.summary || "",
+    "This is educational health information only. Please discuss these numbers with a registered medical practitioner before making any medicine or health decisions.",
+  ];
+  return parts.filter(Boolean).join(" ").slice(0, 1200);
+}
 
 interface LabReport {
   id: string;
@@ -311,6 +343,13 @@ function ReportCard({ report, showCheckbox, isSelected, onToggleSelection }: { r
                   <strong>Findings:</strong> {report.aiSummary || report.extractedData?.summary}
                </div>
             )}
+            <div className="mt-4">
+              <RegionalAudioPlayer
+                title="60s Vernacular Report Brief (Play or Export MP3 for Parents / WhatsApp)"
+                textToNarrate={buildVernacularReportBriefScript(report)}
+                downloadFileName={`aegis-brief-${report.date || report.id}.mp3`}
+              />
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -389,6 +428,26 @@ export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { 
     return () => unsubscribe();
   }, [user, activeProfile]);
 
+  const sanityFindings = useMemo(() => {
+    const snapshots = extractSanitySnapshotsFromReports(reports);
+    return evaluateLabSanityGuard(snapshots);
+  }, [reports]);
+
+  const nutritionCards = useMemo(() => {
+    const latest = reports[0];
+    if (!latest) return [];
+    const obs = latest.extractedData?.observations || latest.extractedData?.lab_values || [];
+    const mapped = obs
+      .map((m: any) => ({
+        name: String(m?.marker || m?.testName || m?.name || "").trim(),
+        value: typeof m?.value === "number" ? m.value : parseFloat(String(m?.value ?? "")),
+        unit: String(m?.unit || ""),
+        status: String(m?.status || m?.flag || ""),
+      }))
+      .filter((m: any) => m.name && Number.isFinite(m.value));
+    return getIcmrNutritionGuidanceForMarkers(mapped);
+  }, [reports]);
+
   const filteredReports = useMemo(() => {
      const queryStr = searchQuery.trim().toLowerCase();
      const hasQuery = queryStr.length > 0;
@@ -462,6 +521,31 @@ export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { 
       {activeTab === 'list' && (
         <>
             <InboundLabInboxPanel />
+            {sanityFindings.length > 0 && (
+              <section
+                aria-label="Cross-Lab Sample Integrity and Sanity Checks"
+                data-testid="lab-sanity-guard-banner"
+                className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2.5"
+              >
+                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 text-xs font-extrabold uppercase tracking-wider">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>Sample-Integrity &amp; Cross-Lab Sanity Guard ({sanityFindings.length})</span>
+                </div>
+                <div className="space-y-2">
+                  {sanityFindings.map((finding) => (
+                    <div
+                      key={finding.id}
+                      className="rounded-xl bg-[var(--color-surface)] border border-amber-500/25 p-3 text-xs space-y-1"
+                    >
+                      <p className="font-bold text-[var(--color-text)]">{finding.title}</p>
+                      <p className="text-[var(--color-text-muted)] leading-relaxed">{finding.explanation}</p>
+                      <p className="text-amber-700 dark:text-amber-300 font-semibold">{finding.recommendedStep}</p>
+                      <p className="text-[11px] text-[var(--color-text-faint)]">{finding.safetyNote}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex flex-wrap gap-2">
@@ -579,6 +663,54 @@ export default function LabReportsSection({ onOpenChat, onNavigateToUpload }: { 
       {activeTab === 'calculators' && (
         <div className="space-y-8">
            <ClinicalCalculatorsPanel reports={reports} profile={activeProfile} />
+           {nutritionCards.length > 0 && (
+             <section
+               data-testid="icmr-nutrition-guide-panel"
+               aria-label="ICMR-NIN 2024 Indian Kitchen and Lifestyle Guide"
+               className="rounded-3xl border border-emerald-500/30 bg-[var(--color-surface)] p-5 md:p-6 space-y-4"
+             >
+               <div>
+                 <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                   ICMR-NIN 2024 Indian Kitchen &amp; Lifestyle Reference
+                 </span>
+                 <h3 className="text-lg font-bold text-[var(--color-text)] mt-0.5">
+                   Practical Indian Dietary &amp; Habit Patterns for Your Flagged Markers
+                 </h3>
+               </div>
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 {nutritionCards.map((card) => (
+                   <div
+                     key={card.id}
+                     className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 space-y-2.5 text-xs"
+                   >
+                     <div className="flex items-center justify-between gap-2 flex-wrap">
+                       <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-[11px]">
+                         {card.triggerLabel}
+                       </span>
+                       <span className="text-[10px] font-mono text-[var(--color-text-faint)]">
+                         {card.icmrReference}
+                       </span>
+                     </div>
+                     <h4 className="text-sm font-bold text-[var(--color-text)]">{card.headline}</h4>
+                     <ul className="list-disc pl-4 space-y-1 text-[var(--color-text-muted)] leading-relaxed">
+                       {card.indianKitchenSwaps.map((s, idx) => (
+                         <li key={idx}>{s}</li>
+                       ))}
+                       {card.practicalHabits.map((h, idx) => (
+                         <li key={`h-${idx}`}>{h}</li>
+                       ))}
+                     </ul>
+                     <p className="text-[11px] text-amber-700 dark:text-amber-300 pt-1 border-t border-[var(--color-border)]">
+                       {card.cautionNote}
+                     </p>
+                   </div>
+                 ))}
+               </div>
+               <p className="text-[11px] text-[var(--color-text-faint)]">
+                 {ICMR_NUTRITION_DISCLAIMER}
+               </p>
+             </section>
+           )}
         </div>
       )}
 

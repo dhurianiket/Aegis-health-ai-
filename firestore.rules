@@ -21,6 +21,18 @@ rules_version = '2';
 //   - guardianConfirmed: bool (true if isMinorProfile, required)
 //   - acceptedAt: timestamp (== request.time, required)
 //
+// Collection: users/{userId}/profiles/{profileId}/homeVitals/{entryId}  [Append-only, immutable; owner/admin delete for DPDP]
+//   - recordedAt: timestamp (== request.time, required)
+//   - medsTaken: bool (required)
+//   - urgentAlertTriggered: bool (required)
+//   - systolicMmHg: number (60..260, optional)
+//   - diastolicMmHg: number (35..160, optional)
+//   - bloodGlucoseMgDl: number (30..600, optional)
+//   - glucoseContext: string ('fasting' | 'post_meal' | 'random', optional)
+//   - spo2Percent: number (70..100, optional)
+//   - weightKg: number (20..250, optional)
+//   - symptomTag: string (<= 80 chars, optional)
+//
 // Collection: users/{userId}/auditLogs/{logId}  [Append-only, immutable]
 //   - action: string (1..100 chars, required)
 //   - resourceId: string (1..200 chars, required)
@@ -105,6 +117,7 @@ service cloud.firestore {
     function isStrictlyValidatedPath(p) {
       return string(p).matches('^/?profiles/[^/]+/specialistChats/[^/]+/messages/[^/]+$')
         || string(p).matches('^/?profiles/[^/]+/consents/[^/]+$')
+        || string(p).matches('^/?profiles/[^/]+/homeVitals/[^/]+(/.*)?$')
         || string(p).matches('^/?auditLogs/[^/]+$')
         || string(p).matches('^/?erasureRequests/[^/]+$')
         || string(p).matches('^/?subscription/[^/]+(/.*)?$')
@@ -135,6 +148,25 @@ service cloud.firestore {
         && d.isMinorProfile is bool && d.guardianConfirmed is bool
         && (!d.isMinorProfile || d.guardianConfirmed == true)
         && d.acceptedAt == request.time;
+    }
+
+    function isValidHomeVitalsEntry(d) {
+      return d.keys().hasAll(['recordedAt', 'medsTaken', 'urgentAlertTriggered'])
+        && d.keys().hasOnly([
+          'recordedAt', 'medsTaken', 'urgentAlertTriggered',
+          'systolicMmHg', 'diastolicMmHg', 'bloodGlucoseMgDl',
+          'glucoseContext', 'spo2Percent', 'weightKg', 'symptomTag'
+        ])
+        && d.recordedAt is timestamp && d.recordedAt == request.time
+        && d.medsTaken is bool
+        && d.urgentAlertTriggered is bool
+        && (!('systolicMmHg' in d) || (d.systolicMmHg is number && d.systolicMmHg >= 60 && d.systolicMmHg <= 260))
+        && (!('diastolicMmHg' in d) || (d.diastolicMmHg is number && d.diastolicMmHg >= 35 && d.diastolicMmHg <= 160))
+        && (!('bloodGlucoseMgDl' in d) || (d.bloodGlucoseMgDl is number && d.bloodGlucoseMgDl >= 30 && d.bloodGlucoseMgDl <= 600))
+        && (!('glucoseContext' in d) || (d.glucoseContext is string && d.glucoseContext in ['fasting', 'post_meal', 'random']))
+        && (!('spo2Percent' in d) || (d.spo2Percent is number && d.spo2Percent >= 70 && d.spo2Percent <= 100))
+        && (!('weightKg' in d) || (d.weightKg is number && d.weightKg >= 20 && d.weightKg <= 250))
+        && (!('symptomTag' in d) || (d.symptomTag is string && d.symptomTag.size() <= 80));
     }
 
     function isValidAuditLog(userId, d) {
@@ -199,6 +231,16 @@ service cloud.firestore {
       match /profiles/{profileId}/consents/{purpose} {
         allow read, delete: if isOwner(userId) || isAdmin();
         allow create, update: if isOwner(userId) && isValidConsent(purpose, request.resource.data);
+      }
+
+      // 15-Second Home Vitals Micro-Log: append-only clinical vital logs
+      // (immutable once written) with server-enforced timestamps and
+      // physiological range validation. Owner/admin may read or delete
+      // (DPDP Act 2023 Right to Erasure).
+      match /profiles/{profileId}/homeVitals/{entryId} {
+        allow read, delete: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidHomeVitalsEntry(request.resource.data);
+        allow update: if false;
       }
 
       // Append-only immutable audit logs: owner may append valid server-timestamped

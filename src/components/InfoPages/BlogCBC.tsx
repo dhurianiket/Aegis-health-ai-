@@ -73,6 +73,13 @@ function BlogCBCContent() {
 
           {/* Header */}
           <header className="mb-10 text-center md:text-left border-b border-white/10 pb-8 font-sans">
+            <nav aria-label="Breadcrumb" className="flex items-center justify-center md:justify-start gap-2 text-xs text-slate-400 mb-4">
+              <Link to="/" className="hover:text-teal-300">Home</Link>
+              <span>/</span>
+              <Link to="/blogs" className="hover:text-teal-300">All Clinical Guides</Link>
+              <span>/</span>
+              <Link to="/tools/indian-lab-unit-converter" className="text-teal-300 hover:text-teal-200 font-semibold">Platelet Unit Converter</Link>
+            </nav>
             <div className="inline-flex items-center gap-2 px-3.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold tracking-widest rounded-full uppercase mb-4">
               <Stethoscope className="w-3.5 h-3.5" />
               <DecryptedText text="HEMATOLOGY CLINICAL GUIDE • HL7 FHIR PANEL" animateOn="view" speed={35} />
@@ -92,6 +99,16 @@ function BlogCBCContent() {
               <span className="flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-emerald-400" /> 6 Min Read
               </span>
+            </div>
+            <div className="mt-6 rounded-2xl overflow-hidden border border-white/10 bg-[#060E24]">
+              <img
+                src="/aegis-launch-poster-landscape.png"
+                alt="Complete Blood Count (CBC) & Mentzer Index — Aegis Health AI Indian Clinical Guide"
+                width={1200}
+                height={630}
+                fetchPriority="high"
+                className="w-full h-auto object-cover max-h-[280px]"
+              />
             </div>
           </header>
 

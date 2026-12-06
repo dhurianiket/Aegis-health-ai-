@@ -22,6 +22,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -36,6 +38,7 @@ const hasEmulator = !!process.env.FIRESTORE_EMULATOR_HOST;
 const DAY = 24 * 60 * 60 * 1000;
 const MSG_PATH = "users/alice/profiles/p1/specialistChats/cardiologist/messages/m1";
 const CONSENT_PATH = "users/alice/profiles/p1/consents/specialist_lounge_ai";
+const HOME_VITALS_PATH = "users/alice/profiles/p1/homeVitals/entry_1";
 const SUBSCRIPTION_PATH = "users/alice/subscription/main";
 const PAYMENT_ORDER_PATH = "users/alice/paymentOrders/order_1";
 const INBOUND_LAB_PATH = "users/alice/inboundLabReports/lab_1234567890abcdef1234567890ab";
@@ -91,6 +94,22 @@ function validConsent(overrides: Record<string, unknown> = {}) {
     isMinorProfile: false,
     guardianConfirmed: false,
     acceptedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function validHomeVitalsEntry(overrides: Record<string, unknown> = {}) {
+  return {
+    recordedAt: serverTimestamp(),
+    medsTaken: true,
+    urgentAlertTriggered: false,
+    systolicMmHg: 122,
+    diastolicMmHg: 78,
+    bloodGlucoseMgDl: 104,
+    glucoseContext: "fasting",
+    spo2Percent: 98,
+    weightKg: 72.4,
+    symptomTag: "Feeling well",
     ...overrides,
   };
 }
@@ -625,5 +644,284 @@ describe.skipIf(!hasEmulator)("firestore.rules — Lounge messages & consent", (
 
     await assertSucceeds(deleteDoc(doc(alice(), pathOwnerDelete)));
     await assertSucceeds(deleteDoc(doc(admin(), pathAdminDelete)));
+  });
+
+  it("homeVitals: owner can create valid full, minimal, float, and boundary entries; owner/admin can read & query", async () => {
+    const baseCol = "users/alice/profiles/p1/homeVitals";
+
+    // Full valid entry
+    await assertSucceeds(setDoc(doc(alice(), HOME_VITALS_PATH), validHomeVitalsEntry()));
+    await assertSucceeds(getDoc(doc(alice(), HOME_VITALS_PATH)));
+    await assertSucceeds(getDoc(doc(admin(), HOME_VITALS_PATH)));
+
+    // Minimal required-only entry (meds check-in only)
+    await assertSucceeds(
+      setDoc(doc(alice(), `${baseCol}/entry_minimal`), {
+        recordedAt: serverTimestamp(),
+        medsTaken: true,
+        urgentAlertTriggered: false,
+      }),
+    );
+
+    // All allowed glucoseContext enum values + floats
+    await assertSucceeds(
+      setDoc(
+        doc(alice(), `${baseCol}/entry_post_meal`),
+        validHomeVitalsEntry({
+          bloodGlucoseMgDl: 142.5,
+          glucoseContext: "post_meal",
+          spo2Percent: 98.5,
+          weightKg: 68.75,
+        }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(alice(), `${baseCol}/entry_random`),
+        validHomeVitalsEntry({
+          glucoseContext: "random",
+          urgentAlertTriggered: true,
+        }),
+      ),
+    );
+
+    // Exact physiological lower boundaries
+    await assertSucceeds(
+      setDoc(doc(alice(), `${baseCol}/entry_min_bounds`), {
+        recordedAt: serverTimestamp(),
+        medsTaken: false,
+        urgentAlertTriggered: true,
+        systolicMmHg: 60,
+        diastolicMmHg: 35,
+        bloodGlucoseMgDl: 30,
+        glucoseContext: "fasting",
+        spo2Percent: 70,
+        weightKg: 20,
+        symptomTag: "",
+      }),
+    );
+
+    // Exact physiological upper boundaries + 80-char symptomTag ceiling
+    await assertSucceeds(
+      setDoc(doc(alice(), `${baseCol}/entry_max_bounds`), {
+        recordedAt: serverTimestamp(),
+        medsTaken: true,
+        urgentAlertTriggered: true,
+        systolicMmHg: 260,
+        diastolicMmHg: 160,
+        bloodGlucoseMgDl: 600,
+        glucoseContext: "post_meal",
+        spo2Percent: 100,
+        weightKg: 250,
+        symptomTag: "s".repeat(80),
+      }),
+    );
+
+    // Collection queries align with owner/admin read rules
+    const aliceQuery = query(
+      collection(alice(), baseCol),
+      orderBy("recordedAt", "desc"),
+      limit(30),
+    );
+    const adminQuery = query(
+      collection(admin(), baseCol),
+      where("urgentAlertTriggered", "==", true),
+    );
+    const bobQuery = query(collection(bob(), baseCol), orderBy("recordedAt", "desc"), limit(30));
+    const unauthQuery = query(collection(unauth(), baseCol), orderBy("recordedAt", "desc"), limit(30));
+
+    await assertSucceeds(getDocs(aliceQuery));
+    await assertSucceeds(getDocs(adminQuery));
+    await assertFails(getDocs(bobQuery));
+    await assertFails(getDocs(unauthQuery));
+  });
+
+  it("homeVitals: rejects physiological out-of-range values, invalid enums, and oversized symptomTag", async () => {
+    const db = alice();
+    const outOfRangePayloads: Array<Record<string, unknown>> = [
+      // systolicMmHg bounds: 60..260
+      validHomeVitalsEntry({ systolicMmHg: 59 }),
+      validHomeVitalsEntry({ systolicMmHg: 0 }),
+      validHomeVitalsEntry({ systolicMmHg: -10 }),
+      validHomeVitalsEntry({ systolicMmHg: 261 }),
+      validHomeVitalsEntry({ systolicMmHg: 999 }),
+      // diastolicMmHg bounds: 35..160
+      validHomeVitalsEntry({ diastolicMmHg: 34 }),
+      validHomeVitalsEntry({ diastolicMmHg: 0 }),
+      validHomeVitalsEntry({ diastolicMmHg: -5 }),
+      validHomeVitalsEntry({ diastolicMmHg: 161 }),
+      validHomeVitalsEntry({ diastolicMmHg: 500 }),
+      // bloodGlucoseMgDl bounds: 30..600
+      validHomeVitalsEntry({ bloodGlucoseMgDl: 5 }),
+      validHomeVitalsEntry({ bloodGlucoseMgDl: 29 }),
+      validHomeVitalsEntry({ bloodGlucoseMgDl: 0 }),
+      validHomeVitalsEntry({ bloodGlucoseMgDl: -1 }),
+      validHomeVitalsEntry({ bloodGlucoseMgDl: 601 }),
+      validHomeVitalsEntry({ bloodGlucoseMgDl: 1500 }),
+      // spo2Percent bounds: 70..100
+      validHomeVitalsEntry({ spo2Percent: 69 }),
+      validHomeVitalsEntry({ spo2Percent: 0 }),
+      validHomeVitalsEntry({ spo2Percent: -1 }),
+      validHomeVitalsEntry({ spo2Percent: 100.1 }),
+      validHomeVitalsEntry({ spo2Percent: 105 }),
+      // weightKg bounds: 20..250
+      validHomeVitalsEntry({ weightKg: 19.9 }),
+      validHomeVitalsEntry({ weightKg: 0 }),
+      validHomeVitalsEntry({ weightKg: -5 }),
+      validHomeVitalsEntry({ weightKg: 250.1 }),
+      validHomeVitalsEntry({ weightKg: 999 }),
+      // glucoseContext allowlist
+      validHomeVitalsEntry({ glucoseContext: "bedtime" }),
+      validHomeVitalsEntry({ glucoseContext: "" }),
+      validHomeVitalsEntry({ glucoseContext: 123 }),
+      validHomeVitalsEntry({ glucoseContext: null }),
+      // symptomTag DoS ceiling (>80 chars) & wrong types
+      validHomeVitalsEntry({ symptomTag: "x".repeat(81) }),
+      validHomeVitalsEntry({ symptomTag: 42 }),
+      validHomeVitalsEntry({ symptomTag: null }),
+    ];
+
+    for (let i = 0; i < outOfRangePayloads.length; i += 1) {
+      await assertFails(
+        setDoc(doc(db, `users/alice/profiles/p1/homeVitals/bad_range_${i}`), outOfRangePayloads[i]),
+      );
+    }
+  });
+
+  it("homeVitals: rejects client-forged recordedAt, missing required fields, type juggling, and schema pollution", async () => {
+    const db = alice();
+
+    // Client-forged recordedAt (past, future, string, null)
+    await assertFails(
+      setDoc(
+        doc(db, "users/alice/profiles/p1/homeVitals/forged_past"),
+        validHomeVitalsEntry({ recordedAt: Timestamp.fromDate(new Date("2020-01-01T00:00:00Z")) }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "users/alice/profiles/p1/homeVitals/forged_future"),
+        validHomeVitalsEntry({ recordedAt: Timestamp.fromDate(new Date("2030-01-01T00:00:00Z")) }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "users/alice/profiles/p1/homeVitals/forged_str"),
+        validHomeVitalsEntry({ recordedAt: "2026-12-06T00:00:00Z" }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "users/alice/profiles/p1/homeVitals/forged_null"),
+        validHomeVitalsEntry({ recordedAt: null }),
+      ),
+    );
+
+    // Missing required fields
+    const { recordedAt: _noTs, ...missingRecordedAt } = validHomeVitalsEntry();
+    const { medsTaken: _noMeds, ...missingMedsTaken } = validHomeVitalsEntry();
+    const { urgentAlertTriggered: _noAlert, ...missingUrgentAlert } = validHomeVitalsEntry();
+    await assertFails(setDoc(doc(db, "users/alice/profiles/p1/homeVitals/no_ts"), missingRecordedAt));
+    await assertFails(setDoc(doc(db, "users/alice/profiles/p1/homeVitals/no_meds"), missingMedsTaken));
+    await assertFails(setDoc(doc(db, "users/alice/profiles/p1/homeVitals/no_alert"), missingUrgentAlert));
+
+    // Type juggling on required booleans & optional numbers
+    await assertFails(
+      setDoc(doc(db, "users/alice/profiles/p1/homeVitals/bad_bool_1"), validHomeVitalsEntry({ medsTaken: "true" })),
+    );
+    await assertFails(
+      setDoc(doc(db, "users/alice/profiles/p1/homeVitals/bad_bool_2"), validHomeVitalsEntry({ medsTaken: 1 })),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "users/alice/profiles/p1/homeVitals/bad_bool_3"),
+        validHomeVitalsEntry({ urgentAlertTriggered: "false" }),
+      ),
+    );
+    await assertFails(
+      setDoc(doc(db, "users/alice/profiles/p1/homeVitals/bad_num_1"), validHomeVitalsEntry({ systolicMmHg: "120" })),
+    );
+    await assertFails(
+      setDoc(doc(db, "users/alice/profiles/p1/homeVitals/bad_num_2"), validHomeVitalsEntry({ systolicMmHg: null })),
+    );
+    await assertFails(
+      setDoc(doc(db, "users/alice/profiles/p1/homeVitals/bad_num_3"), validHomeVitalsEntry({ diastolicMmHg: "80" })),
+    );
+    await assertFails(
+      setDoc(doc(db, "users/alice/profiles/p1/homeVitals/bad_num_4"), validHomeVitalsEntry({ bloodGlucoseMgDl: null })),
+    );
+    await assertFails(
+      setDoc(doc(db, "users/alice/profiles/p1/homeVitals/bad_num_5"), validHomeVitalsEntry({ spo2Percent: "98" })),
+    );
+    await assertFails(
+      setDoc(doc(db, "users/alice/profiles/p1/homeVitals/bad_num_6"), validHomeVitalsEntry({ weightKg: "72" })),
+    );
+
+    // Schema pollution (arbitrary extra fields)
+    await assertFails(
+      setDoc(
+        doc(db, "users/alice/profiles/p1/homeVitals/polluted_1"),
+        validHomeVitalsEntry({ extraField: "injected" }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "users/alice/profiles/p1/homeVitals/polluted_2"),
+        validHomeVitalsEntry({ notes: "unvalidated blob" }),
+      ),
+    );
+  });
+
+  it("homeVitals: entries are append-only immutable (no update/overwrite) and recursive wildcard cannot bypass", async () => {
+    await assertSucceeds(setDoc(doc(alice(), HOME_VITALS_PATH), validHomeVitalsEntry()));
+
+    // Partial updates denied for all client contexts (including owner and client admin)
+    await assertFails(updateDoc(doc(alice(), HOME_VITALS_PATH), { systolicMmHg: 118 }));
+    await assertFails(updateDoc(doc(alice(), HOME_VITALS_PATH), { symptomTag: "edited" }));
+    await assertFails(updateDoc(doc(alice(), HOME_VITALS_PATH), { urgentAlertTriggered: true }));
+    await assertFails(updateDoc(doc(admin(), HOME_VITALS_PATH), { systolicMmHg: 118 }));
+    await assertFails(updateDoc(doc(bob(), HOME_VITALS_PATH), { systolicMmHg: 118 }));
+    await assertFails(updateDoc(doc(unauth(), HOME_VITALS_PATH), { systolicMmHg: 118 }));
+
+    // Full document overwrite via setDoc on an existing document evaluates `update` and MUST fail
+    await assertFails(setDoc(doc(alice(), HOME_VITALS_PATH), validHomeVitalsEntry({ systolicMmHg: 115 })));
+    await assertFails(setDoc(doc(admin(), HOME_VITALS_PATH), validHomeVitalsEntry({ systolicMmHg: 115 })));
+
+    // Client admin cannot create patient home vitals (wildcard must not re-allow)
+    await assertFails(
+      setDoc(doc(admin(), "users/alice/profiles/p1/homeVitals/admin_forged"), validHomeVitalsEntry()),
+    );
+
+    // Recursive user wildcard must block nested subcollection writes beneath homeVitals
+    await assertFails(
+      setDoc(doc(alice(), `${HOME_VITALS_PATH}/overrides/bypass`), { systolicMmHg: 999 }),
+    );
+    await assertFails(
+      setDoc(doc(admin(), `${HOME_VITALS_PATH}/overrides/bypass`), { systolicMmHg: 999 }),
+    );
+  });
+
+  it("homeVitals: blocks cross-tenant read/write/delete and allows owner & admin DPDP deletion", async () => {
+    const pathOwnerDel = "users/alice/profiles/p1/homeVitals/entry_del_owner";
+    const pathAdminDel = "users/alice/profiles/p1/homeVitals/entry_del_admin";
+
+    await assertSucceeds(setDoc(doc(alice(), pathOwnerDel), validHomeVitalsEntry()));
+    await assertSucceeds(setDoc(doc(alice(), pathAdminDel), validHomeVitalsEntry()));
+
+    // Cross-tenant & unauthenticated reads, creates, and deletes MUST fail
+    await assertFails(getDoc(doc(bob(), pathOwnerDel)));
+    await assertFails(getDoc(doc(unauth(), pathOwnerDel)));
+    await assertFails(
+      setDoc(doc(bob(), "users/alice/profiles/p1/homeVitals/entry_bob_forged"), validHomeVitalsEntry()),
+    );
+    await assertFails(
+      setDoc(doc(unauth(), "users/alice/profiles/p1/homeVitals/entry_unauth_forged"), validHomeVitalsEntry()),
+    );
+    await assertFails(deleteDoc(doc(bob(), pathOwnerDel)));
+    await assertFails(deleteDoc(doc(unauth(), pathOwnerDel)));
+
+    // Owner and admin DPDP Act 2023 Right to Erasure deletion MUST succeed
+    await assertSucceeds(deleteDoc(doc(alice(), pathOwnerDel)));
+    await assertSucceeds(deleteDoc(doc(admin(), pathAdminDel)));
   });
 });

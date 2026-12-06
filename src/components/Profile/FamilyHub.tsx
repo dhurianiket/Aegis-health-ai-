@@ -46,6 +46,31 @@ export default function FamilyHub() {
 
   const [risks, setRisks] = useState<GeneticRiskAnalysis[]>([]);
   const [isAnalyzingRisk, setIsAnalyzingRisk] = useState(false);
+  const [copiedPulseId, setCopiedPulseId] = useState<string | null>(null);
+
+  const handleCopyCaregiverSummary = async (profileItem: UserProfile) => {
+    const label = profileItem.fullName || profileItem.name || "Family Member";
+    const conditions =
+      Array.isArray(profileItem.chronicConditions) && profileItem.chronicConditions.length > 0
+        ? profileItem.chronicConditions.join(", ")
+        : "None recorded";
+    const medsCount = Array.isArray(profileItem.medications) ? profileItem.medications.length : 0;
+    const labsCount = Array.isArray(profileItem.labValues) ? profileItem.labValues.length : 0;
+    const summary = [
+      `Aegis Health Pulse — ${label}`,
+      `Tracked Conditions: ${conditions}`,
+      `Recorded Medications: ${medsCount} | Recorded Lab Markers: ${labsCount}`,
+      `Suggested Preventive Cadence: Re-check HbA1c & Lipids every 90 days with your doctor (RMP).`,
+      `Shared privately by family caregiver via Aegis Health AI (educational summary only, not medical advice).`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopiedPulseId(profileItem.id);
+      setTimeout(() => setCopiedPulseId(null), 2500);
+    } catch {
+      // Ignore clipboard failures in restricted environments
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -271,6 +296,31 @@ export default function FamilyHub() {
                             </div>
                           </div>
                         )}
+
+                        {/* Phase 5: Parents Health Pulse Caregiver Summary */}
+                        <div className="mt-3 pt-2.5 border-t border-[var(--color-border)]/40 flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-[11px] text-[var(--color-text-muted)]">
+                            {Array.isArray(p.chronicConditions) && p.chronicConditions.length > 0
+                              ? `${p.chronicConditions.length} tracked condition(s)`
+                              : "Preventive 90-day cadence"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyCaregiverSummary(p)}
+                            data-testid={`copy-caregiver-pulse-${p.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-[11px] font-bold text-teal-700 dark:text-teal-300 transition-colors cursor-pointer"
+                          >
+                            {copiedPulseId === p.id ? (
+                              <>
+                                <Check className="w-3 h-3" /> Copied for WhatsApp
+                              </>
+                            ) : (
+                              <>
+                                <Share2 className="w-3 h-3" /> Caregiver Pulse
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                     );
                   })}

@@ -1,93 +1,230 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://aegishealthai.co.in/</loc>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Aegis Health AI — Indian Lab Report Intelligence &amp; 3D Digital Twin</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://aegishealthai.co.in/dashboard</loc>
-    <lastmod>2026-11-10</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.95</priority>
-  </url>
-  <url>
-    <loc>https://aegishealthai.co.in/demo</loc>
-    <lastmod>2026-11-10</lastmod>
+    <loc>https://aegishealthai.co.in/tools</loc>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Free Indian Clinical Calculators &amp; Unit Converters</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://aegishealthai.co.in/diagnostics</loc>
-    <lastmod>2026-11-10</lastmod>
-    <changefreq>weekly</changefreq>
+    <loc>https://aegishealthai.co.in/tools/egfr-calculator-india</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
     <priority>0.92</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>CKD-EPI 2021 eGFR Calculator India</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://aegishealthai.co.in/specialists</loc>
-    <lastmod>2026-11-10</lastmod>
-    <changefreq>weekly</changefreq>
+    <loc>https://aegishealthai.co.in/tools/hba1c-calculator-india</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
     <priority>0.92</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>HbA1c to eAG Calculator India</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://aegishealthai.co.in/how-it-works.html</loc>
-    <lastmod>2026-11-10</lastmod>
+    <loc>https://aegishealthai.co.in/tools/fib4-fatty-liver-calculator</loc>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.90</priority>
+    <priority>0.92</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>FIB-4 Fatty Liver Score Calculator</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://aegishealthai.co.in/about.html</loc>
-    <lastmod>2026-11-10</lastmod>
+    <loc>https://aegishealthai.co.in/tools/homa-ir-calculator</loc>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.90</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>HOMA-IR Insulin Resistance Calculator</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://aegishealthai.co.in/security.html</loc>
-    <lastmod>2026-11-10</lastmod>
+    <loc>https://aegishealthai.co.in/tools/icmr-south-asian-bmi</loc>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.90</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>ICMR South Asian BMI Calculator</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://aegishealthai.co.in/engineering-playbook.html</loc>
-    <lastmod>2026-11-10</lastmod>
+    <loc>https://aegishealthai.co.in/tools/indian-lab-unit-converter</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.92</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Indian Lab Unit Converter (nmol/L, lakhs/cumm)</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/blogs</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Indian Clinical Lab Guides Library</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/blog-vitamin-d-india</loc>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.90</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Vitamin D nmol/L vs ng/mL Indian Lab Guide</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/blog-fatty-liver-sgpt-fib4</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.90</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Fatty Liver SGPT &amp; FIB-4 Guide India</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/blog-thyroid-tsh-india</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.90</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Thyroid Profile TSH Free T3 Free T4 Guide India</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/blog-creatinine-egfr-kidney</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.90</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Creatinine, eGFR &amp; Microalbumin Kidney Guide</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://aegishealthai.co.in/blog-hba1c.html</loc>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.85</priority>
+    <priority>0.88</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>HbA1c &amp; Estimated Average Glucose Guide</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://aegishealthai.co.in/blog-cbc.html</loc>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.85</priority>
+    <priority>0.88</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Complete Blood Count (CBC) &amp; Mentzer Index Guide</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/dashboard</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.92</priority>
+    <image:image>
+      <image:loc>https://aegishealthai.co.in/aegis-launch-poster-landscape.png</image:loc>
+      <image:title>Live Clinical Workspace &amp; SBAR Demo</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/demo</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/diagnostics</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/specialists</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/how-it-works.html</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.86</priority>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/about.html</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.86</priority>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/security.html</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.86</priority>
+  </url>
+  <url>
+    <loc>https://aegishealthai.co.in/engineering-playbook.html</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.86</priority>
   </url>
   <url>
     <loc>https://aegishealthai.co.in/privacy-policy</loc>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
+    <priority>0.75</priority>
   </url>
   <url>
     <loc>https://aegishealthai.co.in/terms-of-service</loc>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
+    <priority>0.75</priority>
   </url>
   <url>
     <loc>https://aegishealthai.co.in/llms.txt</loc>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://aegishealthai.co.in/llms-full.txt</loc>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
+    <priority>0.85</priority>
   </url>
 </urlset>

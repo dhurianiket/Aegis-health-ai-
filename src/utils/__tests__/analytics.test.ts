@@ -14,21 +14,20 @@ describe('Google Analytics 4 & GTM SPA Tracker', () => {
     expect(window.gtag).toBeDefined();
   });
 
-  it('2. Tracks virtual SPA page views across route transitions', () => {
+  it('2. Tracks deduplicated virtual SPA page views across route transitions without double-counting', () => {
     trackPageView('/dashboard#reports', 'Aegis Health - Lab Reports');
 
     expect(window.dataLayer).toBeDefined();
-    expect(window.dataLayer!.length).toBeGreaterThanOrEqual(3);
+    expect(window.dataLayer!.length).toBe(2);
 
-    // Verify GA4 config push
+    // Ensure no duplicate gtag('config') push on route change (prevents 2x GA4 pageview inflation)
     const configCall = window.dataLayer!.find((item: any) => item[0] === 'config');
-    expect(configCall).toBeDefined();
-    expect(configCall[1]).toBe(GA_MEASUREMENT_ID);
-    expect(configCall[2].page_path).toBe('/dashboard#reports');
+    expect(configCall).toBeUndefined();
 
-    // Verify GA4 page_view event push
+    // Verify single GA4 page_view event push targeted to GA_MEASUREMENT_ID
     const eventCall = window.dataLayer!.find((item: any) => item[0] === 'event' && item[1] === 'page_view');
     expect(eventCall).toBeDefined();
+    expect(eventCall[2].send_to).toBe(GA_MEASUREMENT_ID);
     expect(eventCall[2].page_path).toBe('/dashboard#reports');
 
     // Verify GTM dataLayer virtual pageview push

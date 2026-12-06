@@ -50,6 +50,54 @@
         "destination": "/blog-cbc.html"
       },
       {
+        "source": "/blogs",
+        "destination": "/blogs.html"
+      },
+      {
+        "source": "/blog-vitamin-d-india",
+        "destination": "/blog-vitamin-d-india.html"
+      },
+      {
+        "source": "/blog-fatty-liver-sgpt-fib4",
+        "destination": "/blog-fatty-liver-sgpt-fib4.html"
+      },
+      {
+        "source": "/blog-thyroid-tsh-india",
+        "destination": "/blog-thyroid-tsh-india.html"
+      },
+      {
+        "source": "/blog-creatinine-egfr-kidney",
+        "destination": "/blog-creatinine-egfr-kidney.html"
+      },
+      {
+        "source": "/tools",
+        "destination": "/tools.html"
+      },
+      {
+        "source": "/tools/egfr-calculator-india",
+        "destination": "/tools/egfr-calculator-india.html"
+      },
+      {
+        "source": "/tools/hba1c-calculator-india",
+        "destination": "/tools/hba1c-calculator-india.html"
+      },
+      {
+        "source": "/tools/fib4-fatty-liver-calculator",
+        "destination": "/tools/fib4-fatty-liver-calculator.html"
+      },
+      {
+        "source": "/tools/homa-ir-calculator",
+        "destination": "/tools/homa-ir-calculator.html"
+      },
+      {
+        "source": "/tools/icmr-south-asian-bmi",
+        "destination": "/tools/icmr-south-asian-bmi.html"
+      },
+      {
+        "source": "/tools/indian-lab-unit-converter",
+        "destination": "/tools/indian-lab-unit-converter.html"
+      },
+      {
         "source": "/privacy-policy",
         "destination": "/privacy-policy.html"
       },
@@ -69,6 +117,36 @@
           {
             "key": "Cache-Control",
             "value": "no-cache, no-store, must-revalidate"
+          },
+          {
+            "key": "Cross-Origin-Resource-Policy",
+            "value": "same-origin"
+          }
+        ]
+      },
+      {
+        "source": "/sitemap.xml",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/xml; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/rss.xml",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/rss+xml; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600, must-revalidate"
           }
         ]
       },

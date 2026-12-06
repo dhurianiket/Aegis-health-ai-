@@ -102,8 +102,9 @@ Disallow: /cdn-cgi/
 Disallow: /__/
 Disallow: /*?login=*
 
-# Sitemaps & Machine-Readable AI Knowledge
+# Sitemaps, RSS & Machine-Readable AI Knowledge
 Sitemap: https://aegishealthai.co.in/sitemap.xml
+# Google Discover & Syndication RSS Feed: https://aegishealthai.co.in/rss.xml
 # AI Agent & LLM Documentation
 # See: https://aegishealthai.co.in/llms.txt
 # See: https://aegishealthai.co.in/llms-full.txt

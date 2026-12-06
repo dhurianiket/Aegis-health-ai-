@@ -494,6 +494,10 @@ function withNoStoreHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", NO_STORE_HEADERS["Cache-Control"]);
   headers.set("Pragma", NO_STORE_HEADERS.Pragma);
+  headers.set("X-Content-Type-Options", "nosniff");
+  if (!headers.has("Cross-Origin-Resource-Policy")) {
+    headers.set("Cross-Origin-Resource-Policy", "same-site");
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

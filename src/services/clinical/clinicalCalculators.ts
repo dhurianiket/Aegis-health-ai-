@@ -207,7 +207,7 @@ export function calculateAnionGap(params: {
  * Normalizes common Indian diagnostic laboratory units into canonical units.
  */
 export function normalizeIndianLabUnit(params: {
-  analyte: "glucose" | "cholesterol" | "triglycerides" | "creatinine" | "platelets" | "hemoglobin";
+  analyte: "glucose" | "cholesterol" | "triglycerides" | "creatinine" | "platelets" | "hemoglobin" | "vitamin_d";
   value: number;
   fromUnit: string;
 }): { canonicalValue: number; canonicalUnit: string; conversionApplied: boolean } {
@@ -215,6 +215,11 @@ export function normalizeIndianLabUnit(params: {
   const val = params.value;
 
   switch (params.analyte) {
+    case "vitamin_d":
+      if (unit === "nmol/l") {
+        return { canonicalValue: roundTo(val / 2.496, 1), canonicalUnit: "ng/mL", conversionApplied: true };
+      }
+      return { canonicalValue: roundTo(val, 1), canonicalUnit: "ng/mL", conversionApplied: false };
     case "glucose":
       if (unit === "mmol/l") {
         return { canonicalValue: roundTo(val * 18.0182, 1), canonicalUnit: "mg/dL", conversionApplied: true };

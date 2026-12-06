@@ -122,13 +122,14 @@ Written strictly server-side by `functions/src/julesWebhook.ts` and `functions/s
 ## 5. Firestore Rules, Storage Rules & Indexes (Auto-Synced)
 
 <!-- AUTO-SYNC:START:firestore-rules-matrix -->
-**Firestore Helper Functions (`firestore.rules`):** `isAdmin()`, `isOwner(userId)`, `isStrictlyValidatedPath(p)`, `isValidLoungeMessage(d)`, `isValidConsent(purpose, d)`, `isValidAuditLog(userId, d)`, `isValidErasureRequest(d)`, `isValidInboundLabReportUpdate(newData, oldData)`
+**Firestore Helper Functions (`firestore.rules`):** `isAdmin()`, `isOwner(userId)`, `isStrictlyValidatedPath(p)`, `isValidLoungeMessage(d)`, `isValidConsent(purpose, d)`, `isValidHomeVitalsEntry(d)`, `isValidAuditLog(userId, d)`, `isValidErasureRequest(d)`, `isValidInboundLabReportUpdate(newData, oldData)`
 
 ### Firestore Match Blocks (`firestore.rules`)
 | Match Path | Rules |
 | --- | --- |
 | `/users/{userId}/profiles/{profileId}/specialistChats/{chatId}/messages/{messageId}` | `read, delete`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && isValidLoungeMessage(request.resource.data)` ; `update`: `false` |
 | `/users/{userId}/profiles/{profileId}/consents/{purpose}` | `read, delete`: `isOwner(userId) \|\| isAdmin()` ; `create, update`: `isOwner(userId) && isValidConsent(purpose, request.resource.data)` |
+| `/users/{userId}/profiles/{profileId}/homeVitals/{entryId}` | `read, delete`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && isValidHomeVitalsEntry(request.resource.data)` ; `update`: `false` |
 | `/users/{userId}/auditLogs/{logId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && isValidAuditLog(userId, request.resource.data)` ; `update, delete`: `false` |
 | `/users/{userId}/erasureRequests/{requestId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `create`: `isOwner(userId) && isValidErasureRequest(request.resource.data)` ; `update, delete`: `isAdmin()` |
 | `/users/{userId}/subscription/{subId}` | `read`: `isOwner(userId) \|\| isAdmin()` ; `write`: `false` |
