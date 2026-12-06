@@ -4,10 +4,12 @@ import {
   buildHealthcareDicomBaseUrl,
   buildStowRsMultipartBody,
   extractBasicDicomMetadata,
+  extractFirstInstanceFromDicomMetadata,
   extractStudyUidFromStowResponse,
   isValidDicomUid,
   parseOwnedDicomStudiesFromFhirBundle,
   summarizeDicomStudyMetadata,
+  uint8ArrayToBase64,
   validateDicomPart10Bytes,
 } from "../dicomCloud";
 
@@ -175,5 +177,24 @@ describe("Cloud Healthcare DICOM Store Helpers (dicomCloud)", () => {
       rows: 512,
       columns: 512,
     });
+  });
+
+  it("extracts first valid series & SOP UIDs for WADO-RS rendering and base64-encodes frames safely", () => {
+    const inst = extractFirstInstanceFromDicomMetadata([
+      {
+        "0020000E": { vr: "UI", Value: ["1.2.840.10008.10.1"] },
+        "00080018": { vr: "UI", Value: ["1.2.840.10008.10.2"] },
+        "00080060": { vr: "CS", Value: ["CR"] },
+      },
+    ]);
+    expect(inst).toEqual({
+      seriesInstanceUid: "1.2.840.10008.10.1",
+      sopInstanceUid: "1.2.840.10008.10.2",
+      modality: "CR",
+    });
+    expect(extractFirstInstanceFromDicomMetadata([{ "0020000E": { vr: "UI", Value: ["bad"] } }])).toBeNull();
+
+    const sample = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    expect(uint8ArrayToBase64(sample)).toBe("/9j/4AAQ");
   });
 });

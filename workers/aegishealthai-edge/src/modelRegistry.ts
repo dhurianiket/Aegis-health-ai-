@@ -253,10 +253,46 @@ export const BEDROCK_ALLOWED_MODELS: Readonly<Record<string, AllowedModelSpec>> 
     tier: "flagship",
     maxTokens: 4096,
     supportsTemperature: true,
-    supportsVision: false,
+    supportsVision: true,
     region: "ap-south-1",
     contextWindow: "128K",
-    description: "675B multilingual clinical comprehension for Hindi, Marathi, Tamil, Telugu, and English",
+    description: "675B multimodal multilingual clinical comprehension for Hindi, Marathi, Tamil, Telugu, and English",
+  },
+  "global.anthropic.claude-sonnet-4-6": {
+    id: "global.anthropic.claude-sonnet-4-6",
+    provider: "bedrock",
+    name: "Claude Sonnet 4.6 (Bedrock)",
+    tier: "flagship",
+    maxTokens: 4096,
+    supportsTemperature: true,
+    supportsVision: true,
+    region: "ap-south-1",
+    contextWindow: "200K",
+    description: "High-nuance clinical reasoning, South Asian guideline synthesis, and vision OCR verification",
+  },
+  "moonshotai.kimi-k2.5": {
+    id: "moonshotai.kimi-k2.5",
+    provider: "bedrock",
+    name: "Kimi K2.5 Vision (Mumbai)",
+    tier: "vision",
+    maxTokens: 4096,
+    supportsTemperature: true,
+    supportsVision: true,
+    region: "ap-south-1",
+    contextWindow: "256K",
+    description: "Multimodal vision-language OCR and dense Indian pathology table verifier in ap-south-1",
+  },
+  "mistral.voxtral-small-24b-2507": {
+    id: "mistral.voxtral-small-24b-2507",
+    provider: "bedrock",
+    name: "Mistral Voxtral Small 24B (Mumbai Audio)",
+    tier: "audio",
+    maxTokens: 4096,
+    supportsTemperature: true,
+    supportsVision: false,
+    region: "ap-south-1",
+    contextWindow: "32K",
+    description: "Native speech-to-text model in ap-south-1 for Indic/Hinglish ambient OPD audio transcription",
   },
   "qwen.qwen3-235b-a22b-2507-v1:0": {
     id: "qwen.qwen3-235b-a22b-2507-v1:0",
@@ -358,15 +394,19 @@ export function listBedrockCatalogModels() {
     tier: m.tier,
     provider: m.id.startsWith("global.amazon.") || m.id.startsWith("apac.amazon.")
       ? "Amazon"
-      : m.id.startsWith("qwen.")
-        ? "Qwen"
-        : m.id.startsWith("mistral.")
-          ? "Mistral"
-          : m.id.startsWith("deepseek.")
-            ? "DeepSeek"
-            : m.id.startsWith("openai.")
-              ? "OpenAI"
-              : "Google",
+      : m.id.startsWith("global.anthropic.") || m.id.startsWith("anthropic.")
+        ? "Anthropic"
+        : m.id.startsWith("moonshotai.")
+          ? "Moonshot"
+          : m.id.startsWith("qwen.")
+            ? "Qwen"
+            : m.id.startsWith("mistral.")
+              ? "Mistral"
+              : m.id.startsWith("deepseek.")
+                ? "DeepSeek"
+                : m.id.startsWith("openai.")
+                  ? "OpenAI"
+                  : "Google",
     region: m.region,
     contextWindow: m.contextWindow,
     supportsVision: m.supportsVision,

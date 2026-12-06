@@ -175,6 +175,7 @@ export async function reconcileDualModelConsensus(
     clinicalContext?: string;
     skipBedrock?: boolean;
     skipNim?: boolean;
+    bedrockModelId?: string;
   },
 ): Promise<DualModelConsensusReport> {
   const observations: ConsensusObservation[] = [];
@@ -292,9 +293,9 @@ OUTPUT RULES:
     return fmt !== null && typeof file.base64Data === "string" && file.base64Data.length > 0 && file.base64Data.length <= 2_500_000;
   });
 
-  const bedrockModelId = firstVisionImage
-    ? BEDROCK_MODELS.QWEN3_VL_235B
-    : BEDROCK_MODELS.AMAZON_ERGO;
+  const bedrockModelId =
+    options?.bedrockModelId ||
+    (firstVisionImage ? BEDROCK_MODELS.QWEN3_VL_235B : BEDROCK_MODELS.AMAZON_ERGO);
 
   const bedrockUserContent: BedrockMessageContent[] = [{ text: auditPrompt }];
   if (firstVisionImage) {
@@ -326,24 +327,48 @@ OUTPUT RULES:
       }
     : { role: "user", content: auditPrompt };
 
-  // Parallel Invocations: AWS Bedrock Mumbai (Ergo-1.0 / Qwen3-VL-235B) + NVIDIA NIM (Super-VL / Lightning)
-  const promises: [Promise<any> | null, Promise<any> | null] = [
-    skipBedrockEffective
-      ? null
-      : converseBedrock({
-          modelId: bedrockModelId,
-          systemPrompt: verificationSystemPrompt,
-          messages: [
-            {
-              role: "user",
-              content: bedrockUserContent,
-            },
-          ],
-          inferenceConfig: {
-            maxTokens: 4096,
-            ...(bedrockModelId === BEDROCK_MODELS.AMAZON_ERGO ? {} : { temperature: 0.05 }),
+  let effectiveBedrockModelId = bedrockModelId;
+  const invokeBedrockWithResilience = async () => {
+    try {
+      return await converseBedrock({
+        modelId: bedrockModelId,
+        systemPrompt: verificationSystemPrompt,
+        messages: [
+          {
+            role: "user",
+            content: bedrockUserContent,
           },
-        }),
+        ],
+        inferenceConfig: {
+          maxTokens: 4096,
+          ...(bedrockModelId === BEDROCK_MODELS.AMAZON_ERGO ? {} : { temperature: 0.05 }),
+        },
+      });
+    } catch (primaryErr) {
+      if (bedrockModelId === BEDROCK_MODELS.CLAUDE_SONNET_4_6) {
+        throw primaryErr;
+      }
+      effectiveBedrockModelId = BEDROCK_MODELS.CLAUDE_SONNET_4_6;
+      return await converseBedrock({
+        modelId: BEDROCK_MODELS.CLAUDE_SONNET_4_6,
+        systemPrompt: verificationSystemPrompt,
+        messages: [
+          {
+            role: "user",
+            content: bedrockUserContent,
+          },
+        ],
+        inferenceConfig: {
+          maxTokens: 4096,
+          temperature: 0.05,
+        },
+      });
+    }
+  };
+
+  // Parallel Invocations: AWS Bedrock Mumbai (Ergo-1.0 / Qwen3-VL-235B -> Claude Sonnet 4.6 fallback) + NVIDIA NIM (Super-VL / Lightning)
+  const promises: [Promise<any> | null, Promise<any> | null] = [
+    skipBedrockEffective ? null : invokeBedrockWithResilience(),
     skipNimEffective
       ? null
       : converseNim({
@@ -554,7 +579,14 @@ OUTPUT RULES:
       ? "FULL_CONSENSUS"
       : "HIGH_CONSENSUS";
 
-  const bedrockLabel = firstVisionImage ? "AWS Qwen3-VL 235B (Mumbai)" : "AWS Amazon Ergo 1.0 (Mumbai)";
+  const bedrockLabel =
+    effectiveBedrockModelId === BEDROCK_MODELS.CLAUDE_SONNET_4_6
+      ? "AWS Claude Sonnet 4.6 (Bedrock)"
+      : effectiveBedrockModelId === BEDROCK_MODELS.KIMI_K2_5
+        ? "AWS Kimi K2.5 Vision (Mumbai)"
+        : firstVisionImage
+          ? "AWS Qwen3-VL 235B (Mumbai)"
+          : "AWS Amazon Ergo 1.0 (Mumbai)";
   const nimLabel = firstVisionImage ? "NVIDIA Nemotron 3.5 Super VL 120B" : "NVIDIA Nemotron 3.5 Lightning 30B";
   let engineLabel = "Gemini 4 Hydrogen & Gemini 4 Argon Dual-Tier Verification (Google Cloud Vertex AI)";
   if (hasBedrock && hasNim) {

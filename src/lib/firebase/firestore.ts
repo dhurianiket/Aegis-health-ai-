@@ -28,6 +28,7 @@ import {
   ReportHistoryEntry,
 } from "../../types/medical";
 import { WearableBiometrics } from "../../types/wearables";
+import type { HomeVitalSummary } from "../../types/ai";
 
 // Error handling helper as per Firebase integration instructions
 enum OperationType {
@@ -190,6 +191,28 @@ export async function getMedications(userId: string, profileId?: string) {
     return docs;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, pathString);
+  }
+}
+
+export async function getHomeVitals(
+  userId: string,
+  profileId?: string,
+  maxItems = 7,
+): Promise<HomeVitalSummary[]> {
+  if (!userId) return [];
+  const targetProfileId = profileId || "Myself";
+  try {
+    const q = query(
+      collection(db, "users", userId, "profiles", targetProfileId, "homeVitals"),
+      orderBy("recordedAt", "desc"),
+      limit(maxItems),
+    );
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(
+      (d) => ({ id: d.id, ...(d.data() as Omit<HomeVitalSummary, "id">) }),
+    );
+  } catch {
+    return [];
   }
 }
 

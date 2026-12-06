@@ -26,6 +26,7 @@ export const ALLOWED_AUDIO_MIME_TYPES = new Set([
 
 export const TRANSCRIBE_PRIMARY_MODEL = "gemini-3.5-transcribe";
 export const TRANSCRIBE_FALLBACK_MODEL = "gemini-3.8-flash";
+export const TRANSCRIBE_BEDROCK_FALLBACK_MODEL = "mistral.voxtral-small-24b-2507";
 
 export interface ValidatedAudioTranscribePayload {
   audioBase64: string;
@@ -255,4 +256,120 @@ export async function transcribeAudioWithVertex(params: {
     payload: params.payload,
     signal: params.signal,
   });
+}
+
+function mapMimeToBedrockAudioFormat(mimeType: string): string | null {
+  switch (mimeType) {
+    case "audio/mpeg":
+      return "mp3";
+    case "audio/wav":
+      return "wav";
+    case "audio/ogg":
+      return "ogg";
+    case "audio/flac":
+      return "flac";
+    case "audio/mp4":
+      return "mp4";
+    case "audio/webm":
+      return "webm";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Fallback clinical audio transcription via AWS Bedrock Mumbai (`mistral.voxtral-small-24b-2507`)
+ * using native Bedrock Converse `audio` content blocks when Vertex audio transcription fails.
+ */
+export async function transcribeAudioWithBedrockVoxtral(params: {
+  apiKey: string;
+  region?: string;
+  payload: ValidatedAudioTranscribePayload;
+  signal?: AbortSignal;
+}): Promise<VertexAudioTranscribeResult | VertexAudioTranscribeError> {
+  const format = mapMimeToBedrockAudioFormat(params.payload.mimeType);
+  if (!format) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Unsupported audio format for Bedrock Voxtral fallback: ${params.payload.mimeType}`,
+    };
+  }
+
+  const region = (params.region || "ap-south-1").trim();
+  if (!/^[a-z]{2}-[a-z]+-\d+$/.test(region)) {
+    return { ok: false, status: 500, error: "Invalid Bedrock region" };
+  }
+
+  const hintClause = params.payload.languageHint
+    ? ` Expected language(s): ${params.payload.languageHint}.`
+    : " Languages may include Hindi, Marathi, Tamil, Telugu, English, or code-mixed Hinglish.";
+  const promptText =
+    "Transcribe this Indian clinical consultation recording verbatim. Preserve exact spoken symptom terms, numbers, vitals, dosages, and Indian medicine brand names without diagnosing or adding commentary. Output only the clean verbatim transcript text." +
+    hintClause;
+
+  const endpoint = `https://bedrock-runtime.${region}.amazonaws.com/model/${encodeURIComponent(TRANSCRIBE_BEDROCK_FALLBACK_MODEL)}/converse`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${params.apiKey}`,
+    },
+    body: JSON.stringify({
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              audio: {
+                format,
+                source: { bytes: params.payload.audioBase64 },
+              },
+            },
+            { text: promptText },
+          ],
+        },
+      ],
+      inferenceConfig: {
+        maxTokens: 4096,
+        temperature: 0,
+      },
+    }),
+    signal: params.signal,
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    return {
+      ok: false,
+      status: response.status,
+      error: errText.slice(0, 300) || `Bedrock Voxtral transcribe failed (${response.status})`,
+    };
+  }
+
+  const parsed = (await response.json()) as {
+    output?: { message?: { content?: Array<{ text?: string }> } };
+    usage?: Record<string, unknown>;
+  };
+
+  const parts = parsed.output?.message?.content || [];
+  const transcript = parts
+    .map((p) => (typeof p?.text === "string" ? p.text : ""))
+    .join("")
+    .trim();
+
+  if (!transcript) {
+    return {
+      ok: false,
+      status: 502,
+      error: "Bedrock Voxtral returned an empty audio transcript",
+    };
+  }
+
+  return {
+    ok: true,
+    transcript,
+    modelUsed: TRANSCRIBE_BEDROCK_FALLBACK_MODEL,
+    usageMetadata: parsed.usage,
+  };
 }

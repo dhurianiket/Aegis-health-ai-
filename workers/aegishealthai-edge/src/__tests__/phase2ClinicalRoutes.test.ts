@@ -326,4 +326,157 @@ describe("Phase 2 Edge Routes: Audio Transcribe, PHI De-ID, Comprehend Medical &
     expect(malformed.ok).toBe(false);
     expect(Date.now() - t0).toBeLessThan(250);
   });
+
+  it("POST /api/audio/transcribe falls back to AWS Bedrock Mumbai Voxtral 24B when Vertex fails with 503", async () => {
+    const envWithBedrock: Env = {
+      ...testEnv,
+      BEDROCK_API_KEY: "synthetic-bedrock-key-for-voxtral-test",
+      BEDROCK_REGION: "ap-south-1",
+    };
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const parsedUrl = new URL(url);
+      if (url === GOOGLE_JWKS_URL) {
+        return new Response(JSON.stringify(signer.jwks), { status: 200 });
+      }
+      if (parsedUrl.hostname === "oauth2.googleapis.com" && parsedUrl.pathname === "/token") {
+        return new Response(JSON.stringify({ access_token: "gcp-tok", expires_in: 3600 }), { status: 200 });
+      }
+      if (parsedUrl.hostname === "aiplatform.googleapis.com") {
+        return new Response("Vertex temporarily overloaded", { status: 503 });
+      }
+      if (
+        parsedUrl.hostname === "bedrock-runtime.ap-south-1.amazonaws.com" &&
+        parsedUrl.pathname.includes("mistral.voxtral-small-24b-2507")
+      ) {
+        return new Response(
+          JSON.stringify({
+            output: {
+              message: {
+                content: [{ text: "Mera BP aaj subah 142/88 tha." }],
+              },
+            },
+            usage: { inputTokens: 120, outputTokens: 14, totalTokens: 134 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const res = await worker.fetch(
+      new Request("https://api.example.test/api/audio/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({
+          audioBase64: "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=",
+          mimeType: "audio/wav",
+          languageHint: "Hindi",
+        }),
+      }),
+      envWithBedrock,
+      {},
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { transcript: string; modelUsed: string; provider: string };
+    expect(json.transcript).toBe("Mera BP aaj subah 142/88 tha.");
+    expect(json.modelUsed).toBe("mistral.voxtral-small-24b-2507");
+    expect(json.provider).toBe("aws-bedrock-voxtral");
+  });
+
+  it("GET /api/dicom/studies/:uid/rendered enforces Zero-IDOR 404 and returns WADO-RS base64 JPEG for owner", async () => {
+    const dicomEnv: Env = {
+      ...testEnv,
+      HEALTHCARE_DATASET_ID: "aegis-health-india",
+      HEALTHCARE_FHIR_STORE_ID: "aegis-fhir-r4",
+      HEALTHCARE_DICOM_STORE_ID: "aegis-dicom-store",
+    };
+
+    const ownedStudyUid = "1.2.840.10008.5.1.4.1.1.1";
+    const foreignStudyUid = "1.2.840.99999.7.7";
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const parsedUrl = new URL(url);
+      if (url === GOOGLE_JWKS_URL) {
+        return new Response(JSON.stringify(signer.jwks), { status: 200 });
+      }
+      if (parsedUrl.hostname === "oauth2.googleapis.com" && parsedUrl.pathname === "/token") {
+        return new Response(JSON.stringify({ access_token: "gcp-tok", expires_in: 3600 }), { status: 200 });
+      }
+      if (parsedUrl.pathname.includes("/fhir/DocumentReference")) {
+        const subjectMatch = parsedUrl.searchParams.get("subject") || "";
+        return new Response(
+          JSON.stringify({
+            resourceType: "Bundle",
+            entry: [
+              {
+                resource: {
+                  resourceType: "DocumentReference",
+                  id: "owned-doc-1",
+                  subject: { reference: subjectMatch },
+                  type: {
+                    coding: [{ system: "https://aegishealthai.co.in/fhir/doc-type", code: "dicom-study" }],
+                    text: "CR",
+                  },
+                  masterIdentifier: { system: "urn:dicom:uid", value: `urn:oid:${ownedStudyUid}` },
+                  description: "Chest PA",
+                  content: [{ attachment: { title: "chest.dcm" } }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/fhir+json" } },
+        );
+      }
+      if (parsedUrl.pathname.endsWith(`/studies/${ownedStudyUid}/metadata`)) {
+        return new Response(
+          JSON.stringify([
+            {
+              "0020000E": { vr: "UI", Value: ["1.2.840.10.1"] },
+              "00080018": { vr: "UI", Value: ["1.2.840.10.2"] },
+              "00080060": { vr: "CS", Value: ["CR"] },
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/dicom+json" } },
+        );
+      }
+      if (parsedUrl.pathname.endsWith("/instances/1.2.840.10.2/rendered")) {
+        return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), {
+          status: 200,
+          headers: { "Content-Type": "image/jpeg" },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    // Zero-IDOR check for foreign study
+    const idorRes = await worker.fetch(
+      new Request(`https://api.example.test/api/dicom/studies/${foreignStudyUid}/rendered`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${idToken}` },
+      }),
+      dicomEnv,
+      {},
+    );
+    expect(idorRes.status).toBe(404);
+
+    // Owner check receives base64 JPEG
+    const okRes = await worker.fetch(
+      new Request(`https://api.example.test/api/dicom/studies/${ownedStudyUid}/rendered`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${idToken}` },
+      }),
+      dicomEnv,
+      {},
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get("Cache-Control")).toContain("no-store");
+    const json = (await okRes.json()) as { imageBase64: string; mimeType: string; modality: string };
+    expect(json.mimeType).toBe("image/jpeg");
+    expect(json.modality).toBe("CR");
+    expect(json.imageBase64).toBe("/9j/4AAQ");
+  });
 });

@@ -468,3 +468,46 @@ export function summarizeDicomStudyMetadata(
     ...(columns !== undefined ? { columns } : {}),
   };
 }
+
+/**
+ * Extracts the first valid SeriesInstanceUID and SOPInstanceUID from a DICOM JSON metadata array
+ * for WADO-RS rendered frame retrieval.
+ */
+export function extractFirstInstanceFromDicomMetadata(
+  dicomJson: unknown,
+): { seriesInstanceUid: string; sopInstanceUid: string; modality?: string } | null {
+  if (!Array.isArray(dicomJson)) return null;
+  for (const item of dicomJson) {
+    if (!isPlainObject(item)) continue;
+    const readStr = (tag: string): string | undefined => {
+      const t = item[tag];
+      if (!isPlainObject(t) || !Array.isArray(t.Value) || t.Value.length === 0) return undefined;
+      const v = t.Value[0];
+      return typeof v === "string" ? v.trim() : undefined;
+    };
+    const seriesUid = readStr("0020000E");
+    const sopUid = readStr("00080018");
+    const modality = readStr("00080060");
+    if (isValidDicomUid(seriesUid) && isValidDicomUid(sopUid)) {
+      return {
+        seriesInstanceUid: seriesUid,
+        sopInstanceUid: sopUid,
+        ...(modality ? { modality: modality.slice(0, 16) } : {}),
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Safely encodes a Uint8Array to base64 in 32 KiB chunks to prevent call-stack overflow on large DICOM frames.
+ */
+export function uint8ArrayToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.byteLength; i += chunkSize) {
+    const chunk = bytes.subarray(i, Math.min(i + chunkSize, bytes.byteLength));
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}

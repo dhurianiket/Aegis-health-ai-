@@ -9,17 +9,38 @@ import {
   Upload,
   Eye,
   AlertCircle,
+  Image as ImageIcon,
+  Sparkles,
+  ScanSearch,
+  X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import {
   deleteCloudDicomStudy,
   fileToDicomBase64,
+  getCloudDicomRenderedFrame,
   getCloudDicomStudyMetadata,
   listCloudDicomStudies,
   uploadCloudDicomStudy,
   type CloudDicomMetadataResponse,
+  type CloudDicomRenderedResponse,
   type CloudDicomStudy,
 } from "../../services/clinical/cloudDicomService";
+import {
+  invokeMedGemmaAudit,
+  triageMedicalImageWithMedSigLip,
+  type MedGemmaAuditResponse,
+  type MedSigLipTriageResponse,
+} from "../../services/ai/haiDefService";
+
+function mapDicomModalityToSigLip(
+  modality?: string,
+): "chest_xray" | "dermatology" | "ecg_strip" | "general" {
+  const m = (modality || "").trim().toUpperCase();
+  if (m === "CR" || m === "DX" || m === "XR") return "chest_xray";
+  if (m === "ECG" || m === "EKG") return "ecg_strip";
+  return "general";
+}
 
 export default function DicomStudyVaultPanel() {
   const { user } = useAuth();
@@ -29,6 +50,12 @@ export default function DicomStudyVaultPanel() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedMeta, setSelectedMeta] = useState<CloudDicomMetadataResponse | null>(null);
+  const [renderedFrame, setRenderedFrame] = useState<CloudDicomRenderedResponse | null>(null);
+  const [loadingRenderUid, setLoadingRenderUid] = useState<string | null>(null);
+  const [triageLoading, setTriageLoading] = useState(false);
+  const [medgemmaLoading, setMedgemmaLoading] = useState(false);
+  const [siglipResult, setSiglipResult] = useState<MedSigLipTriageResponse | null>(null);
+  const [medgemmaResult, setMedgemmaResult] = useState<MedGemmaAuditResponse | null>(null);
   const [modalityHint, setModalityHint] = useState("CR");
   const [descHint, setDescHint] = useState("");
 
@@ -98,6 +125,62 @@ export default function DicomStudyVaultPanel() {
     }
   };
 
+  const handleRenderPreview = async (studyUid: string) => {
+    setError(null);
+    setLoadingRenderUid(studyUid);
+    setSiglipResult(null);
+    setMedgemmaResult(null);
+    try {
+      const frame = await getCloudDicomRenderedFrame(studyUid);
+      setRenderedFrame(frame);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to render DICOM image frame via WADO-RS.");
+    } finally {
+      setLoadingRenderUid(null);
+    }
+  };
+
+  const handleRunSigLipOnDicom = async () => {
+    if (!renderedFrame) return;
+    setError(null);
+    setTriageLoading(true);
+    try {
+      const res = await triageMedicalImageWithMedSigLip({
+        imageBase64: renderedFrame.imageBase64,
+        modality: mapDicomModalityToSigLip(renderedFrame.modality),
+      });
+      setSiglipResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "MedSigLIP-448 visual triage failed.");
+    } finally {
+      setTriageLoading(false);
+    }
+  };
+
+  const handleRunMedGemmaOnDicom = async () => {
+    if (!renderedFrame) return;
+    setError(null);
+    setMedgemmaLoading(true);
+    try {
+      const res = await invokeMedGemmaAudit({
+        mode: "imaging_triage",
+        imageBase64: renderedFrame.imageBase64,
+        imageMimeType: renderedFrame.mimeType,
+        messages: [
+          {
+            role: "user",
+            content: `Review this rendered DICOM (${renderedFrame.modality}) radiology frame and provide a clear, non-diagnostic educational visual summary plus 3 questions the patient should ask their radiologist or physician.`,
+          },
+        ],
+      });
+      setMedgemmaResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "MedGemma 2 E4B imaging review failed.");
+    } finally {
+      setMedgemmaLoading(false);
+    }
+  };
+
   const handleDeleteStudy = async (studyUid: string) => {
     setError(null);
     setNotice(null);
@@ -106,6 +189,11 @@ export default function DicomStudyVaultPanel() {
       setStudies((prev) => prev.filter((s) => s.studyInstanceUid !== studyUid));
       if (selectedMeta?.studyInstanceUid === studyUid) {
         setSelectedMeta(null);
+      }
+      if (renderedFrame?.studyInstanceUid === studyUid) {
+        setRenderedFrame(null);
+        setSiglipResult(null);
+        setMedgemmaResult(null);
       }
       setNotice("DICOM study permanently erased from Mumbai Cloud Healthcare & FHIR ownership index (DPDP Sec 12).");
     } catch (err) {
@@ -253,7 +341,21 @@ export default function DicomStudyVaultPanel() {
                   UID: {study.studyInstanceUid} · {study.fileName}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  data-testid={`dicom-preview-btn-${study.studyInstanceUid}`}
+                  onClick={() => void handleRenderPreview(study.studyInstanceUid)}
+                  disabled={loadingRenderUid === study.studyInstanceUid}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600/15 border border-sky-500/35 text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-600/25 disabled:opacity-50"
+                >
+                  {loadingRenderUid === study.studyInstanceUid ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ImageIcon className="w-3.5 h-3.5" />
+                  )}
+                  Preview &amp; AI
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleInspectMetadata(study.studyInstanceUid)}
@@ -271,6 +373,127 @@ export default function DicomStudyVaultPanel() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {renderedFrame && (
+        <div
+          data-testid="dicom-rendered-viewer"
+          className="rounded-2xl border border-sky-500/35 bg-[var(--color-bg)] p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-sky-700 dark:text-sky-300">
+                WADO-RS Rendered Frame ({renderedFrame.modality} · {renderedFrame.region})
+              </p>
+              <p className="text-[11px] font-mono text-[var(--color-text-muted)]">
+                SOP UID: {renderedFrame.sopInstanceUid} · {(renderedFrame.byteLength / 1024).toFixed(1)} KB
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close DICOM preview"
+              onClick={() => {
+                setRenderedFrame(null);
+                setSiglipResult(null);
+                setMedgemmaResult(null);
+              }}
+              className="p-1.5 rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+            <div className="md:col-span-5 rounded-xl overflow-hidden border border-[var(--color-border)] bg-black flex items-center justify-center">
+              <img
+                src={`data:${renderedFrame.mimeType};base64,${renderedFrame.imageBase64}`}
+                alt={`Rendered DICOM ${renderedFrame.modality} preview`}
+                className="max-h-64 w-auto object-contain"
+              />
+            </div>
+            <div className="md:col-span-7 space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="dicom-siglip-btn"
+                  onClick={() => void handleRunSigLipOnDicom()}
+                  disabled={triageLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold disabled:opacity-50 transition-colors"
+                >
+                  {triageLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ScanSearch className="w-3.5 h-3.5" />
+                  )}
+                  MedSigLIP-448 Triage
+                </button>
+                <button
+                  type="button"
+                  data-testid="dicom-medgemma-btn"
+                  onClick={() => void handleRunMedGemmaOnDicom()}
+                  disabled={medgemmaLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50 transition-colors"
+                >
+                  {medgemmaLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  MedGemma 2 E4B Review
+                </button>
+              </div>
+
+              {siglipResult && (
+                <div
+                  data-testid="dicom-siglip-result"
+                  className="rounded-xl border border-teal-500/30 bg-teal-500/5 p-3 space-y-2 text-xs"
+                >
+                  <p className="font-bold text-teal-700 dark:text-teal-300">
+                    MedSigLIP-448 Visual Triage ({siglipResult.modality})
+                  </p>
+                  <div className="space-y-1.5">
+                    {(siglipResult.findings || []).slice(0, 4).map((f) => (
+                      <div key={f.label} className="space-y-0.5">
+                        <div className="flex justify-between gap-2 text-[11px]">
+                          <span className="text-[var(--color-text)] truncate">{f.label}</span>
+                          <span className="font-mono font-bold text-teal-600 dark:text-teal-300">
+                            {Math.round(f.score * 100)}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-[var(--color-border)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-teal-500"
+                            style={{ width: `${Math.min(100, Math.max(2, Math.round(f.score * 100)))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-[var(--color-text-muted)]">
+                    {siglipResult.disclaimer || "Zero-shot visual triage indicator only — NOT a radiology diagnosis. Review with a licensed specialist."}
+                  </p>
+                </div>
+              )}
+
+              {medgemmaResult && (
+                <div
+                  data-testid="dicom-medgemma-result"
+                  className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-1.5 text-xs"
+                >
+                  <p className="font-bold text-indigo-700 dark:text-indigo-300">
+                    MedGemma 2 E4B Educational Imaging Review
+                  </p>
+                  <p className="whitespace-pre-wrap text-[var(--color-text)] leading-relaxed">
+                    {medgemmaResult.text}
+                  </p>
+                  <p className="text-[10px] text-[var(--color-text-muted)]">
+                    {medgemmaResult.disclaimer || "Educational synthesis only — confirm all radiology findings with a Registered Medical Practitioner (RMP)."}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

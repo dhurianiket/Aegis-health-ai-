@@ -1,3 +1,4 @@
+import * as firestoreApi from "../../lib/firebase/firestore";
 import {
   getLabHistory,
   getMedications,
@@ -13,6 +14,7 @@ import {
   SpecialistConsultation,
   ClinicalReferral,
   CoachSessionSummary,
+  HomeVitalSummary,
   SpecialistId,
 } from "../../types/ai";
 import { UserProfile, MedicalDocument } from "../../types/medical";
@@ -34,6 +36,20 @@ export const getPatientContext = async (
   const profileId = profile?.id === "Myself" ? undefined : profile?.id;
   const targetProfileId = profile?.id || "Myself";
 
+  const fetchHomeVitalsSafe = (): Promise<HomeVitalSummary[]> => {
+    try {
+      const fn = (firestoreApi as Record<string, unknown>).getHomeVitals;
+      if (typeof fn === "function") {
+        return Promise.resolve((fn as (u: string, p?: string, m?: number) => Promise<HomeVitalSummary[]>)(userId, targetProfileId, 7)).catch(
+          () => [] as HomeVitalSummary[],
+        );
+      }
+    } catch {
+      // Partial test mocks of firestore may omit getHomeVitals
+    }
+    return Promise.resolve([] as HomeVitalSummary[]);
+  };
+
   const [
     labHistory,
     medications,
@@ -42,6 +58,7 @@ export const getPatientContext = async (
     specialistChats,
     coachMessages,
     activeReferrals,
+    homeVitals,
   ] = await Promise.all([
     getLabHistory(userId, undefined, profileId),
     getMedications(userId, profileId),
@@ -50,6 +67,7 @@ export const getPatientContext = async (
     getAllSpecialistChats(userId, targetProfileId),
     getCoachChat(userId, targetProfileId),
     getActiveReferrals(userId, targetProfileId),
+    fetchHomeVitalsSafe(),
   ]);
 
   // Extract from documents if possible
@@ -194,6 +212,7 @@ export const getPatientContext = async (
     },
     clinicalNotes: profile?.clinicalNotes,
     wearableTelemetry,
+    homeVitals: homeVitals || [],
     specialistConsultations,
     coachSummary,
     activeReferrals: activeReferrals || [],
@@ -225,6 +244,7 @@ export const formatContextForPrompt = (context: any, options: FormatContextOptio
     demographics,
     clinicalNotes,
     wearableTelemetry,
+    homeVitals,
     specialistConsultations,
     coachSummary,
     activeReferrals,
@@ -262,6 +282,35 @@ export const formatContextForPrompt = (context: any, options: FormatContextOptio
     if (wearableTelemetry.sleep) {
       prompt += `- Sleep: Score ${wearableTelemetry.sleep.sleepScore}/100 | Deep: ${wearableTelemetry.sleep.deepMinutes}m, REM: ${wearableTelemetry.sleep.remMinutes}m, Light: ${wearableTelemetry.sleep.lightMinutes}m\n`;
     }
+    prompt += `\n`;
+  }
+
+  if (Array.isArray(homeVitals) && homeVitals.length > 0) {
+    prompt += `RECENT HOME VITALS & MEDICATION CHECK-INS (PATIENT SELF-LOGGED):\n`;
+    homeVitals.slice(0, 7).forEach((entry: HomeVitalSummary) => {
+      const parsedDate = entry.recordedAt ? parseSafeTimestamp(entry.recordedAt as any) : null;
+      const labelDate = parsedDate ? parsedDate.toISOString().split("T")[0] : "Recent";
+      const metrics: string[] = [];
+      if (entry.systolicMmHg !== undefined || entry.diastolicMmHg !== undefined) {
+        metrics.push(`BP ${entry.systolicMmHg ?? "?"}/${entry.diastolicMmHg ?? "?"} mmHg`);
+      }
+      if (entry.bloodGlucoseMgDl !== undefined) {
+        const ctx = entry.glucoseContext ? ` (${entry.glucoseContext})` : "";
+        metrics.push(`Sugar ${entry.bloodGlucoseMgDl} mg/dL${ctx}`);
+      }
+      if (entry.spo2Percent !== undefined) {
+        metrics.push(`SpO2 ${entry.spo2Percent}%`);
+      }
+      if (entry.weightKg !== undefined) {
+        metrics.push(`Weight ${entry.weightKg} kg`);
+      }
+      metrics.push(`Meds taken: ${entry.medsTaken ? "Yes" : "No"}`);
+      if (entry.symptomTag) {
+        metrics.push(`Symptom: ${entry.symptomTag}`);
+      }
+      const urgentSuffix = entry.urgentAlertTriggered ? " [URGENT THRESHOLD FLAGGED]" : "";
+      prompt += `- ${labelDate}: ${metrics.join(" | ")}${urgentSuffix}\n`;
+    });
     prompt += `\n`;
   }
 

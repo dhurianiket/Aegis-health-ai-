@@ -28,6 +28,8 @@ import { RegionalAudioPlayer } from "../Common/RegionalAudioPlayer";
 import { exportOpdConsultationPdf } from "../../services/export/opdConsultationPdfService";
 import { parseSafeTimestamp } from "../../utils/dateUtils";
 import { LabBookingModal } from "./LabBookingModal";
+import { auth, getHomeVitals } from "../../lib/firebase/firestore";
+import type { HomeVitalSummary } from "../../types/ai";
 
 export interface SBARStructuredInput {
   situation?: string;
@@ -43,6 +45,7 @@ export interface SBARPreviewProps {
   isLoading?: boolean;
   error?: string | null;
   patientProfile?: any;
+  homeVitals?: HomeVitalSummary[];
 }
 
 /**
@@ -188,6 +191,7 @@ export const SBARPreview: React.FC<SBARPreviewProps> = ({
   isLoading,
   error,
   patientProfile,
+  homeVitals: propHomeVitals,
 }) => {
   const sbar = useMemo(() => normalizeSbarInput(rawSbar), [rawSbar]);
   const [activeTab, setActiveTab] = useState<"doctor" | "patient" | "combined">("doctor");
@@ -198,6 +202,25 @@ export const SBARPreview: React.FC<SBARPreviewProps> = ({
   const [exportSuccess, setExportSuccess] = useState(false);
   const [fhirExportSuccess, setFhirExportSuccess] = useState(false);
   const [isLabModalOpen, setIsLabModalOpen] = useState(false);
+  const [fetchedHomeVitals, setFetchedHomeVitals] = useState<HomeVitalSummary[]>([]);
+
+  useEffect(() => {
+    if (!isOpen || propHomeVitals !== undefined) return;
+    const uid = auth?.currentUser?.uid;
+    if (!uid || typeof getHomeVitals !== "function") return;
+    let active = true;
+    const targetProfileId = patientProfile?.id || "Myself";
+    getHomeVitals(uid, targetProfileId, 5)
+      .then((rows) => {
+        if (active && Array.isArray(rows)) setFetchedHomeVitals(rows);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, propHomeVitals, patientProfile?.id]);
+
+  const effectiveHomeVitals = propHomeVitals ?? fetchedHomeVitals;
 
   // Smooth, non-repeating percentage completion counter
   useEffect(() => {
@@ -294,11 +317,53 @@ export const SBARPreview: React.FC<SBARPreviewProps> = ({
     if (!sbar) return;
     setIsOpdExporting(true);
     try {
+      const opdVitals: { name: string; value: string; unit?: string; status?: string }[] = [];
+      const latestBp = effectiveHomeVitals.find((v) => v.systolicMmHg !== undefined);
+      if (latestBp) {
+        const highBp = (latestBp.systolicMmHg ?? 0) >= 140 || (latestBp.diastolicMmHg ?? 0) >= 90;
+        const crisisBp = (latestBp.systolicMmHg ?? 0) >= 180 || (latestBp.diastolicMmHg ?? 0) >= 120;
+        opdVitals.push({
+          name: "Home Blood Pressure",
+          value: `${latestBp.systolicMmHg}/${latestBp.diastolicMmHg ?? "—"}`,
+          unit: "mmHg",
+          status: crisisBp ? "CRITICAL" : highBp ? "HIGH" : "NORMAL",
+        });
+      }
+      const latestGlu = effectiveHomeVitals.find((v) => v.bloodGlucoseMgDl !== undefined);
+      if (latestGlu && latestGlu.bloodGlucoseMgDl !== undefined) {
+        const glu = latestGlu.bloodGlucoseMgDl;
+        opdVitals.push({
+          name: `Home Sugar (${latestGlu.glucoseContext || "log"})`,
+          value: String(glu),
+          unit: "mg/dL",
+          status: glu < 55 || glu > 400 ? "CRITICAL" : glu >= 140 ? "HIGH" : glu < 70 ? "LOW" : "NORMAL",
+        });
+      }
+      const latestSpo2 = effectiveHomeVitals.find((v) => v.spo2Percent !== undefined);
+      if (latestSpo2 && latestSpo2.spo2Percent !== undefined) {
+        opdVitals.push({
+          name: "Home SpO2",
+          value: String(latestSpo2.spo2Percent),
+          unit: "%",
+          status: latestSpo2.spo2Percent < 90 ? "CRITICAL" : latestSpo2.spo2Percent < 95 ? "LOW" : "NORMAL",
+        });
+      }
+      const latestWt = effectiveHomeVitals.find((v) => v.weightKg !== undefined);
+      if (latestWt && latestWt.weightKg !== undefined) {
+        opdVitals.push({
+          name: "Home Weight",
+          value: String(latestWt.weightKg),
+          unit: "kg",
+          status: "NORMAL",
+        });
+      }
+
       await exportOpdConsultationPdf({
         patientName,
         age: patientAge,
         gender: patientGender,
         abhaId,
+        ...(opdVitals.length > 0 ? { vitals: opdVitals } : {}),
         sbarSummary: parsedSections?.situation ? `SITUATION:\n${parsedSections.situation}\n\nASSESSMENT:\n${parsedSections.assessment || ''}\n\nRECOMMENDATION:\n${parsedSections.recommendation || ''}` : sbar,
       });
       setExportSuccess(true);
@@ -546,6 +611,57 @@ export const SBARPreview: React.FC<SBARPreviewProps> = ({
                   {/* Tab 1: Doctor SBAR Handover View */}
                   {activeTab === "doctor" && (
                     <div className="space-y-4 animate-in fade-in duration-300">
+                      {effectiveHomeVitals.length > 0 && (
+                        <div
+                          data-testid="sbar-home-vitals-strip"
+                          className="bg-teal-500/10 border border-teal-500/30 rounded-2xl p-4 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-xs font-black uppercase tracking-wider text-teal-600 dark:text-teal-300 flex items-center gap-1.5">
+                              <Activity className="w-3.5 h-3.5" />
+                              Recent Home Vitals (Last {effectiveHomeVitals.length} Check-Ins — Included in OPD PDF)
+                            </h4>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            {effectiveHomeVitals.slice(0, 4).map((v) => (
+                              <div
+                                key={v.id}
+                                className={`rounded-xl border px-3 py-2 flex flex-wrap items-center gap-2 ${
+                                  v.urgentAlertTriggered
+                                    ? "border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-200"
+                                    : "border-teal-500/20 bg-surface/70 text-theme"
+                                }`}
+                              >
+                                {v.systolicMmHg !== undefined && (
+                                  <span className="font-mono font-bold">
+                                    BP {v.systolicMmHg}/{v.diastolicMmHg ?? "—"}
+                                  </span>
+                                )}
+                                {v.bloodGlucoseMgDl !== undefined && (
+                                  <span className="font-mono">
+                                    Sugar {v.bloodGlucoseMgDl} mg/dL
+                                  </span>
+                                )}
+                                {v.spo2Percent !== undefined && (
+                                  <span className="font-mono">SpO2 {v.spo2Percent}%</span>
+                                )}
+                                {v.weightKg !== undefined && (
+                                  <span className="font-mono">{v.weightKg} kg</span>
+                                )}
+                                <span className="text-[11px] opacity-80">
+                                  · Meds: {v.medsTaken ? "Yes" : "No"}
+                                </span>
+                                {v.urgentAlertTriggered && (
+                                  <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                                    Urgent Flag
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       {/* S: Situation */}
                       <div className="bg-surface/60 border border-blue-500/25 rounded-2xl p-5 shadow-xs">
                         <div className="flex items-center gap-2 mb-2.5">

@@ -33,8 +33,14 @@ export const BEDROCK_MANTLE_MODELS = {
   AMAZON_ERGO: BEDROCK_VERIFIED_MODELS.AMAZON_ERGO,
   /** 235B Vision-Language Model in Mumbai for Scanned Lab Reports & Prescriptions */
   QWEN3_VL: BEDROCK_VERIFIED_MODELS.QWEN3_VL_235B,
-  /** Flagship Medical Comprehension (675B Multilingual in Mumbai) */
+  /** Flagship Medical Comprehension (675B Multimodal Multilingual in Mumbai) */
   MISTRAL_LARGE_3: BEDROCK_VERIFIED_MODELS.MISTRAL_LARGE_3,
+  /** Claude Sonnet 4.6 — High-Nuance Clinical Reasoning & Vision OCR */
+  CLAUDE_SONNET_4_6: BEDROCK_VERIFIED_MODELS.CLAUDE_SONNET_4_6,
+  /** Kimi K2.5 Vision (Mumbai) — Dense Table Multimodal OCR Verifier */
+  KIMI_K2_5: BEDROCK_VERIFIED_MODELS.KIMI_K2_5,
+  /** Mistral Voxtral Small 24B (Mumbai) — Native Speech-to-Text */
+  VOXTRAL_SMALL_24B: BEDROCK_VERIFIED_MODELS.VOXTRAL_SMALL_24B,
   /** 235B Clinical Reasoning in Mumbai */
   QWEN3_235B: BEDROCK_VERIFIED_MODELS.QWEN3_235B,
   /** Frontier Clinical Reasoning & Differential Diagnosis in Mumbai */

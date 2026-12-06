@@ -72,7 +72,11 @@ import {
 } from "./bedrockConverse";
 import { emitZeroPhiAiTelemetry } from "./telemetry";
 import { createVertexContextCache, validateContextCachePayload } from "./contextCache";
-import { transcribeAudioWithVertex, validateAudioTranscribePayload } from "./audioTranscribe";
+import {
+  transcribeAudioWithBedrockVoxtral,
+  transcribeAudioWithVertex,
+  validateAudioTranscribePayload,
+} from "./audioTranscribe";
 import { createGuardedVertexSseStream } from "./sseStream";
 import { deidentifyClinicalText, validateDeidPayload } from "./deidentify";
 import {
@@ -93,10 +97,12 @@ import {
   buildHealthcareDicomBaseUrl,
   buildStowRsMultipartBody,
   extractBasicDicomMetadata,
+  extractFirstInstanceFromDicomMetadata,
   extractStudyUidFromStowResponse,
   isValidDicomUid,
   parseOwnedDicomStudiesFromFhirBundle,
   summarizeDicomStudyMetadata,
+  uint8ArrayToBase64,
   validateDicomPart10Bytes,
 } from "./dicomCloud";
 import {
@@ -989,7 +995,7 @@ async function handleDicomCloudRoute(
   env: Env,
   corsHeaders: Record<string, string>,
   requestId: string,
-  action: "list" | "upload" | "metadata" | "delete",
+  action: "list" | "upload" | "metadata" | "rendered" | "delete",
   studyUidParam?: string,
 ): Promise<Response> {
   const clientIp = getVerifiedClientIp(request);
@@ -1040,7 +1046,7 @@ async function handleDicomCloudRoute(
     );
   }
 
-  if ((action === "metadata" || action === "delete") && !isValidDicomUid(studyUidParam)) {
+  if ((action === "metadata" || action === "rendered" || action === "delete") && !isValidDicomUid(studyUidParam)) {
     return new Response(
       JSON.stringify({
         error: "Bad Request",
@@ -1314,6 +1320,105 @@ async function handleDicomCloudRoute(
           request_id: requestId,
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-Id": requestId } },
+      );
+    }
+
+    if (action === "rendered") {
+      const metaRes = await fetch(
+        `${dicomBaseUrl}/studies/${encodeURIComponent(targetStudy.studyInstanceUid)}/metadata`,
+        {
+          method: "GET",
+          headers: { ...gcpAuthHeaders, Accept: "application/dicom+json" },
+          signal: clientSignal,
+        },
+      );
+      if (!metaRes.ok) {
+        return new Response(
+          JSON.stringify({
+            error: "Cloud Healthcare DICOM Error",
+            message: `Failed to retrieve DICOM metadata for rendering (HTTP ${metaRes.status}).`,
+            request_id: requestId,
+          }),
+          { status: metaRes.status === 404 ? 404 : 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const dicomJson = await metaRes.json();
+      const inst = extractFirstInstanceFromDicomMetadata(dicomJson);
+      if (!inst) {
+        return new Response(
+          JSON.stringify({
+            error: "No Renderable Instance",
+            message: "No renderable DICOM image instance found in this study.",
+            request_id: requestId,
+          }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const renderedUrl = `${dicomBaseUrl}/studies/${encodeURIComponent(targetStudy.studyInstanceUid)}/series/${encodeURIComponent(inst.seriesInstanceUid)}/instances/${encodeURIComponent(inst.sopInstanceUid)}/rendered`;
+      const renderRes = await fetch(renderedUrl, {
+        method: "GET",
+        headers: { ...gcpAuthHeaders, Accept: "image/jpeg" },
+        signal: clientSignal,
+      });
+      if (!renderRes.ok) {
+        return new Response(
+          JSON.stringify({
+            error: "Cloud Healthcare WADO-RS Error",
+            message: `Failed to render DICOM image frame (HTTP ${renderRes.status}).`,
+            request_id: requestId,
+          }),
+          { status: renderRes.status === 404 ? 404 : 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const frameBuf = await renderRes.arrayBuffer();
+      if (frameBuf.byteLength === 0) {
+        return new Response(
+          JSON.stringify({
+            error: "Empty Rendered Frame",
+            message: "Cloud Healthcare returned an empty WADO-RS frame.",
+            request_id: requestId,
+          }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      if (frameBuf.byteLength > 4 * 1024 * 1024) {
+        return new Response(
+          JSON.stringify({
+            error: "Payload Too Large",
+            message: "Rendered DICOM frame exceeds 4 MB browser preview cap.",
+            request_id: requestId,
+          }),
+          { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const mimeType = (renderRes.headers.get("Content-Type") || "image/jpeg").split(";")[0].trim() || "image/jpeg";
+      const imageBase64 = uint8ArrayToBase64(new Uint8Array(frameBuf));
+
+      return new Response(
+        JSON.stringify({
+          region: location,
+          dicomStoreId,
+          studyInstanceUid: targetStudy.studyInstanceUid,
+          seriesInstanceUid: inst.seriesInstanceUid,
+          sopInstanceUid: inst.sopInstanceUid,
+          modality: inst.modality || targetStudy.modality,
+          mimeType,
+          imageBase64,
+          byteLength: frameBuf.byteLength,
+          request_id: requestId,
+        }),
+        {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store, private",
+            "X-Request-Id": requestId,
+          },
+        },
       );
     }
 
@@ -2139,6 +2244,17 @@ async function handleDynamicRoute(
         safeDecodeSegment(dicomMetaMatch[1]),
       );
     }
+    const dicomRenderedMatch = url.pathname.match(/^\/api\/dicom\/studies\/([^/]+)\/rendered$/);
+    if (dicomRenderedMatch && request.method === "GET") {
+      return handleDicomCloudRoute(
+        request,
+        env,
+        corsHeaders,
+        requestId,
+        "rendered",
+        safeDecodeSegment(dicomRenderedMatch[1]),
+      );
+    }
     const dicomStudyMatch = url.pathname.match(/^\/api\/dicom\/studies\/([^/]+)$/);
     if (dicomStudyMatch && request.method === "DELETE") {
       return handleDicomCloudRoute(
@@ -2257,13 +2373,34 @@ async function handleDynamicRoute(
         },
         validateAudioTranscribePayload,
         async (validated, tokenInfo, resolvedProjectId, clientSignal) => {
-          const transcribeRes = await transcribeAudioWithVertex({
+          let transcribeRes = await transcribeAudioWithVertex({
             projectId: tokenInfo.projectId || resolvedProjectId,
             location: env.GCP_VERTEX_LOCATION || "global",
             accessToken: tokenInfo.token,
             payload: validated,
             signal: clientSignal,
           });
+          let transcribeProvider: "vertex-ai" | "aws-bedrock-voxtral" = "vertex-ai";
+
+          if (
+            !transcribeRes.ok &&
+            transcribeRes.status !== 400 &&
+            transcribeRes.status !== 401 &&
+            !clientSignal?.aborted &&
+            env.BEDROCK_API_KEY?.trim()
+          ) {
+            const voxtralRes = await transcribeAudioWithBedrockVoxtral({
+              apiKey: env.BEDROCK_API_KEY.trim(),
+              region: env.BEDROCK_REGION || DEFAULT_BEDROCK_CONVERSE_REGION,
+              payload: validated,
+              signal: clientSignal,
+            });
+            if (voxtralRes.ok) {
+              transcribeRes = voxtralRes;
+              transcribeProvider = "aws-bedrock-voxtral";
+            }
+          }
+
           if (!transcribeRes.ok) {
             await emitZeroPhiAiTelemetry({
               requestId,
@@ -2287,7 +2424,7 @@ async function handleDynamicRoute(
             requestId,
             route: "/api/audio/transcribe",
             feature: "audio_transcribe",
-            provider: "vertex-ai",
+            provider: transcribeProvider === "aws-bedrock-voxtral" ? "bedrock-mumbai" : "vertex-ai",
             model: transcribeRes.modelUsed,
             status: 200,
             startMs: audioStartMs,
@@ -2297,10 +2434,11 @@ async function handleDynamicRoute(
           });
           return {
             ok: true,
-            provider: "vertex-audio-transcribe",
+            provider: transcribeProvider === "aws-bedrock-voxtral" ? "aws-bedrock-voxtral" : "vertex-audio-transcribe",
             body: {
               transcript: transcribeRes.transcript,
               modelUsed: transcribeRes.modelUsed,
+              provider: transcribeProvider,
               usageMetadata: transcribeRes.usageMetadata,
               request_id: requestId,
             },

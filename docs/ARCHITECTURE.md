@@ -257,7 +257,7 @@ Aegis-health-ai-/
 | `src/lib/auditLogger.ts` | 25 | `logAuditEvent` |
 | `src/lib/authTokenProvider.ts` | 20 | `TokenProvider`, `setAuthTokenProvider`, `hasAuthTokenProvider`, `getAuthToken` |
 | `src/lib/firebase/config.ts` | 93 | `appCheck`, `auth`, `db`, `storage`, +2 more |
-| `src/lib/firebase/firestore.ts` | 849 | `saveDocument`, `getDocuments`, `getLabHistory`, `getMedications`, +25 more |
+| `src/lib/firebase/firestore.ts` | 872 | `saveDocument`, `getDocuments`, `getLabHistory`, `getMedications`, +26 more |
 | `src/lib/geminiClient.ts` | 862 | `GeminiGenerateConfig`, `GeminiGenerateParams`, `GeminiGenerateResponse`, `isAbortError`, +17 more |
 | `src/lib/geminiUtils.ts` | 36 | `Type`, `streamGenerate` |
 | `src/lib/landingAnalytics.ts` | 28 | `LandingAnalyticsEvent`, `trackLandingEvent` |
@@ -270,18 +270,18 @@ Aegis-health-ai-/
 | `src/lib/turnstileTokenProvider.ts` | 37 | `TurnstileTokenProvider`, `setTurnstileTokenProvider`, `setCachedTurnstileToken`, `hasTurnstileTokenProvider`, +1 more |
 | `src/lib/utils.ts` | 16 | `cn`, `formatHealthScore` |
 | `src/lib/validation.ts` | 38 | `isRequired`, `isAlphanumeric`, `validateProfileName` |
-| `src/services/ai/bedrockService.ts` | 738 | `BEDROCK_MODELS`, `BedrockModelKey`, `BEDROCK_MANTLE_MODELS`, `BedrockMantleModelKey`, +24 more |
+| `src/services/ai/bedrockService.ts` | 744 | `BEDROCK_MODELS`, `BedrockModelKey`, `BEDROCK_MANTLE_MODELS`, `BedrockMantleModelKey`, +24 more |
 | `src/services/ai/biochemicalClashService.ts` | 239 | `CytochromeP450Clash`, `PharmacodynamicSynergy`, `BiochemicalClashAnalysis`, `calculateHeuristicClash`, +1 more |
 | `src/services/ai/coachService.ts` | 285 | `COACH_SYSTEM_INSTRUCTION`, `buildCoachPromptAugmentation`, `CoachResponse`, `getCoachResponse` |
-| `src/services/ai/consensusExtractionService.ts` | 585 | `resetProviderReadinessCacheForTests`, `ConsensusStatus`, `ConsensusObservation`, `ConsensusPrescription`, +4 more |
+| `src/services/ai/consensusExtractionService.ts` | 617 | `resetProviderReadinessCacheForTests`, `ConsensusStatus`, `ConsensusObservation`, `ConsensusPrescription`, +4 more |
 | `src/services/ai/contextCacheService.ts` | 103 | `ContextCacheEntry`, `clearVertexContextCacheForTests`, `getOrCreateVertexContextCache` |
-| `src/services/ai/contextService.ts` | 417 | `getPatientContext`, `FormatContextOptions`, `formatContextForPrompt` |
+| `src/services/ai/contextService.ts` | 466 | `getPatientContext`, `FormatContextOptions`, `formatContextForPrompt` |
 | `src/services/ai/entityExtractorService.ts` | 75 | `ExtractedClinicalEntities`, `extractClinicalEntities` |
 | `src/services/ai/gemini.ts` | 724 | `SpecialistAnalysisResponse`, `analyzeWithSpecialist`, `generateClinicalSummary`, `ExtractedReportResponse`, +1 more |
 | `src/services/ai/geneticService.ts` | 72 | `GeneticRiskAnalysis`, `analyzeSharedRisks` |
 | `src/services/ai/haiDefService.ts` | 159 | `HaiDefReadiness`, `MedGemmaAuditResponse`, `MedSigLipTriageResponse`, `HearRespiratoryResponse`, +5 more |
 | `src/services/ai/indicAmbientScribeService.ts` | 406 | `IndicSoapNotes`, `IndicSbarSummary`, `IndicExtractedVitals`, `IndicScribeResult`, +6 more |
-| `src/services/ai/modelRegistry.ts` | 65 | `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature` |
+| `src/services/ai/modelRegistry.ts` | 71 | `VERTEX_VERIFIED_MODELS`, `BEDROCK_VERIFIED_MODELS`, `NIM_VERIFIED_MODELS`, `modelSupportsTemperature` |
 | `src/services/ai/nvidiaNimService.ts` | 202 | `NVIDIA_MODELS`, `NvidiaModelKey`, `DEFAULT_NIM_MODEL`, `DEFAULT_NIM_GATEWAY`, +8 more |
 | `src/services/ai/promptFramework.ts` | 660 | `CORE_SYSTEM_PROMPT`, `OUTPUT_FORMAT_JSON`, `LabExtractionSchema`, `LabExtraction`, +16 more |
 | `src/services/ai/regionalVoiceService.ts` | 297 | `AudioPlaybackSource`, `IndianLanguageOption`, `INDIAN_LANGUAGES`, `SpeechState`, +1 more |
@@ -316,7 +316,7 @@ Aegis-health-ai-/
 | `src/services/clinical/biometricDiagnosticEngine.ts` | 333 | `MetabolicAdaptation`, `RecoveryOverride`, `ActivityFilter`, `SafetyTriageAlert`, +2 more |
 | `src/services/clinical/clinicalCalculators.ts` | 262 | `CalculatorResult`, `calculateEgfrCkdEpi2021`, `calculateFib4`, `calculateHomaIr`, +4 more |
 | `src/services/clinical/clinicalSearchService.ts` | 137 | `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`, +1 more |
-| `src/services/clinical/cloudDicomService.ts` | 179 | `CloudDicomStudy`, `CloudDicomListResponse`, `CloudDicomUploadResult`, `CloudDicomMetadataResponse`, +6 more |
+| `src/services/clinical/cloudDicomService.ts` | 204 | `CloudDicomStudy`, `CloudDicomListResponse`, `CloudDicomUploadResult`, `CloudDicomMetadataResponse`, +8 more |
 | `src/services/clinical/cloudFhirService.ts` | 163 | `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`, +3 more |
 | `src/services/clinical/drugInteractionService.ts` | 826 | `RxCuiMatch`, `AdverseEventReaction`, `BlackBoxWarning`, `ClinicalCitation`, +9 more |
 | `src/services/clinical/drugLabEngine.ts` | 330 | `LabBiomarker`, `DrugLabContraindication`, `BioRegimenSafetySummary`, `isMedInCategory`, +3 more |

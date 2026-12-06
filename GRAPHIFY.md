@@ -387,7 +387,7 @@
   - *Exports*: `SpotlightCardProps`, `SpotlightCard`, `default`
 - **[`src/components/Upload/DicomStudyVaultPanel.tsx`](./src/components/Upload/DicomStudyVaultPanel.tsx)**
   - *Exports*: `DicomStudyVaultPanel`, `default`
-  - *Imports*: `../../context/AuthContext`, `../../services/clinical/cloudDicomService`
+  - *Imports*: `../../context/AuthContext`, `../../services/clinical/cloudDicomService`, `../../services/ai/haiDefService`
 - **[`src/components/Upload/MedicalScanTriagePanel.tsx`](./src/components/Upload/MedicalScanTriagePanel.tsx)**
   - *Exports*: `MedicalScanTriagePanel`, `default`
   - *Imports*: `../../services/ai/haiDefService`, `./DicomStudyVaultPanel`
@@ -404,7 +404,7 @@
   - *Imports*: `../authTokenProvider`
 - **[`src/lib/firebase/firestore.ts`](./src/lib/firebase/firestore.ts)**
   - *Exports*: `ClinicalSummaryRecord`, `subscribeToLatestTelemetry`
-  - *Imports*: `./config`, `../../utils/dateUtils`, `../../services/lounge/loungeMessageModel`, `../../types/medical`, `../../types/wearables`
+  - *Imports*: `./config`, `../../utils/dateUtils`, `../../services/lounge/loungeMessageModel`, `../../types/medical`, `../../types/wearables...`
 - **[`src/services/ai/bedrockService.ts`](./src/services/ai/bedrockService.ts)**
   - *Exports*: `BEDROCK_MODELS`, `BedrockModelKey`, `BEDROCK_MANTLE_MODELS`, `BedrockMantleModelKey`, `DEFAULT_MANTLE_MODEL`, `DEFAULT_BEDROCK_REGION`, `DEFAULT_EXTRACTION_MODEL`, `DEFAULT_REASONING_MODEL`, `BedrockMessageContent`, `BedrockMessage`, `BedrockInferenceConfig`, `BedrockConverseParams`, `BedrockConverseResponse`, `BedrockError`, `__setBedrockFetchForTests`, `BedrockChatMessage`, `BedrockChatParams`, `BedrockChatResponse`, `AvailableBedrockModel`, `ClinicalConsensusParams`, `ClinicalConsensusResponse`, `UnifiedAIParams`, `UnifiedAIResponse`
   - *Imports*: `../../lib/geminiClient`, `./promptFramework`, `../../lib/authTokenProvider`, `./modelRegistry`
@@ -545,7 +545,7 @@
   - *Exports*: `ClinicalSearchResult`, `ClinicalSearchReference`, `ClinicalSearchResponse`, `ClinicalSearchOptions`
   - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/clinical/cloudDicomService.ts`](./src/services/clinical/cloudDicomService.ts)**
-  - *Exports*: `CloudDicomStudy`, `CloudDicomListResponse`, `CloudDicomUploadResult`, `CloudDicomMetadataResponse`, `CloudDicomRequestOptions`
+  - *Exports*: `CloudDicomStudy`, `CloudDicomListResponse`, `CloudDicomUploadResult`, `CloudDicomMetadataResponse`, `CloudDicomRenderedResponse`, `CloudDicomRequestOptions`
   - *Imports*: `../../lib/authTokenProvider`, `../../lib/geminiClient`
 - **[`src/services/clinical/cloudFhirService.ts`](./src/services/clinical/cloudFhirService.ts)**
   - *Exports*: `CloudFhirSyncResult`, `CloudFhirStatus`, `CloudFhirDeleteResult`, `CloudFhirRequestOptions`
@@ -689,7 +689,7 @@
 - **[`src/types/abdm.ts`](./src/types/abdm.ts)**
   - *Exports*: `AbdmAuthMode`, `AbhaProfile`, `CareContextType`, `CareContext`, `ConsentStatus`, `HIType`, `AccessMode`, `ConsentPurpose`, `ConsentPermission`, `ConsentRequest`, `ConsentArtifact`, `KeyMaterial`, `EncryptedBundleTransfer`, `AbdmAuthResponse`, `LinkContextResponse`, `DataProvenanceReceipt`
 - **[`src/types/ai.ts`](./src/types/ai.ts)**
-  - *Exports*: `ChatRole`, `ChatMessage`, `Conversation`, `SpecialistId`, `SpecialistProfile`, `SpecialistConsultation`, `ClinicalReferral`, `CoachSessionSummary`, `PatientContext`
+  - *Exports*: `ChatRole`, `ChatMessage`, `Conversation`, `SpecialistId`, `SpecialistProfile`, `SpecialistConsultation`, `ClinicalReferral`, `CoachSessionSummary`, `HomeVitalSummary`, `PatientContext`
   - *Imports*: `./medical`, `./alerts`, `./wearables`
 - **[`src/types/alerts.ts`](./src/types/alerts.ts)**
   - *Exports*: `AlertSeverity`, `AlertType`, `HealthAlert`, `AlertThreshold`, `AlertContextType`

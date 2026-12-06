@@ -62,4 +62,14 @@ describe("Client <-> Edge Model Registry Parity & Anti-Dead-ID Guard", () => {
     expect(BEDROCK_ALLOWED_MODELS["global.amazon.ergo-1.0"].supportsTemperature).toBe(false);
     expect(modelSupportsTemperature(BEDROCK_VERIFIED_MODELS.QWEN3_VL_235B)).toBe(true);
   });
+
+  it("exposes live-verified Claude Sonnet 4.6, Kimi K2.5, Voxtral 24B, and Mistral Large 3 vision support", () => {
+    expect(BEDROCK_VERIFIED_MODELS.CLAUDE_SONNET_4_6).toBe("global.anthropic.claude-sonnet-4-6");
+    expect(BEDROCK_VERIFIED_MODELS.KIMI_K2_5).toBe("moonshotai.kimi-k2.5");
+    expect(BEDROCK_VERIFIED_MODELS.VOXTRAL_SMALL_24B).toBe("mistral.voxtral-small-24b-2507");
+    expect(BEDROCK_ALLOWED_MODELS["global.anthropic.claude-sonnet-4-6"].supportsVision).toBe(true);
+    expect(BEDROCK_ALLOWED_MODELS["moonshotai.kimi-k2.5"].supportsVision).toBe(true);
+    expect(BEDROCK_ALLOWED_MODELS["mistral.voxtral-small-24b-2507"].tier).toBe("audio");
+    expect(BEDROCK_ALLOWED_MODELS["mistral.mistral-large-3-675b-instruct"].supportsVision).toBe(true);
+  });
 });

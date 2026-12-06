@@ -73,6 +73,20 @@ export interface CoachSessionSummary {
   lastTriageNote?: string;
 }
 
+export interface HomeVitalSummary {
+  id: string;
+  recordedAt?: unknown;
+  systolicMmHg?: number;
+  diastolicMmHg?: number;
+  bloodGlucoseMgDl?: number;
+  glucoseContext?: "fasting" | "post_meal" | "random";
+  spo2Percent?: number;
+  weightKg?: number;
+  medsTaken: boolean;
+  symptomTag?: string;
+  urgentAlertTriggered: boolean;
+}
+
 export interface PatientContext {
   profile: UserProfile;
   labHistory: LabResult[];
@@ -87,6 +101,7 @@ export interface PatientContext {
   };
   extraContext?: string;
   wearableTelemetry?: WearableBiometrics;
+  homeVitals?: HomeVitalSummary[];
   specialistConsultations?: SpecialistConsultation[];
   activeReferrals?: ClinicalReferral[];
   coachSummary?: CoachSessionSummary;

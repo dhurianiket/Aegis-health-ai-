@@ -19,8 +19,14 @@ export const BEDROCK_VERIFIED_MODELS = {
   AMAZON_ERGO: "global.amazon.ergo-1.0",
   /** Qwen3 VL 235B (Mumbai ap-south-1) — Independent Visual OCR Verifier for Scanned Labs & Rx */
   QWEN3_VL_235B: "qwen.qwen3-vl-235b-a22b",
-  /** Mistral Large 3 675B (Mumbai ap-south-1) — Multilingual Indian Clinical Synthesis */
+  /** Mistral Large 3 675B (Mumbai ap-south-1) — Multimodal Multilingual Indian Clinical Synthesis */
   MISTRAL_LARGE_3: "mistral.mistral-large-3-675b-instruct",
+  /** Claude Sonnet 4.6 (Bedrock) — High-Nuance Clinical Reasoning & Vision OCR Verifier */
+  CLAUDE_SONNET_4_6: "global.anthropic.claude-sonnet-4-6",
+  /** Kimi K2.5 Vision (Mumbai ap-south-1) — Dense Indian Lab Table Multimodal OCR Verifier */
+  KIMI_K2_5: "moonshotai.kimi-k2.5",
+  /** Mistral Voxtral Small 24B (Mumbai ap-south-1) — Native Indic/Hinglish Audio Transcription */
+  VOXTRAL_SMALL_24B: "mistral.voxtral-small-24b-2507",
   /** Qwen3 235B (Mumbai ap-south-1) — High-Accuracy Clinical Reasoning */
   QWEN3_235B: "qwen.qwen3-235b-a22b-2507-v1:0",
   /** DeepSeek V3.2 (Mumbai ap-south-1) — Clinical Reasoning & Consensus */

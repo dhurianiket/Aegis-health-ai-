@@ -1,20 +1,54 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import CalculatorToolPage from "../Tools/CalculatorToolPage";
 import BlogsHub from "../InfoPages/BlogsHub";
 import HomeVitalsQuickLog from "../Dashboard/HomeVitalsQuickLog";
+import DicomStudyVaultPanel from "../Upload/DicomStudyVaultPanel";
+import { formatContextForPrompt } from "../../services/ai/contextService";
+import {
+  getCloudDicomRenderedFrame,
+  listCloudDicomStudies,
+} from "../../services/clinical/cloudDicomService";
+import {
+  invokeMedGemmaAudit,
+  triageMedicalImageWithMedSigLip,
+} from "../../services/ai/haiDefService";
+
+let mockAuthUser: { uid: string; email?: string } | null = null;
 
 vi.mock("../../context/AuthContext", () => ({
   useAuth: () => ({
-    user: null,
+    user: mockAuthUser,
     loading: false,
     login: vi.fn(),
     logout: vi.fn(),
     signInWithGoogle: vi.fn(),
   }),
 }));
+
+vi.mock("../../services/clinical/cloudDicomService", async () => {
+  const actual = await vi.importActual<typeof import("../../services/clinical/cloudDicomService")>(
+    "../../services/clinical/cloudDicomService",
+  );
+  return {
+    ...actual,
+    listCloudDicomStudies: vi.fn(),
+    getCloudDicomRenderedFrame: vi.fn(),
+  };
+});
+
+vi.mock("../../services/ai/haiDefService", async () => {
+  const actual = await vi.importActual<typeof import("../../services/ai/haiDefService")>(
+    "../../services/ai/haiDefService",
+  );
+  return {
+    ...actual,
+    triageMedicalImageWithMedSigLip: vi.fn(),
+    invokeMedGemmaAudit: vi.fn(),
+  };
+});
 
 vi.mock("../../context/ProfileContext", () => ({
   useProfile: () => ({
@@ -43,6 +77,11 @@ vi.mock("firebase/firestore", () => ({
 }));
 
 describe("Phase 5 — Public Clinical Calculators, Blogs Hub & Home Vitals UI", () => {
+  beforeEach(() => {
+    mockAuthUser = null;
+    vi.clearAllMocks();
+  });
+
   it("computes CKD-EPI 2021 eGFR accurately and announces validation error on invalid blur", () => {
     render(
       <MemoryRouter initialEntries={["/tools/egfr-calculator-india"]}>
@@ -117,5 +156,101 @@ describe("Phase 5 — Public Clinical Calculators, Blogs Hub & Home Vitals UI", 
     const sysInput = screen.getByLabelText(/BP Systolic/i);
     fireEvent.change(sysInput, { target: { value: "186" } });
     expect(screen.getByTestId("home-vitals-urgent-alert").textContent).toContain("hypertensive crisis");
+  });
+
+  it("formats patient homeVitals (including urgent threshold flag) inside formatContextForPrompt", () => {
+    const prompt = formatContextForPrompt({
+      profile: { name: "Aarav Sharma" },
+      labHistory: [],
+      medications: [],
+      alerts: [],
+      homeVitals: [
+        {
+          id: "hv-1",
+          recordedAt: "2026-12-06T08:00:00Z",
+          systolicMmHg: 184,
+          diastolicMmHg: 118,
+          bloodGlucoseMgDl: 138,
+          glucoseContext: "fasting",
+          spo2Percent: 97,
+          weightKg: 74,
+          medsTaken: true,
+          symptomTag: "Headache",
+          urgentAlertTriggered: true,
+        },
+      ],
+    });
+
+    expect(prompt).toContain("RECENT HOME VITALS & MEDICATION CHECK-INS");
+    expect(prompt).toContain("BP 184/118 mmHg");
+    expect(prompt).toContain("Sugar 138 mg/dL (fasting)");
+    expect(prompt).toContain("SpO2 97%");
+    expect(prompt).toContain("[URGENT THRESHOLD FLAGGED]");
+  });
+
+  it("renders WADO-RS DICOM frame preview and triggers 1-click MedSigLIP-448 & MedGemma 2 triage", async () => {
+    mockAuthUser = { uid: "uid-dicom-owner", email: "owner@example.com" };
+    vi.mocked(listCloudDicomStudies).mockResolvedValue({
+      configured: true,
+      region: "asia-south1",
+      datasetId: "aegis-health-india",
+      dicomStoreId: "aegis-dicom-store",
+      patientId: "u-owner-self",
+      count: 1,
+      studies: [
+        {
+          docRefId: "doc-1",
+          studyInstanceUid: "1.2.840.10008.5.1.4.1.1.1",
+          modality: "CR",
+          studyDate: "2026-12-06",
+          studyDescription: "Chest PA Baseline",
+          fileName: "chest_pa.dcm",
+          uploadedAt: "2026-12-06T09:00:00Z",
+        },
+      ],
+    });
+    vi.mocked(getCloudDicomRenderedFrame).mockResolvedValue({
+      region: "asia-south1",
+      dicomStoreId: "aegis-dicom-store",
+      studyInstanceUid: "1.2.840.10008.5.1.4.1.1.1",
+      seriesInstanceUid: "1.2.840.10.1",
+      sopInstanceUid: "1.2.840.10.2",
+      modality: "CR",
+      mimeType: "image/jpeg",
+      imageBase64: "/9j/4AAQ",
+      byteLength: 2048,
+    });
+    vi.mocked(triageMedicalImageWithMedSigLip).mockResolvedValue({
+      model: "google/medsiglip-448",
+      modality: "chest_xray",
+      findings: [{ label: "normal chest radiograph without acute cardiopulmonary abnormality", score: 0.89 }],
+      disclaimer: "Zero-shot visual triage indicator only.",
+    });
+    vi.mocked(invokeMedGemmaAudit).mockResolvedValue({
+      model: "google/medgemma-2-E4B-it",
+      mode: "imaging_triage",
+      text: "Lung fields appear clear; confirm with your radiologist.",
+      disclaimer: "Educational synthesis only.",
+    });
+
+    render(<DicomStudyVaultPanel />);
+
+    const previewBtn = await screen.findByTestId("dicom-preview-btn-1.2.840.10008.5.1.4.1.1.1");
+    fireEvent.click(previewBtn);
+
+    const viewer = await screen.findByTestId("dicom-rendered-viewer");
+    expect(viewer.textContent).toContain("WADO-RS Rendered Frame (CR");
+
+    fireEvent.click(screen.getByTestId("dicom-siglip-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("dicom-siglip-result").textContent).toContain("89%");
+    });
+
+    fireEvent.click(screen.getByTestId("dicom-medgemma-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("dicom-medgemma-result").textContent).toContain(
+        "Lung fields appear clear",
+      );
+    });
   });
 });

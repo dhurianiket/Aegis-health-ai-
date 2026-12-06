@@ -55,6 +55,19 @@ export interface CloudDicomMetadataResponse {
   request_id?: string;
 }
 
+export interface CloudDicomRenderedResponse {
+  region: string;
+  dicomStoreId: string;
+  studyInstanceUid: string;
+  seriesInstanceUid: string;
+  sopInstanceUid: string;
+  modality: string;
+  mimeType: string;
+  imageBase64: string;
+  byteLength: number;
+  request_id?: string;
+}
+
 export interface CloudDicomRequestOptions {
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
@@ -160,6 +173,18 @@ export async function getCloudDicomStudyMetadata(
 ): Promise<CloudDicomMetadataResponse> {
   return executeDicomRequest<CloudDicomMetadataResponse>(
     `/api/dicom/studies/${encodeURIComponent(studyInstanceUid)}/metadata`,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export async function getCloudDicomRenderedFrame(
+  studyInstanceUid: string,
+  options?: CloudDicomRequestOptions,
+): Promise<CloudDicomRenderedResponse> {
+  return executeDicomRequest<CloudDicomRenderedResponse>(
+    `/api/dicom/studies/${encodeURIComponent(studyInstanceUid)}/rendered`,
     "GET",
     undefined,
     options,
