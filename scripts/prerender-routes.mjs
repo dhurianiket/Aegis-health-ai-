@@ -229,9 +229,9 @@ const ROUTES = [
   {
     files: ["how-it-works.html"],
     canonical: `${SITE_URL}/how-it-works.html`,
-    title: "How It Works: 4-Stage Multimodal Clinical AI Pipeline — Aegis Health AI",
+    title: "How Aegis Health AI Reads Indian Blood Reports in 30 Seconds (Free)",
     description:
-      "Explore how Aegis Health AI transforms Indian pathology PDFs, medical scans, and clinic audio into LOINC/SNOMED-normalized longitudinal biomarker trends, deterministic clinical calculators, and physician-ready SBAR summaries using Vertex AI, AWS Mumbai Bedrock, NVIDIA NIM, and Google HAI-DEF MedGemma 2 / MedSigLIP-448 / HeAR.",
+      "Upload Thyrocare, Metropolis, or Dr. Lal PathLabs PDFs or clinic audio. Get plain-English, Hindi & Marathi explanations, 3D organ views & SBAR doctor briefs.",
     ogType: "website",
     bodyHtml: `
       <main style="min-height: 100vh; font-family: sans-serif; background-color: #030712; color: #f3f4f6; padding: 32px 24px;">
@@ -250,9 +250,9 @@ const ROUTES = [
   {
     files: ["about.html"],
     canonical: `${SITE_URL}/about.html`,
-    title: "About Aegis Health AI — Founder Aniket Rajesh Dhuri & MSME UDYAM-MH-33-0782403",
+    title: "About Aegis Health AI India — Free Blood Report AI & Founder Story",
     description:
-      "Learn about Aegis Health AI, an independent Indian healthcare AI enterprise founded by Aniket Rajesh Dhuri in Mumbai, Maharashtra (Govt. of India MSME Udyam: UDYAM-MH-33-0782403).",
+      "Built in Mumbai by Aniket Rajesh Dhuri (MSME UDYAM-MH-33-0782403). Free DPDP-compliant Indian blood report analyzer, 3D digital twin & deterministic lab calculators.",
     ogType: "website",
     bodyHtml: `
       <main style="min-height: 100vh; font-family: sans-serif; background-color: #030712; color: #f3f4f6; padding: 32px 24px;">
@@ -381,26 +381,30 @@ const ROUTES = [
   {
     files: ["blog-hba1c.html"],
     canonical: `${SITE_URL}/blog-hba1c.html`,
-    title: "HbA1c & Glycemic Velocity Guide (ICMR & RSSDI Aligned) — Aegis Health AI",
+    title: "Is HbA1c 5.7% or 5.8% Normal? Indian HbA1c Chart & Calculator (ICMR)",
     description:
-      "Clinical guide to HbA1c, Estimated Average Glucose (eAG), South Asian insulin resistance thresholds (ICMR/RSSDI), and erythrocyte turnover confounders.",
+      "HbA1c 5.8% equals 120 mg/dL average blood sugar (borderline prediabetes under ICMR/RSSDI). Check normal HbA1c (<5.7%), full chart & free eAG calculator.",
     ogType: "article",
     jsonLd: buildArticleJsonLd({
       canonical: `${SITE_URL}/blog-hba1c.html`,
-      headline: "What Does Your HbA1c Blood Report Mean? (ICMR & RSSDI Guide)",
+      headline: "Is HbA1c 5.7% or 5.8% Normal? Indian HbA1c Chart & eAG Calculator (ICMR / RSSDI)",
       description:
-        "Clinical guide to HbA1c, Estimated Average Glucose (eAG), South Asian insulin resistance thresholds (ICMR/RSSDI), and erythrocyte turnover confounders.",
+        "HbA1c 5.8% equals 120 mg/dL average blood sugar (borderline prediabetes under ICMR/RSSDI). Check normal HbA1c (<5.7%), full chart & free eAG calculator.",
       datePublished: "2026-10-15",
       dateModified: LASTMOD,
       breadcrumbName: "HbA1c & eAG Guide",
       faqs: [
         {
-          q: "What is the formula to convert HbA1c to Estimated Average Glucose (eAG)?",
-          a: "eAG (mg/dL) = 28.7 × HbA1c (%) − 46.7 (validated ADAG Nathan formula).",
+          q: "Is HbA1c 5.8% normal or prediabetes?",
+          a: "Under ICMR and RSSDI guidelines, an HbA1c of 5.8% falls in the early prediabetes range (5.7%–6.4%) and corresponds to an Estimated Average Glucose (eAG) of about 120 mg/dL over the past 90 days. Normal HbA1c is below 5.7%.",
         },
         {
-          q: "What is the prediabetes HbA1c range under ICMR and RSSDI guidelines?",
-          a: "HbA1c 5.7% to 6.4% (eAG 117–137 mg/dL) indicates prediabetes; 6.5% or higher indicates diabetes on confirmatory testing.",
+          q: "What is a normal HbA1c level in India?",
+          a: "Normal HbA1c is below 5.7% (eAG < 117 mg/dL). Prediabetes is 5.7% to 6.4% (eAG 117–137 mg/dL), and 6.5% or higher indicates diabetes on confirmatory testing.",
+        },
+        {
+          q: "How do I convert HbA1c to Estimated Average Glucose (eAG)?",
+          a: "Use the validated ADAG Nathan formula: eAG (mg/dL) = 28.7 × HbA1c (%) − 46.7. For example, 28.7 × 5.8 − 46.7 = 120 mg/dL.",
         },
       ],
     }),
@@ -412,15 +416,16 @@ const ROUTES = [
             <a href="/blogs" style="color: #60a5fa; text-decoration: none;">Clinical Guides</a> /
             <a href="/tools/hba1c-calculator-india" style="color: #2dd4bf; text-decoration: none;">HbA1c Calculator</a>
           </nav>
-          <h1 style="color: #ffffff; font-size: 28px; margin-top: 16px;">Clinical Guide to HbA1c (Glycated Hemoglobin) &amp; Longitudinal Glycemic Velocity</h1>
+          <h1 style="color: #ffffff; font-size: 28px; margin-top: 16px;">Is HbA1c 5.7% or 5.8% Normal? Indian HbA1c Chart &amp; Estimated Average Glucose (eAG)</h1>
           <p style="color: #94a3b8; font-size: 14px;">Author: Aniket Rajesh Dhuri • ICMR &amp; RSSDI Aligned • Updated ${LASTMOD}</p>
+          <p style="background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); padding: 14px; border-radius: 10px;"><strong>Quick Answer:</strong> Normal HbA1c is <strong>below 5.7%</strong>. An <strong>HbA1c of 5.7% or 5.8%</strong> falls in the <strong>early prediabetes range (5.7%–6.4%)</strong> under ICMR/RSSDI guidelines, with <strong>HbA1c 5.8% = ~120 mg/dL</strong> 90-day average blood sugar.</p>
           <img src="/aegis-launch-poster-landscape.png" alt="HbA1c Clinical Guide — Aegis Health AI" width="1200" height="630" style="width: 100%; height: auto; border-radius: 12px; margin: 16px 0;" />
           <h2>1. What is HbA1c and Estimated Average Glucose (eAG)?</h2>
           <p>Glycated hemoglobin (HbA1c) provides a weighted 3-month running average of plasma glucose. Using the validated ADAG formula (Nathan et al.): <code>eAG (mg/dL) = 28.7 × HbA1c (%) − 46.7</code>.</p>
           <h2>2. Standard Reference Thresholds vs. South Asian Risk Phenotype</h2>
           <ul>
             <li><strong>Normal:</strong> HbA1c &lt; 5.7% (eAG &lt; 117 mg/dL)</li>
-            <li><strong>Prediabetes:</strong> HbA1c 5.7% – 6.4% (eAG 117 – 137 mg/dL)</li>
+            <li><strong>Prediabetes:</strong> HbA1c 5.7% – 6.4% (eAG 117 – 137 mg/dL; HbA1c 5.8% = 120 mg/dL)</li>
             <li><strong>Diabetes Mellitus:</strong> HbA1c ≥ 6.5% (eAG ≥ 140 mg/dL) on confirmatory testing</li>
           </ul>
           <h2>3. Clinical Confounders in Indian Patients</h2>
@@ -432,19 +437,23 @@ const ROUTES = [
   {
     files: ["blog-cbc.html"],
     canonical: `${SITE_URL}/blog-cbc.html`,
-    title: "Complete Blood Count (CBC) & Hematology Biomarker Guide — Aegis Health AI",
+    title: "CBC Report Explained: Low Lymphocytes, Platelets & Hemoglobin Chart",
     description:
-      "Clinical guide to Complete Blood Count (CBC) parameters: Hemoglobin, MCV, MCH, RDW-CV, Neutrophil-to-Lymphocyte Ratio (NLR), Platelets (lakhs/cumm), and Low Lymphocyte Count causes.",
+      "What does a low lymphocyte count (<1,000/µL) mean? Understand CBC Hemoglobin, Platelets (lakhs/cumm), MCV & iron deficiency vs thalassemia on Indian reports.",
     ogType: "article",
     jsonLd: buildArticleJsonLd({
       canonical: `${SITE_URL}/blog-cbc.html`,
-      headline: "Complete Blood Count (CBC) Explained: Hemoglobin, Platelets, MCV & NLR",
+      headline: "CBC Report Explained: Low Lymphocytes, Platelets, Hemoglobin & MCV Chart (India)",
       description:
-        "Clinical guide to Complete Blood Count (CBC) parameters: Hemoglobin, MCV, MCH, RDW-CV, Neutrophil-to-Lymphocyte Ratio (NLR), and Low Lymphocyte Count causes.",
+        "What does a low lymphocyte count (<1,000/µL) mean? Understand CBC Hemoglobin, Platelets (lakhs/cumm), MCV & iron deficiency vs thalassemia on Indian reports.",
       datePublished: "2026-10-18",
       dateModified: LASTMOD,
       breadcrumbName: "CBC Hematology Guide",
       faqs: [
+        {
+          q: "What does a low lymphocyte count mean on a CBC blood test?",
+          a: "A low lymphocyte count (lymphopenia, Absolute Lymphocyte Count < 1,000 cells/µL in adults) most commonly reflects a temporary viral infection (dengue, influenza, COVID-19), steroid medication, acute physical stress, or nutritional deficiency. Discuss persistent drops with a Registered Medical Practitioner (RMP).",
+        },
         {
           q: "How does the Mentzer Index distinguish Iron Deficiency from Thalassemia Minor?",
           a: "Mentzer Index = MCV (fL) ÷ RBC count (million/µL). Values > 13 suggest iron deficiency anemia, while < 13 suggest beta-thalassemia trait requiring doctor-ordered Hb electrophoresis.",
@@ -945,7 +954,6 @@ const SITEMAP_URLS = [
   { loc: `${SITE_URL}/blog-hba1c.html`, changefreq: "monthly", priority: "0.88", image: true, title: "HbA1c & Estimated Average Glucose Guide" },
   { loc: `${SITE_URL}/blog-cbc.html`, changefreq: "monthly", priority: "0.88", image: true, title: "Complete Blood Count (CBC) & Mentzer Index Guide" },
   { loc: `${SITE_URL}/dashboard`, changefreq: "daily", priority: "0.92", image: true, title: "Live Clinical Workspace & SBAR Demo" },
-  { loc: `${SITE_URL}/demo`, changefreq: "weekly", priority: "0.90", image: false },
   { loc: `${SITE_URL}/diagnostics`, changefreq: "weekly", priority: "0.88", image: false },
   { loc: `${SITE_URL}/specialists`, changefreq: "weekly", priority: "0.88", image: false },
   { loc: `${SITE_URL}/how-it-works.html`, changefreq: "monthly", priority: "0.86", image: false },
@@ -954,8 +962,6 @@ const SITEMAP_URLS = [
   { loc: `${SITE_URL}/engineering-playbook.html`, changefreq: "monthly", priority: "0.86", image: false },
   { loc: `${SITE_URL}/privacy-policy`, changefreq: "monthly", priority: "0.75", image: false },
   { loc: `${SITE_URL}/terms-of-service`, changefreq: "monthly", priority: "0.75", image: false },
-  { loc: `${SITE_URL}/llms.txt`, changefreq: "weekly", priority: "0.85", image: false },
-  { loc: `${SITE_URL}/llms-full.txt`, changefreq: "weekly", priority: "0.85", image: false },
 ];
 
 const RSS_ITEMS = [

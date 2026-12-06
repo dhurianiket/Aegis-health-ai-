@@ -101,6 +101,20 @@ function BlogHbA1cContent() {
                 <Clock className="w-4 h-4 text-emerald-400" /> 6 Min Read
               </span>
             </div>
+            <div className="mt-6 rounded-2xl border border-emerald-400/35 bg-emerald-950/35 p-5 text-left space-y-2">
+              <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-300">
+                Quick Answer · ICMR &amp; RSSDI Indian Thresholds
+              </p>
+              <p className="text-sm md:text-base text-slate-100 leading-relaxed">
+                <strong>Is HbA1c 5.7% or 5.8% normal?</strong> Under ICMR and RSSDI guidelines,{" "}
+                <strong>normal HbA1c is below 5.7%</strong>. An <strong>HbA1c of 5.7%–6.4%</strong>{" "}
+                falls in the <strong>prediabetes (borderline) range</strong> — specifically,{" "}
+                <strong>HbA1c 5.8% equals an average blood sugar (eAG) of ~120 mg/dL</strong> over
+                the past 90 days. Early nutrition and walking habits can often reverse it before it
+                reaches the diabetes threshold (≥ 6.5%).
+              </p>
+            </div>
+
             <div className="mt-6 rounded-2xl overflow-hidden border border-white/10 bg-[#060E24]">
               <img
                 src="/aegis-launch-poster-landscape.png"

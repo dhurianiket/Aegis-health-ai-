@@ -22,22 +22,28 @@ Disallow: /__/
 User-agent: Bingbot
 Allow: /
 Disallow: /cdn-cgi/
+Disallow: /__/
+Disallow: /*?login=*
 
 User-agent: Slurp
 Allow: /
 Disallow: /cdn-cgi/
+Disallow: /__/
 
 User-agent: DuckDuckBot
 Allow: /
 Disallow: /cdn-cgi/
+Disallow: /__/
 
 User-agent: Baiduspider
 Allow: /
 Disallow: /cdn-cgi/
+Disallow: /__/
 
 User-agent: YandexBot
 Allow: /
 Disallow: /cdn-cgi/
+Disallow: /__/
 
 # 2. Generative AI Crawlers & Search Engines (ChatGPT, Claude, Perplexity, Gemini, Apple, Meta)
 User-agent: GPTBot

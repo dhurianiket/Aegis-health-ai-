@@ -138,12 +138,34 @@ describe("Phase 5 — SEO, Google Discover, Zero-PHI Analytics & Security Compli
       expect(sitemapXml).toContain(`<loc>https://aegishealthai.co.in${route}</loc>`);
     }
 
-    // Hosting security & feed headers
+    // Hosting security, trailing-slash 301 normalization, /__/ noindex & feed headers
     const headersText = JSON.stringify(firebaseConfig.hosting.headers);
     expect(headersText).toContain("Cross-Origin-Resource-Policy");
     expect(headersText).toContain("same-origin");
     expect(headersText).toContain("application/rss+xml; charset=utf-8");
     expect(headersText).toContain("application/xml; charset=utf-8");
+    expect(headersText).toContain("X-Robots-Tag");
+    expect(headersText).toContain("noindex, nofollow");
+
+    const redirects = (firebaseConfig.hosting.redirects || []) as Array<{
+      regex?: string;
+      destination?: string;
+      type?: number;
+    }>;
+    expect(
+      redirects.some((r) => r.regex === "^/(.+)/$" && r.destination === "/:1" && r.type === 301),
+    ).toBe(true);
+
+    // Sitemap hygiene: only canonical HTML pages (prevents GSC "Crawled - currently not indexed")
+    expect(sitemapXml).not.toContain("/llms.txt</loc>");
+    expect(sitemapXml).not.toContain("/llms-full.txt</loc>");
+    expect(sitemapXml).not.toContain("<loc>https://aegishealthai.co.in/demo</loc>");
+
+    // Mobile-first high-CTR homepage <title> (<= 65 chars prevents mobile truncation)
+    const indexHtml = readRepoFile("index.html");
+    const titleMatch = indexHtml.match(/<title>([^<]+)<\/title>/i);
+    expect(titleMatch).not.toBeNull();
+    expect(titleMatch![1].length).toBeLessThanOrEqual(65);
 
     // Cloudflare Edge Worker security headers
     expect(workerSrc).toContain('"X-Content-Type-Options", "nosniff"');
